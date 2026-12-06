@@ -4,7 +4,7 @@ const path = require("node:path");
 const {
   default: makeWASocket,
   DisconnectReason,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   useMultiFileAuthState,
 } = require("@whiskeysockets/baileys");
 const express = require("express");
@@ -70,8 +70,9 @@ async function startSocket() {
   }
 
   connectionStatus = "connecting";
+  fs.mkdirSync(AUTH_DIR, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  const { version } = await fetchLatestBaileysVersion();
+  const { version } = await fetchLatestWaWebVersion();
 
   sock = makeWASocket({
     version,
@@ -296,5 +297,11 @@ app.post("/logout", async (_req, res) => {
 
 app.listen(PORT, () => {
   console.log(`[RentalPlus WA Bot] HTTP gateway aktif di port ${PORT}`);
-  void startSocket();
+  void startSocket().catch((error) => {
+    connectionStatus = "close";
+    console.error(
+      "[RentalPlus WA Bot] Gagal memulai koneksi WhatsApp:",
+      error instanceof Error ? error.message : String(error)
+    );
+  });
 });

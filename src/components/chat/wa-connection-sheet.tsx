@@ -2,7 +2,7 @@
 
 import { BellRing, Power, QrCode, RefreshCw } from "lucide-react";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormSheet } from "@/components/ui/form-sheet";
 import type { WaBotStatusView } from "@/services/wa-gateway.service";
@@ -30,6 +30,39 @@ export function WaConnectionSheet({
   onNotify,
 }: WaConnectionSheetProps) {
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    let cancelled = false;
+    async function poll() {
+      try {
+        const response = await fetch("/api/whatsapp/status", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          bot?: WaBotStatusView;
+        };
+        if (!cancelled && payload.bot) {
+          onBotStatusChange(payload.bot);
+        }
+      } catch {
+        return;
+      }
+    }
+
+    void poll();
+    const timer = setInterval(() => {
+      void poll();
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isOpen, onBotStatusChange]);
 
   async function refreshStatus() {
     setBusy(true);
