@@ -211,6 +211,7 @@ export async function executeRentalAiTool(input: {
   name: string;
   args: Record<string, unknown>;
   conversationId?: number | null;
+  requestOrigin?: string | null;
   onOrderCreated?: (orderId: number) => void;
   onQrisAttachment?: (attachment: QrisAttachment) => void;
 }): Promise<Record<string, unknown>> {
@@ -451,7 +452,10 @@ export async function executeRentalAiTool(input: {
         input.onOrderCreated(created.id);
       }
 
-      const invoice = await getOrderInvoiceData(created.id);
+      const invoice = await getOrderInvoiceData(
+        created.id,
+        input.requestOrigin
+      );
       const defaultQris =
         invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ?? null;
 
@@ -536,7 +540,10 @@ export async function executeRentalAiTool(input: {
         };
       }
 
-      const invoice = await getOrderInvoiceData(targetOrderId);
+      const invoice = await getOrderInvoiceData(
+        targetOrderId,
+        input.requestOrigin
+      );
       if (invoice.order.remainingAmount <= 0) {
         return {
           ok: true,

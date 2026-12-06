@@ -9,7 +9,10 @@ import {
   type FailoverKeyCandidate,
 } from "@/lib/ai-failover";
 import { decryptSecret } from "@/lib/crypto";
-import { buildLiveRentalContextMarkdown } from "./ai-context.service";
+import {
+  buildCustomerLiveOrdersMarkdown,
+  buildLiveRentalContextMarkdown,
+} from "./ai-context.service";
 import {
   executeRentalAiTool,
   RENTAL_AI_FUNCTION_DECLARATIONS,
@@ -130,6 +133,7 @@ export async function generateRentalAiReply(input: {
   history?: GeminiChatMessage[];
   conversationId?: number | null;
   senderPhone?: string | null;
+  requestOrigin?: string | null;
   includeLiveContext?: boolean;
   enableTools?: boolean;
 }): Promise<GenerateAiReplyResult> {
@@ -145,28 +149,36 @@ export async function generateRentalAiReply(input: {
     );
   }
 
-  const [candidates, activeDocs, liveContext] = await Promise.all([
-    loadFailoverKeyCandidates(),
-    db
-      .select({
-        title: aiKnowledgeDocs.title,
-        contentMd: aiKnowledgeDocs.contentMd,
-      })
-      .from(aiKnowledgeDocs)
-      .where(eq(aiKnowledgeDocs.isActive, true))
-      .orderBy(asc(aiKnowledgeDocs.id)),
-    input.includeLiveContext === false
-      ? loadBusinessName().then((businessName) => ({
-          businessName,
-          contextMd: null as string | null,
-        }))
-      : buildLiveRentalContextMarkdown(),
-  ]);
+  const [candidates, activeDocs, liveContext, customerOrdersMd] =
+    await Promise.all([
+      loadFailoverKeyCandidates(),
+      db
+        .select({
+          title: aiKnowledgeDocs.title,
+          contentMd: aiKnowledgeDocs.contentMd,
+        })
+        .from(aiKnowledgeDocs)
+        .where(eq(aiKnowledgeDocs.isActive, true))
+        .orderBy(asc(aiKnowledgeDocs.id)),
+      input.includeLiveContext === false
+        ? loadBusinessName().then((businessName) => ({
+            businessName,
+            contextMd: null as string | null,
+          }))
+        : buildLiveRentalContextMarkdown(),
+      input.conversationId
+        ? buildCustomerLiveOrdersMarkdown(
+            input.conversationId,
+            input.requestOrigin
+          )
+        : Promise.resolve(null),
+    ]);
 
   const systemInstruction = buildKnowledgeSystemPrompt({
     businessName: liveContext.businessName,
     docs: activeDocs,
     liveContextMd: liveContext.contextMd,
+    customerOrdersMd,
     senderPhone: input.senderPhone ?? null,
     currentDateTimeIso: new Date().toISOString(),
   });
@@ -235,6 +247,7 @@ export async function generateRentalAiReply(input: {
               name: toolName,
               args: (call.args as Record<string, unknown>) ?? {},
               conversationId: input.conversationId,
+              requestOrigin: input.requestOrigin,
               onOrderCreated: (orderId) => {
                 createdOrderIds.push(orderId);
               },

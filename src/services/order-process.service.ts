@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import { computeLatePenalty } from "@/lib/penalty";
 import type { DbExecutor } from "./availability.service";
+import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 
 async function getRequiredNumberSetting(
   executor: DbExecutor,
@@ -75,7 +76,7 @@ export async function validatePaymentProcess(input: {
     throw new Error("Nominal pembayaran harus lebih dari 0.");
   }
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const order = await tx.query.orders.findFirst({
       where: eq(orders.id, input.orderId),
       with: { status: true },
@@ -163,6 +164,17 @@ export async function validatePaymentProcess(input: {
 
     return { newStatusCode: nextStatusCode, paidAmount: nextPaidAmount };
   });
+
+  if (input.paymentType !== "refund") {
+    void notifyOrderLifecycleEvent({
+      orderId: input.orderId,
+      event: "payment_validated",
+      amount: input.amount,
+      actorName: input.actorName,
+    });
+  }
+
+  return result;
 }
 
 export async function handoverUnitProcess(input: {
@@ -211,6 +223,12 @@ export async function handoverUnitProcess(input: {
       createdAt: now,
     });
   });
+
+  void notifyOrderLifecycleEvent({
+    orderId: input.orderId,
+    event: "unit_handed_over",
+    actorName: input.actorName,
+  });
 }
 
 export async function completeReturnProcess(input: {
@@ -220,7 +238,7 @@ export async function completeReturnProcess(input: {
   notes?: string | null;
   actorName: string;
 }): Promise<{ penaltyAmount: number; totalAmount: number }> {
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const order = await tx.query.orders.findFirst({
       where: eq(orders.id, input.orderId),
       with: { status: true },
@@ -305,6 +323,15 @@ export async function completeReturnProcess(input: {
 
     return { penaltyAmount, totalAmount };
   });
+
+  void notifyOrderLifecycleEvent({
+    orderId: input.orderId,
+    event: "order_completed",
+    penaltyAmount: result.penaltyAmount,
+    actorName: input.actorName,
+  });
+
+  return result;
 }
 
 export async function cancelOrderProcess(input: {
@@ -366,5 +393,12 @@ export async function cancelOrderProcess(input: {
       }),
       createdAt: now,
     });
+  });
+
+  void notifyOrderLifecycleEvent({
+    orderId: input.orderId,
+    event: "order_cancelled",
+    reason: input.reason,
+    actorName: input.actorName,
   });
 }

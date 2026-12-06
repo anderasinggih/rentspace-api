@@ -127,6 +127,13 @@ export function isPaymentClaimMessage(messageText: string): boolean {
   );
 }
 
+export function isInvoiceLinkRequest(messageText: string): boolean {
+  const cleaned = messageText.trim().toLowerCase();
+  return /\b(link\s*invoice|invoicenya|kirim\s*invoice|minta\s*invoice|cek\s*invoice|nota\s*online)\b/i.test(
+    cleaned
+  );
+}
+
 export interface ParsedValidateCommand {
   isValidateCommand: boolean;
   bookingCode: string | null;

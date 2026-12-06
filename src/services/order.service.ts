@@ -16,6 +16,7 @@ import {
 } from "@/db/schema";
 import { evaluatePromoDiscount, type PromoSnapshot } from "@/lib/promo-engine";
 import { assertUnitsAvailable, type DbExecutor } from "./availability.service";
+import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 
 export function calculateTierPriceForHours(
   tiers: Array<{
@@ -208,7 +209,7 @@ export async function createOrder(input: {
   const uniqueUnitIds = Array.from(new Set(input.unitIds));
   const extraFeeAmount = input.extraFeeAmount ?? 0;
 
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     await assertUnitsAvailable(tx, {
       unitIds: uniqueUnitIds,
       branchId: input.branchId,
@@ -305,6 +306,14 @@ export async function createOrder(input: {
 
     return { id: inserted.id, bookingCode };
   });
+
+  void notifyOrderLifecycleEvent({
+    orderId: created.id,
+    event: "order_created",
+    actorName: input.actorName,
+  });
+
+  return created;
 }
 
 export async function updateOrder(input: {

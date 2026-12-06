@@ -127,7 +127,10 @@ export function SettingsGroupForm({ items }: SettingsGroupFormProps) {
                   <input
                     type={item.inputMode === "number" ? "number" : "text"}
                     min={item.inputMode === "number" ? 0 : undefined}
-                    required={item.settingKey !== "public_app_url"}
+                    required={
+                      item.settingKey !== "public_app_url" &&
+                      item.settingKey !== "notification_group_jid"
+                    }
                     value={val}
                     onChange={(event) =>
                       setDraftValues((prev) => ({

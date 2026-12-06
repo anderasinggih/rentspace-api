@@ -3,6 +3,7 @@ import {
   detectQrisPaymentRequest,
   formatTextForWhatsApp,
   isAdminHandoffRequest,
+  isInvoiceLinkRequest,
   isPaymentClaimMessage,
   normalizePhoneTo08,
   parseAdminValidateCommand,
@@ -113,5 +114,11 @@ describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => 
     expect(parseAdminValidateCommand("halo kak")).toMatchObject({
       isValidateCommand: false,
     });
+  });
+
+  it("mendeteksi permintaan link invoice pelanggan", () => {
+    expect(isInvoiceLinkRequest("link invoicenya coba")).toBe(true);
+    expect(isInvoiceLinkRequest("kirim invoice kak")).toBe(true);
+    expect(isInvoiceLinkRequest("lokasi dimana")).toBe(false);
   });
 });

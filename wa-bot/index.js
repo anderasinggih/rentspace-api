@@ -142,7 +142,6 @@ async function startSocket() {
       if (
         !waJid ||
         waJid === "status@broadcast" ||
-        waJid.endsWith("@g.us") ||
         waJid.endsWith("@newsletter")
       ) {
         continue;
@@ -159,6 +158,24 @@ async function startSocket() {
         botSentMessageIds.delete(externalId);
         continue;
       }
+
+      if (waJid.endsWith("@g.us")) {
+        if (body.trim().toLowerCase() === "!getid") {
+          try {
+            const sentId = await sock.sendMessage(waJid, {
+              text: `ID Grup WhatsApp ini:\n\n${waJid}\n\nSalin dan tempel ke menu Pengaturan > Pengingat > ID Grup Notifikasi WhatsApp.`,
+            });
+            recordBotSentId(sentId);
+          } catch (error) {
+            console.error(
+              "[RentalPlus WA Bot] Gagal balas !getid:",
+              error instanceof Error ? error.message : String(error)
+            );
+          }
+        }
+        continue;
+      }
+
       const pushName = msg.pushName || null;
 
       void enqueueChat(waJid, async () => {

@@ -22,11 +22,18 @@ export async function POST(request: NextRequest) {
     };
 
     const conversationId = Number(body.conversationId);
+    const forwardedProto = request.headers.get("x-forwarded-proto");
+    const forwardedHost = request.headers.get("x-forwarded-host");
+    const requestOrigin =
+      forwardedProto && forwardedHost
+        ? `${forwardedProto}://${forwardedHost}`
+        : request.nextUrl.origin;
 
     if (body.type === "invoice") {
       const result = await sendOrderInvoiceToChat({
         conversationId,
         orderId: Number(body.orderId),
+        requestOrigin,
       });
       const [detail, conversations] = await Promise.all([
         getWaConversationDetail(conversationId, true),
@@ -38,6 +45,7 @@ export async function POST(request: NextRequest) {
     await sendAdminChatMessage({
       conversationId,
       text: String(body.text ?? ""),
+      requestOrigin,
     });
     const [detail, conversations] = await Promise.all([
       getWaConversationDetail(conversationId, true),

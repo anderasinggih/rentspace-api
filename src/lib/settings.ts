@@ -173,6 +173,16 @@ export const SETTING_CATALOG: SettingDefinition[] = [
     isEncrypted: false,
   },
   {
+    settingKey: "notification_group_jid",
+    settingGroup: "reminders",
+    label: "ID Grup Notifikasi WhatsApp",
+    description:
+      "Ketik !getid di grup WA admin lalu tempel ID grup (120363...@g.us) untuk notifikasi order & aktivitas.",
+    valueType: "string",
+    inputMode: "text",
+    isEncrypted: false,
+  },
+  {
     settingKey: "is_reminder_active",
     settingGroup: "reminders",
     label: "Aktifkan Pengingat Sebelum Selesai",

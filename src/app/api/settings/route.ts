@@ -22,6 +22,15 @@ async function saveOneSetting(
     assertPhone08(rawValue, "Nomor WhatsApp Admin");
   }
   if (
+    settingKey === "notification_group_jid" &&
+    rawValue.length > 0 &&
+    !rawValue.endsWith("@g.us")
+  ) {
+    throw new Error(
+      "ID Grup Notifikasi harus berakhiran @g.us (dapatkan dengan ketik !getid di grup WA)."
+    );
+  }
+  if (
     settingKey === "default_theme" &&
     rawValue !== "dark" &&
     rawValue !== "light"
@@ -64,6 +73,11 @@ export async function GET() {
   return NextResponse.json({ items });
 }
 
+const OPTIONAL_SETTING_KEYS = new Set([
+  "public_app_url",
+  "notification_group_jid",
+]);
+
 export async function PUT(request: NextRequest) {
   const session = await getAdminSession();
   if (!session) {
@@ -80,18 +94,16 @@ export async function PUT(request: NextRequest) {
       for (const entry of body.entries) {
         const record = entry as Record<string, unknown>;
         const key = assertNonEmpty(record.settingKey, "Kunci pengaturan");
-        const val =
-          key === "public_app_url"
-            ? String(record.value ?? "").trim()
-            : assertNonEmpty(record.value, "Nilai pengaturan");
+        const val = OPTIONAL_SETTING_KEYS.has(key)
+          ? String(record.value ?? "").trim()
+          : assertNonEmpty(record.value, "Nilai pengaturan");
         await saveOneSetting(key, val);
       }
     } else {
       const settingKey = assertNonEmpty(body.settingKey, "Kunci pengaturan");
-      const rawValue =
-        settingKey === "public_app_url"
-          ? String(body.value ?? "").trim()
-          : assertNonEmpty(body.value, "Nilai pengaturan");
+      const rawValue = OPTIONAL_SETTING_KEYS.has(settingKey)
+        ? String(body.value ?? "").trim()
+        : assertNonEmpty(body.value, "Nilai pengaturan");
       await saveOneSetting(settingKey, rawValue);
     }
 

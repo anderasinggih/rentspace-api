@@ -1,14 +1,21 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db } from "@/db";
 import {
   appSettings,
   branches,
+  customers,
+  orders,
   promos,
   unitModels,
   units,
+  waConversations,
 } from "@/db/schema";
-import { formatRupiah } from "@/lib/format";
+import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import {
+  buildPublicInvoicePath,
+  createInvoiceShareToken,
+} from "@/lib/invoice-token";
 
 export async function buildLiveRentalContextMarkdown(): Promise<{
   businessName: string;
@@ -140,4 +147,83 @@ export async function buildLiveRentalContextMarkdown(): Promise<{
     businessName,
     contextMd: lines.join("\n"),
   };
+}
+
+export async function buildCustomerLiveOrdersMarkdown(
+  conversationId: number,
+  requestOrigin?: string | null
+): Promise<string | null> {
+  const [conv] = await db
+    .select({
+      customerId: waConversations.customerId,
+      phone: waConversations.phone,
+    })
+    .from(waConversations)
+    .where(eq(waConversations.id, conversationId))
+    .limit(1);
+
+  if (!conv) {
+    return null;
+  }
+
+  let customerId = conv.customerId;
+  if (!customerId) {
+    const [matched] = await db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.phone, conv.phone))
+      .limit(1);
+    customerId = matched?.id ?? null;
+  }
+
+  if (!customerId) {
+    return "- Pelanggan ini belum memiliki pesanan tercatat di database.";
+  }
+
+  const [orderRows, [urlSetting]] = await Promise.all([
+    db.query.orders.findMany({
+      where: eq(orders.customerId, customerId),
+      with: {
+        status: true,
+        branch: { with: { location: true } },
+        items: { with: { unit: { with: { unitModel: true } } } },
+      },
+      orderBy: [desc(orders.id)],
+      limit: 5,
+    }),
+    db
+      .select({ value: appSettings.value })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, "public_app_url"))
+      .limit(1),
+  ]);
+
+  if (orderRows.length === 0) {
+    return "- Pelanggan ini belum memiliki pesanan tercatat di database.";
+  }
+
+  const configuredBaseUrl =
+    urlSetting?.value.trim().replace(/\/+$/, "") ?? "";
+  const dynamicOrigin =
+    requestOrigin && /^https?:\/\//i.test(requestOrigin)
+      ? requestOrigin.trim().replace(/\/+$/, "")
+      : "";
+  const baseUrl = configuredBaseUrl || dynamicOrigin;
+
+  const lines: string[] = [];
+  for (const order of orderRows) {
+    const remaining = Math.max(0, order.totalAmount - order.paidAmount);
+    const unitNames = order.items
+      .map((item) => `${item.unit.unitModel.name} (${item.unit.unitCode})`)
+      .join(", ");
+    const token = createInvoiceShareToken(order.bookingCode);
+    const path = buildPublicInvoicePath(order.bookingCode, token);
+    const link = baseUrl ? `${baseUrl}${path}` : null;
+
+    lines.push(
+      `- Kode *${order.bookingCode}* | Status LIVE: *${order.status.label}* (${order.status.code}) | Unit: ${unitNames} | Cabang: ${order.branch.name} | Jadwal: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)} | Total: ${formatRupiah(order.totalAmount)} | Dibayar: ${formatRupiah(order.paidAmount)} | Sisa: ${formatRupiah(remaining)}${link ? ` | Link Invoice: ${link}` : ""}`
+    );
+  }
+
+  return lines.join("\n");
 }

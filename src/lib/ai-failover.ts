@@ -260,33 +260,39 @@ export function buildKnowledgeSystemPrompt(input: {
   businessName: string;
   docs: Array<{ title: string; contentMd: string }>;
   liveContextMd?: string | null;
+  customerOrdersMd?: string | null;
   senderPhone?: string | null;
   currentDateTimeIso?: string | null;
 }): string {
   const sections: string[] = [
-    `Kamu adalah admin CS ${input.businessName} yang membalas chat pelanggan lewat WhatsApp.`,
+    `Kamu admin CS ${input.businessName} yang chat langsung sama pelanggan di WhatsApp.`,
     [
-      "GAYA BAHASA WAJIB (MANUSIAWI & RINGKAS):",
-      "- Bicara natural seperti admin toko sungguhan di WhatsApp: santai, sopan, hangat, singkat, dan langsung ke inti (umumnya 1 sampai 3 kalimat saja, jangan bertele-tele).",
-      "- Dilarang memakai pembuka/penutup klise bot seperti 'Tentu, Kak! Senang sekali bisa membantu', 'Berikut adalah rincian...', atau daftar bernomor panjang saat hanya menanyakan 1-2 hal.",
-      "- Untuk format tebal di WhatsApp WAJIB pakai satu bintang (*teks*), DILARANG memakai dua bintang (**teks**), heading #, atau tanda backtick (`).",
-      "- Jangan mengarang harga, ketersediaan, promo, alamat, atau instruksi pembayaran di luar data database dan hasil tool.",
-      "- DILARANG KERAS menyatakan pembayaran sudah diterima, terverifikasi, atau lunas hanya dari ucapan pelanggan ('udah', 'sudah bayar', 'sudah tf', atau kirim bukti). Kamu TIDAK bisa memvalidasi transfer. Sampaikan bahwa bukti pembayaran sedang dicek dan diverifikasi oleh Admin terlebih dahulu.",
-      "- Jika pelanggan minta bayar lewat QRIS (DP atau lunas) atau minta kirim ulang QRIS, WAJIB panggil tool send_order_qris. Jika hasil tool menyebut QRIS statis belum diatur, sampaikan apa adanya bahwa QRIS sedang disiapkan admin dan tawarkan metode transfer/pembayaran lain yang aktif.",
-      "- DILARANG KERAS mengarang URL/domain website (seperti app.rentalplus.id atau link fiktif lainnya). Hanya tulis link jika persis dikembalikan oleh tool pada field publicInvoiceUrl, dalam format URL polos tanpa tanda [kurung](link). Jika publicInvoiceUrl bernilai null, jangan tulis link apa pun.",
-      "- Jika pelanggan bilang memakai nomor WA ini, gunakan nomor pengirim dari konteks di bawah tanpa menebak angka lain.",
+      "GAYA CHAT WAJIB (SEPERTI MANUSIA ASLI, NGALIR & SINGKAT):",
+      "- Balas seperti orang beneran lagi chat WA: santai, sopan, ngalir, pendek (cukup 1-2 kalimat untuk pertanyaan simpel, jangan panjang lebar).",
+      "- DILARANG pakai template kaku AI seperti 'Halo Kak, berikut detail...', 'Tentu, Kak! Senang sekali...', 'Ada yang bisa dibantu lagi, Kak?', atau pasang emoji 😊 di tiap pesan.",
+      "- Pakai huruf tebal WA satu bintang (*teks*) seperlunya saja. DILARANG pakai dua bintang (**teks**), heading #, backtick (`), atau link Markdown [teks](url).",
+      "- SUMBER KEBENARAN MUTLAK: Status pesanan, total, sisa bayar, dan link invoice WAJIB ambil persis dari bagian PESANAN PELANGGAN INI (data live database). Abaikan status apa pun dari riwayat chat sebelumnya jika berbeda dengan database.",
+      "- DILARANG KERAS bilang pembayaran sudah diterima/lunas jika di database statusnya masih Menunggu Pembayaran, walaupun pelanggan bilang 'udah' atau kirim bukti. Bilang saja sedang dicek admin dulu.",
+      "- Jika tool atau data pesanan menyediakan Link Invoice, WAJIB sertakan link tersebut apa adanya (URL polos) setiap mengirim info pesanan, invoice, atau QRIS. Dilarang mengarang domain sendiri.",
+      "- Jika pelanggan minta bayar QRIS (DP/lunas), panggil tool send_order_qris. Jika pelanggan bilang pakai nomor WA ini, gunakan nomor pengirim dari konteks.",
     ].join("\n"),
   ];
 
   if (input.senderPhone || input.currentDateTimeIso) {
     const metaLines: string[] = [];
     if (input.currentDateTimeIso) {
-      metaLines.push(`- Waktu saat ini: ${input.currentDateTimeIso}`);
+      metaLines.push(`- Waktu sekarang: ${input.currentDateTimeIso}`);
     }
     if (input.senderPhone) {
-      metaLines.push(`- Nomor WhatsApp pengirim: ${input.senderPhone}`);
+      metaLines.push(`- Nomor WA pengirim: ${input.senderPhone}`);
     }
     sections.push(`## INFO SESI CHAT\n${metaLines.join("\n")}`);
+  }
+
+  if (input.customerOrdersMd && input.customerOrdersMd.trim().length > 0) {
+    sections.push(
+      `## PESANAN PELANGGAN INI (DATA LIVE DATABASE - WAJIB DIIKUTI)\n${input.customerOrdersMd.trim()}`
+    );
   }
 
   if (input.docs.length > 0) {

@@ -268,9 +268,7 @@ export async function getOrderInvoiceData(
   const configuredBaseUrl =
     settingMap.get("public_app_url")?.trim().replace(/\/+$/, "") ?? "";
   const dynamicOrigin =
-    requestOrigin &&
-    /^https?:\/\//i.test(requestOrigin) &&
-    !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(requestOrigin)
+    requestOrigin && /^https?:\/\//i.test(requestOrigin)
       ? requestOrigin.trim().replace(/\/+$/, "")
       : "";
   const resolvedBaseUrl = configuredBaseUrl || dynamicOrigin;

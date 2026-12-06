@@ -15,6 +15,7 @@ import {
   detectQrisPaymentRequest,
   formatTextForWhatsApp,
   isAdminHandoffRequest,
+  isInvoiceLinkRequest,
   isPaymentClaimMessage,
   normalizePhoneTo08,
   parseAdminValidateCommand,
@@ -23,6 +24,7 @@ import {
 import { generateRentalAiReply, getGeminiConfig } from "./gemini.service";
 import { getOrderInvoiceData } from "./invoice.service";
 import { validatePaymentProcess } from "./order-process.service";
+import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 import {
   sendWaImageMessage,
   sendWaTextMessage,
@@ -351,9 +353,38 @@ async function executeAdminValidateCommand(input: {
   };
 }
 
+async function findLatestOrderForConversation(conv: {
+  customerId: number | null;
+  phone: string;
+}) {
+  let customerId = conv.customerId;
+  if (!customerId) {
+    const [matchedCustomer] = await db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.phone, conv.phone))
+      .limit(1);
+    customerId = matchedCustomer?.id ?? null;
+  }
+
+  if (!customerId) {
+    return null;
+  }
+
+  const [latestOrder] = await db.query.orders.findMany({
+    where: eq(orders.customerId, customerId),
+    with: { status: true, customer: true },
+    orderBy: [desc(orders.id)],
+    limit: 1,
+  });
+
+  return latestOrder ?? null;
+}
+
 export async function sendAdminChatMessage(input: {
   conversationId: number;
   text: string;
+  requestOrigin?: string | null;
 }): Promise<WaMessageView> {
   const conversationId = assertPositiveInt(
     input.conversationId,
@@ -378,6 +409,7 @@ export async function sendAdminChatMessage(input: {
       conv,
       command: validateCmd,
       actorName: "Admin Live Chat",
+      requestOrigin: input.requestOrigin,
     });
     outgoingText = validated.confirmationText;
   }
@@ -452,6 +484,7 @@ export async function sendOrderInvoiceToChat(input: {
   conversationId: number;
   orderId: number;
   qrisIndex?: number;
+  requestOrigin?: string | null;
 }): Promise<{ sentQris: boolean }> {
   const conversationId = assertPositiveInt(
     input.conversationId,
@@ -469,7 +502,7 @@ export async function sendOrderInvoiceToChat(input: {
     throw new Error("Percakapan WhatsApp tidak ditemukan.");
   }
 
-  const invoice = await getOrderInvoiceData(orderId);
+  const invoice = await getOrderInvoiceData(orderId, input.requestOrigin);
   await sendAdminChatMessage({
     conversationId,
     text: invoice.waInvoiceText,
@@ -763,7 +796,7 @@ export async function handleInboundWaWebhook(input: {
     if (unpaidOrder) {
       const firstName =
         unpaidOrder.customer.fullNameKtp.trim().split(/\s+/)[0] || "Kak";
-      const pendingReply = `Siap Kak ${firstName}, info pembayaran untuk *${unpaidOrder.bookingCode}* kami teruskan ke Admin ya. Mohon ditunggu sebentar untuk verifikasi mutasi (kalau belum kirim bukti transfer, boleh kirim ke sini ya).`;
+      const pendingReply = `Sip kak ${firstName}, pembayaran untuk *${unpaidOrder.bookingCode}* aku infoin ke admin dulu ya buat dicek mutasinya. Kalau belum kirim bukti transfer, boleh kirim ke sini juga.`;
       const replyNow = new Date();
 
       await Promise.all([
@@ -788,10 +821,63 @@ export async function handleInboundWaWebhook(input: {
           .where(eq(waConversations.id, conv.id)),
       ]);
 
+      void notifyOrderLifecycleEvent({
+        orderId: unpaidOrder.id,
+        event: "payment_claim",
+      });
+
       return {
         conversationId: conv.id,
         shouldReply: true,
         replyText: pendingReply,
+        attachments: [],
+        mode: "ai_auto",
+      };
+    }
+  }
+
+  if (isInvoiceLinkRequest(body)) {
+    const latestOrder = await findLatestOrderForConversation(conv);
+    if (latestOrder) {
+      const invoice = await getOrderInvoiceData(
+        latestOrder.id,
+        input.requestOrigin
+      );
+      const firstName =
+        invoice.order.customer.fullNameKtp.trim().split(/\s+/)[0] || "Kak";
+      const lines = [
+        `Ini link invoice buat pesanan *${invoice.order.bookingCode}* ya kak ${firstName} (status sekarang *${invoice.order.status.label}*, sisa tagihan *${formatRupiah(invoice.order.remainingAmount)}*):`,
+        invoice.publicUrl ?? invoice.publicPath,
+      ];
+      const invoiceLinkReply = lines.join("\n\n");
+      const replyNow = new Date();
+
+      await Promise.all([
+        db.insert(waMessages).values({
+          conversationId: conv.id,
+          externalId: null,
+          direction: "outbound",
+          senderType: "ai",
+          messageType: "text",
+          body: invoiceLinkReply,
+          mediaUrl: null,
+          deliveryStatus: "sent",
+          errorMessage: null,
+          createdAt: replyNow,
+        }),
+        db
+          .update(waConversations)
+          .set({
+            lastMessageAt: replyNow,
+            updatedAt: replyNow,
+          })
+          .where(eq(waConversations.id, conv.id)),
+      ]);
+
+      return {
+        conversationId: conv.id,
+        shouldReply: true,
+        replyText: invoiceLinkReply,
         attachments: [],
         mode: "ai_auto",
       };
@@ -932,6 +1018,7 @@ export async function handleInboundWaWebhook(input: {
     history,
     conversationId: conv.id,
     senderPhone: conv.phone,
+    requestOrigin: input.requestOrigin,
     includeLiveContext: true,
     enableTools: true,
   });
