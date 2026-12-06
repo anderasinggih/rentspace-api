@@ -38,6 +38,7 @@ export async function notifyOrderLifecycleEvent(input: {
   orderId: number;
   event:
     | "order_created"
+    | "order_rescheduled"
     | "payment_claim"
     | "payment_validated"
     | "unit_handed_over"
@@ -81,6 +82,12 @@ export async function notifyOrderLifecycleEvent(input: {
           : "*PESANAN BARU (ADMIN)*";
       extraLines.push(
         `Jadwal: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)}`,
+        `Total: *${formatRupiah(order.totalAmount)}*`
+      );
+    } else if (input.event === "order_rescheduled") {
+      title = "*JADWAL PESANAN DIUBAH*";
+      extraLines.push(
+        `Jadwal Baru: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)}`,
         `Total: *${formatRupiah(order.totalAmount)}*`
       );
     } else if (input.event === "payment_claim") {

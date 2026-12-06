@@ -21,7 +21,13 @@ import {
 } from "@/lib/validation";
 import { findBusyUnitIds } from "./availability.service";
 import { getOrderInvoiceData } from "./invoice.service";
-import { calculateTierPriceForHours, createOrder } from "./order.service";
+import { cancelOrderProcess } from "./order-process.service";
+import {
+  calculateTierPriceForHours,
+  createOrder,
+  updateOrder,
+} from "./order.service";
+import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 
 export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
   {
@@ -163,6 +169,61 @@ export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
       },
     },
   },
+  {
+    name: "reschedule_my_booking",
+    description:
+      "Mengubah jadwal mulai dan durasi (atau unit) pada pesanan aktif milik pelanggan ini (status pending atau paid) tanpa perlu membatalkan order.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        bookingCode: {
+          type: "string",
+          description:
+            "Opsional kode booking. Jika kosong, otomatis memakai order aktif terbaru milik nomor WA ini.",
+        },
+        newStartAtIso: {
+          type: "string",
+          description:
+            "Waktu mulai jadwal baru format ISO 8601 dengan offset zona waktu, misal 2026-12-10T10:00:00+07:00.",
+        },
+        newDurationHours: {
+          type: "number",
+          description: "Durasi sewa baru dalam jam (bilangan bulat positif).",
+        },
+        newUnitCode: {
+          type: "string",
+          description:
+            "Opsional kode unit baru jika pelanggan sekalian ingin ganti unit.",
+        },
+      },
+      required: ["newStartAtIso", "newDurationHours"],
+    },
+  },
+  {
+    name: "cancel_my_booking",
+    description:
+      "Membatalkan pesanan milik pelanggan ini secara langsung di database (hanya untuk status pending/belum bayar). WAJIB dipanggil HANYA SETELAH AI menanyakan alasan/menawarkan ubah jadwal terlebih dahulu dan pelanggan tetap mengonfirmasi ingin batal.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        bookingCode: {
+          type: "string",
+          description:
+            "Opsional kode booking. Jika kosong, otomatis memakai order pending terbaru milik nomor WA ini.",
+        },
+        reason: {
+          type: "string",
+          description: "Alasan pembatalan dari pelanggan.",
+        },
+        confirmedByCustomer: {
+          type: "boolean",
+          description:
+            "Wajib bernilai true jika pelanggan sudah mengonfirmasi tetap ingin membatalkan setelah ditanya.",
+        },
+      },
+      required: ["reason", "confirmedByCustomer"],
+    },
+  },
 ];
 
 export interface QrisAttachment {
@@ -205,6 +266,82 @@ function parseScheduleRange(
   const durationHours = assertPositiveInt(durationHoursRaw, "Durasi jam sewa");
   const endAt = new Date(startAt.getTime() + durationHours * 3_600_000);
   return { startAt, endAt, durationHours };
+}
+
+async function resolveConversationCustomerId(
+  conversationId?: number | null
+): Promise<number | null> {
+  if (!conversationId) {
+    return null;
+  }
+
+  const [conv] = await db
+    .select({
+      customerId: waConversations.customerId,
+      phone: waConversations.phone,
+    })
+    .from(waConversations)
+    .where(eq(waConversations.id, conversationId))
+    .limit(1);
+
+  if (conv?.customerId) {
+    return conv.customerId;
+  }
+  if (!conv?.phone) {
+    return null;
+  }
+
+  const [matchedCustomer] = await db
+    .select({ id: customers.id })
+    .from(customers)
+    .where(eq(customers.phone, conv.phone))
+    .limit(1);
+
+  return matchedCustomer?.id ?? null;
+}
+
+async function resolveOwnedOrder(input: {
+  bookingCode?: string;
+  conversationId?: number | null;
+}) {
+  const conversationCustomerId = await resolveConversationCustomerId(
+    input.conversationId
+  );
+  const rawCode = (input.bookingCode ?? "").trim().toUpperCase();
+
+  if (rawCode) {
+    const matched = await db.query.orders.findFirst({
+      where: eq(orders.bookingCode, rawCode),
+      with: { status: true, items: true },
+    });
+    if (
+      matched &&
+      input.conversationId &&
+      matched.customerId !== conversationCustomerId
+    ) {
+      throw new Error(
+        "Pesanan tersebut bukan milik nomor WhatsApp ini. Setiap nomor hanya dapat mengakses pesanannya sendiri."
+      );
+    }
+    return matched ?? null;
+  }
+
+  if (!conversationCustomerId) {
+    return null;
+  }
+
+  const customerOrders = await db.query.orders.findMany({
+    where: eq(orders.customerId, conversationCustomerId),
+    with: { status: true, items: true },
+    orderBy: [desc(orders.id)],
+    limit: 5,
+  });
+
+  return (
+    customerOrders.find(
+      (ord) => ord.status.code !== "cancel" && ord.status.code !== "completed"
+    ) ?? null
+  );
 }
 
 export async function executeRentalAiTool(input: {
@@ -602,6 +739,156 @@ export async function executeRentalAiTool(input: {
         merchantName: selectedQris.merchantName,
         publicInvoiceUrl: invoice.publicUrl,
         qrisSent: true,
+      };
+    }
+
+    if (input.name === "reschedule_my_booking") {
+      const targetOrder = await resolveOwnedOrder({
+        bookingCode:
+          typeof input.args.bookingCode === "string"
+            ? input.args.bookingCode
+            : undefined,
+        conversationId: input.conversationId,
+      });
+
+      if (!targetOrder) {
+        return {
+          ok: false,
+          error: "Belum ada pesanan aktif yang dapat diubah jadwalnya.",
+        };
+      }
+      if (
+        targetOrder.status.code !== "pending" &&
+        targetOrder.status.code !== "paid"
+      ) {
+        return {
+          ok: false,
+          error: `Pesanan ${targetOrder.bookingCode} berstatus ${targetOrder.status.label} sehingga jadwal tidak dapat diubah otomatis. Silakan hubungi Admin.`,
+        };
+      }
+
+      const { startAt, endAt } = parseScheduleRange(
+        String(input.args.newStartAtIso ?? ""),
+        input.args.newDurationHours
+      );
+
+      let unitIds = targetOrder.items.map((item) => item.unitId);
+      const newUnitCode =
+        typeof input.args.newUnitCode === "string"
+          ? input.args.newUnitCode.trim().toUpperCase()
+          : "";
+      if (newUnitCode) {
+        const [matchedUnit] = await db
+          .select({ id: units.id })
+          .from(units)
+          .where(eq(units.unitCode, newUnitCode))
+          .limit(1);
+        if (!matchedUnit) {
+          return {
+            ok: false,
+            error: `Kode unit "${newUnitCode}" tidak ditemukan.`,
+          };
+        }
+        unitIds = [matchedUnit.id];
+      }
+
+      await updateOrder({
+        orderId: targetOrder.id,
+        customerId: targetOrder.customerId,
+        branchId: targetOrder.branchId,
+        unitIds,
+        startAt,
+        endAt,
+        promoAction: "keep",
+        extraFeeAmount: targetOrder.extraFeeAmount,
+        penaltyAmount: targetOrder.penaltyAmount,
+        notes: targetOrder.notes,
+        actorName: "Gemini AI WhatsApp",
+      });
+
+      void notifyOrderLifecycleEvent({
+        orderId: targetOrder.id,
+        event: "order_rescheduled",
+        actorName: "Gemini AI WhatsApp",
+      });
+
+      const invoice = await getOrderInvoiceData(
+        targetOrder.id,
+        input.requestOrigin
+      );
+
+      return {
+        ok: true,
+        bookingCode: invoice.order.bookingCode,
+        statusLabel: invoice.order.status.label,
+        totalFormatted: formatRupiah(invoice.order.totalAmount),
+        remainingFormatted: formatRupiah(invoice.order.remainingAmount),
+        publicInvoiceUrl: invoice.publicUrl,
+        waInvoiceText: invoice.waInvoiceText,
+      };
+    }
+
+    if (input.name === "cancel_my_booking") {
+      if (input.args.confirmedByCustomer !== true) {
+        return {
+          ok: false,
+          error:
+            "Konfirmasi pelanggan diperlukan terlebih dahulu sebelum membatalkan pesanan.",
+        };
+      }
+
+      const reason = assertNonEmpty(input.args.reason, "Alasan pembatalan");
+      const targetOrder = await resolveOwnedOrder({
+        bookingCode:
+          typeof input.args.bookingCode === "string"
+            ? input.args.bookingCode
+            : undefined,
+        conversationId: input.conversationId,
+      });
+
+      if (!targetOrder) {
+        return {
+          ok: false,
+          error: "Belum ada pesanan aktif atas nomor WhatsApp ini.",
+        };
+      }
+
+      if (targetOrder.status.code === "cancel") {
+        return {
+          ok: true,
+          bookingCode: targetOrder.bookingCode,
+          alreadyCancelled: true,
+          message: `Pesanan ${targetOrder.bookingCode} sudah berstatus Dibatalkan.`,
+        };
+      }
+
+      if (targetOrder.status.code !== "pending") {
+        return {
+          ok: false,
+          needsAdminForRefund: true,
+          bookingCode: targetOrder.bookingCode,
+          statusLabel: targetOrder.status.label,
+          error: `Pesanan ${targetOrder.bookingCode} sudah berstatus ${targetOrder.status.label} sehingga pembatalan/refund perlu diproses langsung oleh Admin.`,
+        };
+      }
+
+      await cancelOrderProcess({
+        orderId: targetOrder.id,
+        reason,
+        actorName: "Gemini AI WhatsApp",
+      });
+
+      const invoice = await getOrderInvoiceData(
+        targetOrder.id,
+        input.requestOrigin
+      );
+
+      return {
+        ok: true,
+        bookingCode: targetOrder.bookingCode,
+        statusLabel: "Dibatalkan",
+        reason,
+        publicInvoiceUrl: invoice.publicUrl,
       };
     }
 

@@ -276,6 +276,7 @@ export function buildKnowledgeSystemPrompt(input: {
       "- KEAMANAN & PRIVASI: Setiap nomor WA hanya boleh mengecek pesanannya sendiri yang ada di Daftar Pesanan Milik Nomor Ini. Jika pelanggan menanyakan kode booking atau pesanan orang lain yang tidak ada di daftarnya, tolak sopan dan jelaskan setiap nomor hanya bisa mengecek pesanannya sendiri.",
       "- DILARANG KERAS bilang pembayaran sudah diterima/lunas jika di database statusnya masih Menunggu Pembayaran, walaupun pelanggan bilang 'udah' atau kirim bukti. Bilang saja sedang dicek admin dulu.",
       "- Setiap mengirim info pesanan atau invoice, sertakan ringkasan data pesanannya (kode, unit, cabang, jadwal, status, total/sisa) DAN link invoicenya apa adanya (URL polos). Dilarang mengarang domain sendiri.",
+      "- ALUR PEMBATALAN / RESCHEDULE: Saat pelanggan pertama kali minta cancel, JANGAN langsung membatalkan atau langsung lempar ke admin. Follow-up dulu singkat & santai (tidak memaksa): tanyakan alasannya dan tawarkan kalau cuma mau ubah jadwal/unit bisa dibantu langsung lewat reschedule_my_booking. Jika pelanggan tetap memilih batal dan sudah memberi alasan/konfirmasi, langsung eksekusi cancel_my_booking dengan ramah tanpa menahan-nahan (khusus order berstatus sudah dibayar/sedang disewa baru diteruskan ke admin untuk proses refund).",
       "- Jika pelanggan minta bayar QRIS (DP/lunas), panggil tool send_order_qris. Jika pelanggan bilang pakai nomor WA ini, gunakan nomor pengirim dari konteks atau data CRM.",
     ].join("\n"),
   ];
