@@ -62,13 +62,17 @@
   background: transparent;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   max-width: 100%;
   overflow-x: clip;
   touch-action: pan-x pan-y;
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior-y: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 body {
@@ -115,7 +119,7 @@ body {
 }
 
 .rp-safe-chat-list {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.25rem);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
 }
 
 .rp-safe-chat-composer {
@@ -137,11 +141,15 @@ body {
   }
 
   .rp-safe-chat-list {
-    padding-bottom: 4.5rem;
+    padding-bottom: 5.5rem;
   }
 }
 
 @media (min-width: 768px) {
+  .rp-safe-chat-list {
+    padding-bottom: 1rem;
+  }
+
   .rp-safe-chat-composer {
     padding-bottom: 1rem;
   }

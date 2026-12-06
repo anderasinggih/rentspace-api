@@ -109,16 +109,14 @@ export function AppShell({
     <div
       className={
         fullViewport
-          ? "fixed inset-x-0 top-0 h-dvh flex flex-col overflow-hidden bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:static print:h-auto print:bg-white print:text-black"
+          ? "fixed inset-0 flex flex-col overflow-hidden bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:static print:h-auto print:bg-white print:text-black"
           : "min-h-dvh flex flex-col overflow-x-clip bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black"
       }
     >
       <main
         className={
           fullViewport
-            ? hideMobileNav
-              ? "rp-safe-top flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pb-0 md:pb-[4.5rem] print:pb-0"
-              : "rp-safe-top rp-safe-chat-list flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden print:pb-0"
+            ? "rp-safe-top flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pb-0 md:pb-[4.5rem] print:pb-0"
             : "rp-safe-main mx-auto w-full min-w-0 max-w-[1400px] flex-1 overflow-x-clip px-3.5 sm:px-6 lg:px-10 xl:px-14 print:px-0 print:pt-0 print:pb-0"
         }
       >

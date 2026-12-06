@@ -940,7 +940,7 @@ export function ChatWorkspace({
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 divide-y divide-zinc-200/70 overflow-y-auto dark:divide-zinc-900">
+          <div className="rp-safe-chat-list min-h-0 flex-1 divide-y divide-zinc-200/70 overflow-y-auto overscroll-y-auto dark:divide-zinc-900">
             {filteredConversations.map((conv) => {
               const active = conv.id === selectedId;
               const label = conv.customerName ?? conv.displayName ?? conv.phone;
@@ -1312,7 +1312,7 @@ export function ChatWorkspace({
 
               <div
                 ref={threadScrollRef}
-                className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-24 sm:px-5 sm:pt-4 sm:pb-24"
+                className="min-h-0 flex-1 overflow-y-auto overscroll-y-auto px-3 pt-3 pb-24 sm:px-5 sm:pt-4 sm:pb-24"
               >
                 {loadingThread ? (
                   <div className="flex h-full items-center justify-center text-xs text-zinc-500">
