@@ -88,9 +88,9 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7]">
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-32 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
+    <div className="min-h-screen flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-32 sm:px-6 print:px-0 print:pt-0 print:pb-0">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-2 print:hidden">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
             <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
@@ -104,7 +104,7 @@ export function AppShell({
         {children}
       </main>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-4">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-4 print:hidden">
         <nav
           aria-label="Navigasi utama RentalPlus"
           className="pointer-events-auto rp-chrome-glass flex items-center gap-1 rounded-full border border-zinc-200/90 p-1.5 shadow-lg dark:border-zinc-700/70"

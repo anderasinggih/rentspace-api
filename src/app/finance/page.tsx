@@ -1,19 +1,26 @@
-import { ModuleStage } from "@/components/module-stage";
+import { AppShell } from "@/components/app-shell";
+import { FinanceWorkspace } from "@/components/finance/finance-workspace";
+import { requireAdminSession } from "@/lib/auth";
+import { resolveInitialTheme } from "@/lib/theme";
+import { getFinanceOverviewData } from "@/services/finance.service";
 
 export const dynamic = "force-dynamic";
 
-export default function FinancePage() {
+export default async function FinancePage() {
+  const [session, initialTheme, initialData] = await Promise.all([
+    requireAdminSession(),
+    resolveInitialTheme(),
+    getFinanceOverviewData(),
+  ]);
+
   return (
-    <ModuleStage
-      title="Laporan Keuangan"
-      subtitle="Arus kas pemasukan sewa, denda, pembayaran, dan pengeluaran cabang."
-      phaseLabel="Disiapkan untuk Fase 6"
-      summary="Rekapitulasi keuangan per cabang dan per periode yang terhubung otomatis dengan pencatatan pembayaran transaksi."
-      highlights={[
-        "Pencatatan DP, pelunasan, denda keterlambatan, dan refund.",
-        "Input biaya operasional atau perawatan unit per cabang.",
-        "Ringkasan laba bersih dan ekspor laporan CSV.",
-      ]}
-    />
+    <AppShell
+      title="Keuangan Cabang"
+      subtitle="Buku kas otomatis dari pembayaran order, pencatatan biaya operasional, dan ekspor CSV."
+      adminName={session.displayName}
+      initialTheme={initialTheme}
+    >
+      <FinanceWorkspace initialData={initialData} />
+    </AppShell>
   );
 }
