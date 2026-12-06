@@ -8,36 +8,122 @@ import {
   promoUsages,
   promos,
   unitModels,
+  waConversations,
 } from "@/db/schema";
 
 export async function getCustomersOverviewData() {
-  const [customerRows, orderStats] = await Promise.all([
+  const [customerRows, orderRows, conversationRows] = await Promise.all([
     db.select().from(customers).orderBy(desc(customers.id)),
-    db
-      .select({
-        customerId: orders.customerId,
-        orderCount: sql<number>`count(*)`,
-        totalSpent: sql<number>`coalesce(sum(${orders.totalAmount}), 0)`,
-      })
-      .from(orders)
-      .groupBy(orders.customerId),
+    db.query.orders.findMany({
+      with: {
+        status: true,
+        branch: true,
+        items: {
+          with: {
+            unit: { with: { unitModel: true } },
+          },
+        },
+      },
+      orderBy: [desc(orders.id)],
+    }),
+    db.query.waConversations.findMany({
+      with: {
+        labels: { with: { label: true } },
+      },
+      orderBy: [desc(waConversations.lastMessageAt)],
+    }),
   ]);
 
-  const statsMap = new Map(
-    orderStats.map((row) => [
-      row.customerId,
-      {
-        orderCount: Number(row.orderCount),
-        totalSpent: Number(row.totalSpent),
-      },
-    ])
-  );
+  const convByCustomerId = new Map<number, (typeof conversationRows)[number]>();
+  const convByPhone = new Map<string, (typeof conversationRows)[number]>();
+  for (const conv of conversationRows) {
+    if (conv.customerId && !convByCustomerId.has(conv.customerId)) {
+      convByCustomerId.set(conv.customerId, conv);
+    }
+    if (conv.phone && !convByPhone.has(conv.phone)) {
+      convByPhone.set(conv.phone, conv);
+    }
+  }
 
-  return customerRows.map((customer) => ({
-    ...customer,
-    orderCount: statsMap.get(customer.id)?.orderCount ?? 0,
-    totalSpent: statsMap.get(customer.id)?.totalSpent ?? 0,
-  }));
+  const ordersByCustomer = new Map<number, typeof orderRows>();
+  for (const ord of orderRows) {
+    const existing = ordersByCustomer.get(ord.customerId);
+    if (existing) {
+      existing.push(ord);
+    } else {
+      ordersByCustomer.set(ord.customerId, [ord]);
+    }
+  }
+
+  return customerRows.map((customer) => {
+    const custOrders = ordersByCustomer.get(customer.id) ?? [];
+    let completedCount = 0;
+    let activeCount = 0;
+    let cancelledCount = 0;
+    let totalSpent = 0;
+    let unpaidAmount = 0;
+
+    for (const ord of custOrders) {
+      if (ord.status.code === "completed") {
+        completedCount += 1;
+      } else if (ord.status.code === "cancel") {
+        cancelledCount += 1;
+      } else {
+        activeCount += 1;
+        unpaidAmount += Math.max(0, ord.totalAmount - ord.paidAmount);
+      }
+
+      if (ord.status.code !== "cancel") {
+        totalSpent += ord.paidAmount;
+      }
+    }
+
+    const latest = custOrders[0] ?? null;
+    const conv =
+      convByCustomerId.get(customer.id) ?? convByPhone.get(customer.phone) ?? null;
+
+    return {
+      id: customer.id,
+      fullNameKtp: customer.fullNameKtp,
+      address: customer.address,
+      email: customer.email,
+      phone: customer.phone,
+      nik: customer.nik,
+      notes: customer.notes,
+      status: customer.status,
+      createdAt: customer.createdAt.toISOString(),
+      orderCount: custOrders.length,
+      completedCount,
+      activeCount,
+      cancelledCount,
+      totalSpent,
+      unpaidAmount,
+      conversationId: conv?.id ?? null,
+      isPinned: conv?.isPinned ?? false,
+      chatNotes: conv?.adminNotes ?? null,
+      labels: (conv?.labels ?? []).map((item) => ({
+        id: item.label.id,
+        name: item.label.name,
+        slug: item.label.slug,
+        colorTone: item.label.colorTone,
+      })),
+      lastOrder: latest
+        ? {
+            id: latest.id,
+            bookingCode: latest.bookingCode,
+            statusCode: latest.status.code,
+            statusLabel: latest.status.label,
+            branchName: latest.branch.name,
+            unitSummary:
+              latest.items
+                .map((item) => item.unit.unitModel.name)
+                .join(", ") || "-",
+            startAt: latest.startAt.toISOString(),
+            totalAmount: latest.totalAmount,
+          }
+        : null,
+    };
+  });
 }
 
 export async function getPromosOverviewData() {

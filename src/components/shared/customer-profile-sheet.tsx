@@ -90,6 +90,7 @@ export function CustomerProfileSheet({
   const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
   const [mediaSubTab, setMediaSubTab] = useState<MediaSubTab>("visual");
   const [chatNotes, setChatNotes] = useState("");
+  const [editingChatNotes, setEditingChatNotes] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
   const [editingCrm, setEditingCrm] = useState(false);
@@ -172,6 +173,7 @@ export function CustomerProfileSheet({
       setError(null);
       setFeedback(null);
       setEditingCrm(false);
+      setEditingChatNotes(false);
       try {
         const qs = conversationId
           ? `conversationId=${conversationId}`
@@ -280,6 +282,7 @@ export function CustomerProfileSheet({
       }
       await loadProfile();
       onDataChanged?.();
+      setEditingChatNotes(false);
       setFeedback({ type: "ok", text: "Catatan internal chat disimpan." });
     } finally {
       setSavingNotes(false);
@@ -625,30 +628,63 @@ export function CustomerProfileSheet({
                 )}
 
                 {profile.conversation && (
-                  <form
-                    onSubmit={handleSaveChatNotes}
-                    className="space-y-2 rounded-2xl border border-zinc-200 p-3.5 dark:border-zinc-800"
-                  >
-                    <label className="block text-xs font-semibold">
-                      Catatan Internal Chat
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={chatNotes}
-                      onChange={(event) => setChatNotes(event.target.value)}
-                      placeholder="Catatan khusus admin (jaminan, kebiasaan sewa, preferensi unit)..."
-                      className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black"
-                    />
-                    <div className="flex justify-end">
-                      <Button
-                        type="submit"
-                        isDisabled={savingNotes}
-                        className="cursor-pointer rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                  <div className="space-y-2 rounded-2xl border border-zinc-200 p-3.5 dark:border-zinc-800">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold">
+                        Catatan Internal Chat
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setChatNotes(profile.conversation?.adminNotes ?? "");
+                          setEditingChatNotes((prev) => !prev);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
                       >
-                        {savingNotes ? "Menyimpan..." : "Simpan Catatan"}
-                      </Button>
+                        <Pencil className="h-3 w-3" />
+                        <span>
+                          {editingChatNotes
+                            ? "Batal"
+                            : profile.conversation.adminNotes
+                              ? "Edit Catatan"
+                              : "Tambah Catatan"}
+                        </span>
+                      </button>
                     </div>
-                  </form>
+
+                    {editingChatNotes ? (
+                      <form onSubmit={handleSaveChatNotes} className="space-y-2">
+                        <textarea
+                          rows={3}
+                          value={chatNotes}
+                          onChange={(event) => setChatNotes(event.target.value)}
+                          placeholder="Catatan khusus admin (jaminan, kebiasaan sewa, preferensi unit)..."
+                          className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            type="button"
+                            onPress={() => setEditingChatNotes(false)}
+                            className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs dark:border-zinc-700"
+                          >
+                            Batal
+                          </Button>
+                          <Button
+                            type="submit"
+                            isDisabled={savingNotes}
+                            className="cursor-pointer rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                          >
+                            {savingNotes ? "Menyimpan..." : "Simpan"}
+                          </Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <p className="whitespace-pre-wrap text-xs text-zinc-600 dark:text-zinc-300">
+                        {profile.conversation.adminNotes ??
+                          "Belum ada catatan internal."}
+                      </p>
+                    )}
+                  </div>
                 )}
 
                 <div className="space-y-3 rounded-2xl border border-zinc-200 p-3.5 dark:border-zinc-800">
