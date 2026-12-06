@@ -57,6 +57,8 @@ export const orders = mysqlTable("orders", {
   notes: text("notes"),
   handedOverAt: datetime("handed_over_at"),
   returnedAt: datetime("returned_at"),
+  invoiceDueAt: datetime("invoice_due_at"),
+  invoiceSentAt: datetime("invoice_sent_at"),
   createdAt: datetime("created_at").notNull(),
   updatedAt: datetime("updated_at").notNull(),
 });
@@ -91,17 +93,19 @@ export const orderHistories = mysqlTable("order_histories", {
   createdAt: datetime("created_at").notNull(),
 });
 
-export const invoices = mysqlTable("invoices", {
+export const promoUsages = mysqlTable("promo_usages", {
   id: int("id").primaryKey().autoincrement(),
+  promoId: int("promo_id")
+    .notNull()
+    .references(() => promos.id, { onDelete: "cascade" }),
+  customerId: int("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "cascade" }),
   orderId: int("order_id")
     .notNull()
-    .unique()
     .references(() => orders.id, { onDelete: "cascade" }),
-  invoiceNumber: varchar("invoice_number", { length: 64 }).notNull().unique(),
-  issuedAt: datetime("issued_at").notNull(),
-  dueAt: datetime("due_at").notNull(),
-  sentViaWaAt: datetime("sent_via_wa_at"),
-  createdAt: datetime("created_at").notNull(),
+  discountAmount: int("discount_amount").notNull(),
+  usedAt: datetime("used_at").notNull(),
 });
 
 export const payments = mysqlTable("payments", {
@@ -109,9 +113,6 @@ export const payments = mysqlTable("payments", {
   orderId: int("order_id")
     .notNull()
     .references(() => orders.id, { onDelete: "cascade" }),
-  invoiceId: int("invoice_id").references(() => invoices.id, {
-    onDelete: "set null",
-  }),
   paymentMethodId: int("payment_method_id")
     .notNull()
     .references(() => paymentMethods.id, { onDelete: "restrict" }),
@@ -147,8 +148,8 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
   }),
   items: many(orderItems),
   histories: many(orderHistories),
-  invoice: one(invoices),
   payments: many(payments),
+  promoUsages: many(promoUsages),
 }));
 
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({
@@ -173,22 +174,25 @@ export const orderHistoriesRelations = relations(orderHistories, ({ one }) => ({
   }),
 }));
 
-export const invoicesRelations = relations(invoices, ({ one, many }) => ({
+export const promoUsagesRelations = relations(promoUsages, ({ one }) => ({
+  promo: one(promos, {
+    fields: [promoUsages.promoId],
+    references: [promos.id],
+  }),
+  customer: one(customers, {
+    fields: [promoUsages.customerId],
+    references: [customers.id],
+  }),
   order: one(orders, {
-    fields: [invoices.orderId],
+    fields: [promoUsages.orderId],
     references: [orders.id],
   }),
-  payments: many(payments),
 }));
 
 export const paymentsRelations = relations(payments, ({ one }) => ({
   order: one(orders, {
     fields: [payments.orderId],
     references: [orders.id],
-  }),
-  invoice: one(invoices, {
-    fields: [payments.invoiceId],
-    references: [invoices.id],
   }),
   paymentMethod: one(paymentMethods, {
     fields: [payments.paymentMethodId],

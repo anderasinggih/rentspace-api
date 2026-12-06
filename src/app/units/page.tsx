@@ -1,19 +1,26 @@
-import { ModuleStage } from "@/components/module-stage";
+import { AppShell } from "@/components/app-shell";
+import { UnitsWorkspace } from "@/components/units/units-workspace";
+import { requireAdminSession } from "@/lib/auth";
+import { getUnitsOverviewData } from "@/lib/inventory";
+import { resolveInitialTheme } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
-export default function UnitsPage() {
+export default async function UnitsPage() {
+  const [session, initialTheme, initialData] = await Promise.all([
+    requireAdminSession(),
+    resolveInitialTheme(),
+    getUnitsOverviewData(),
+  ]);
+
   return (
-    <ModuleStage
+    <AppShell
       title="Unit & Cabang"
-      subtitle="Kelola cabang, lokasi cabang, model HP, tier harga, dan stok fisik."
-      phaseLabel="Disiapkan untuk Fase 3"
-      summary="Pusat pengelolaan inventaris perangkat dan cabang operasional RentalPlus dengan tarif durasi yang sepenuhnya dapat dikustomisasi."
-      highlights={[
-        "Manajemen cabang beserta alamat, link peta, koordinat, dan jam operasional.",
-        "Kategori, model perangkat, serta paket harga durasi per model atau per cabang.",
-        "Data unit fisik (kode unit, IMEI, kondisi baterai) dan blokir jadwal maintenance.",
-      ]}
-    />
+      subtitle="Kelola stok unit fisik, model, tarif durasi custom, lokasi cabang, dan maintenance."
+      adminName={session.displayName}
+      initialTheme={initialTheme}
+    >
+      <UnitsWorkspace initialData={initialData} />
+    </AppShell>
   );
 }

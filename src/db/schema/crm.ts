@@ -56,22 +56,8 @@ export const promoScopes = mysqlTable("promo_scopes", {
   }),
 });
 
-export const promoUsages = mysqlTable("promo_usages", {
-  id: int("id").primaryKey().autoincrement(),
-  promoId: int("promo_id")
-    .notNull()
-    .references(() => promos.id, { onDelete: "cascade" }),
-  customerId: int("customer_id")
-    .notNull()
-    .references(() => customers.id, { onDelete: "cascade" }),
-  orderId: int("order_id").notNull(),
-  discountAmount: int("discount_amount").notNull(),
-  usedAt: datetime("used_at").notNull(),
-});
-
 export const promosRelations = relations(promos, ({ many }) => ({
   scopes: many(promoScopes),
-  usages: many(promoUsages),
 }));
 
 export const promoScopesRelations = relations(promoScopes, ({ one }) => ({
@@ -86,16 +72,5 @@ export const promoScopesRelations = relations(promoScopes, ({ one }) => ({
   unitModel: one(unitModels, {
     fields: [promoScopes.unitModelId],
     references: [unitModels.id],
-  }),
-}));
-
-export const promoUsagesRelations = relations(promoUsages, ({ one }) => ({
-  promo: one(promos, {
-    fields: [promoUsages.promoId],
-    references: [promos.id],
-  }),
-  customer: one(customers, {
-    fields: [promoUsages.customerId],
-    references: [customers.id],
   }),
 }));

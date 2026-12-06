@@ -33,7 +33,8 @@ CREATE TABLE `branch_locations` (
 	`operating_hours_json` text NOT NULL,
 	`pickup_notes` text NOT NULL,
 	`updated_at` datetime NOT NULL,
-	CONSTRAINT `branch_locations_id` PRIMARY KEY(`id`)
+	CONSTRAINT `branch_locations_id` PRIMARY KEY(`id`),
+	CONSTRAINT `branch_locations_branch_id_unique` UNIQUE(`branch_id`)
 );
 --> statement-breakpoint
 CREATE TABLE `branches` (
@@ -137,16 +138,6 @@ CREATE TABLE `promo_scopes` (
 	CONSTRAINT `promo_scopes_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
-CREATE TABLE `promo_usages` (
-	`id` int AUTO_INCREMENT NOT NULL,
-	`promo_id` int NOT NULL,
-	`customer_id` int NOT NULL,
-	`order_id` int NOT NULL,
-	`discount_amount` int NOT NULL,
-	`used_at` datetime NOT NULL,
-	CONSTRAINT `promo_usages_id` PRIMARY KEY(`id`)
-);
---> statement-breakpoint
 CREATE TABLE `promos` (
 	`id` int AUTO_INCREMENT NOT NULL,
 	`code` varchar(64) NOT NULL,
@@ -165,19 +156,6 @@ CREATE TABLE `promos` (
 	`updated_at` datetime NOT NULL,
 	CONSTRAINT `promos_id` PRIMARY KEY(`id`),
 	CONSTRAINT `promos_code_unique` UNIQUE(`code`)
-);
---> statement-breakpoint
-CREATE TABLE `invoices` (
-	`id` int AUTO_INCREMENT NOT NULL,
-	`order_id` int NOT NULL,
-	`invoice_number` varchar(64) NOT NULL,
-	`issued_at` datetime NOT NULL,
-	`due_at` datetime NOT NULL,
-	`sent_via_wa_at` datetime,
-	`created_at` datetime NOT NULL,
-	CONSTRAINT `invoices_id` PRIMARY KEY(`id`),
-	CONSTRAINT `invoices_order_id_unique` UNIQUE(`order_id`),
-	CONSTRAINT `invoices_invoice_number_unique` UNIQUE(`invoice_number`)
 );
 --> statement-breakpoint
 CREATE TABLE `order_histories` (
@@ -234,6 +212,8 @@ CREATE TABLE `orders` (
 	`notes` text,
 	`handed_over_at` datetime,
 	`returned_at` datetime,
+	`invoice_due_at` datetime,
+	`invoice_sent_at` datetime,
 	`created_at` datetime NOT NULL,
 	`updated_at` datetime NOT NULL,
 	CONSTRAINT `orders_id` PRIMARY KEY(`id`),
@@ -254,7 +234,6 @@ CREATE TABLE `payment_methods` (
 CREATE TABLE `payments` (
 	`id` int AUTO_INCREMENT NOT NULL,
 	`order_id` int NOT NULL,
-	`invoice_id` int,
 	`payment_method_id` int NOT NULL,
 	`payment_type` enum('dp','settlement','penalty','refund') NOT NULL,
 	`amount` int NOT NULL,
@@ -263,6 +242,16 @@ CREATE TABLE `payments` (
 	`paid_at` datetime NOT NULL,
 	`created_at` datetime NOT NULL,
 	CONSTRAINT `payments_id` PRIMARY KEY(`id`)
+);
+--> statement-breakpoint
+CREATE TABLE `promo_usages` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`promo_id` int NOT NULL,
+	`customer_id` int NOT NULL,
+	`order_id` int NOT NULL,
+	`discount_amount` int NOT NULL,
+	`used_at` datetime NOT NULL,
+	CONSTRAINT `promo_usages_id` PRIMARY KEY(`id`)
 );
 --> statement-breakpoint
 CREATE TABLE `financial_categories` (
@@ -388,9 +377,6 @@ ALTER TABLE `units` ADD CONSTRAINT `units_unit_model_id_unit_models_id_fk` FOREI
 ALTER TABLE `promo_scopes` ADD CONSTRAINT `promo_scopes_promo_id_promos_id_fk` FOREIGN KEY (`promo_id`) REFERENCES `promos`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `promo_scopes` ADD CONSTRAINT `promo_scopes_branch_id_branches_id_fk` FOREIGN KEY (`branch_id`) REFERENCES `branches`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `promo_scopes` ADD CONSTRAINT `promo_scopes_unit_model_id_unit_models_id_fk` FOREIGN KEY (`unit_model_id`) REFERENCES `unit_models`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE `promo_usages` ADD CONSTRAINT `promo_usages_promo_id_promos_id_fk` FOREIGN KEY (`promo_id`) REFERENCES `promos`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE `promo_usages` ADD CONSTRAINT `promo_usages_customer_id_customers_id_fk` FOREIGN KEY (`customer_id`) REFERENCES `customers`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE `invoices` ADD CONSTRAINT `invoices_order_id_orders_id_fk` FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `order_histories` ADD CONSTRAINT `order_histories_order_id_orders_id_fk` FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `order_items` ADD CONSTRAINT `order_items_order_id_orders_id_fk` FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `order_items` ADD CONSTRAINT `order_items_unit_id_units_id_fk` FOREIGN KEY (`unit_id`) REFERENCES `units`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -400,8 +386,10 @@ ALTER TABLE `orders` ADD CONSTRAINT `orders_branch_id_branches_id_fk` FOREIGN KE
 ALTER TABLE `orders` ADD CONSTRAINT `orders_status_id_order_statuses_id_fk` FOREIGN KEY (`status_id`) REFERENCES `order_statuses`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `orders` ADD CONSTRAINT `orders_promo_id_promos_id_fk` FOREIGN KEY (`promo_id`) REFERENCES `promos`(`id`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `payments` ADD CONSTRAINT `payments_order_id_orders_id_fk` FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE `payments` ADD CONSTRAINT `payments_invoice_id_invoices_id_fk` FOREIGN KEY (`invoice_id`) REFERENCES `invoices`(`id`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `payments` ADD CONSTRAINT `payments_payment_method_id_payment_methods_id_fk` FOREIGN KEY (`payment_method_id`) REFERENCES `payment_methods`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `promo_usages` ADD CONSTRAINT `promo_usages_promo_id_promos_id_fk` FOREIGN KEY (`promo_id`) REFERENCES `promos`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `promo_usages` ADD CONSTRAINT `promo_usages_customer_id_customers_id_fk` FOREIGN KEY (`customer_id`) REFERENCES `customers`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `promo_usages` ADD CONSTRAINT `promo_usages_order_id_orders_id_fk` FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `financial_transactions` ADD CONSTRAINT `financial_transactions_branch_id_branches_id_fk` FOREIGN KEY (`branch_id`) REFERENCES `branches`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `financial_transactions` ADD CONSTRAINT `financial_transactions_category_id_financial_categories_id_fk` FOREIGN KEY (`category_id`) REFERENCES `financial_categories`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `financial_transactions` ADD CONSTRAINT `financial_transactions_order_id_orders_id_fk` FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint

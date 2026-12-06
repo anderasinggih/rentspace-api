@@ -24,6 +24,7 @@ export const branchLocations = mysqlTable("branch_locations", {
   id: int("id").primaryKey().autoincrement(),
   branchId: int("branch_id")
     .notNull()
+    .unique()
     .references(() => branches.id, { onDelete: "cascade" }),
   address: text("address").notNull(),
   city: varchar("city", { length: 100 }).notNull(),
@@ -111,8 +112,8 @@ export const unitMaintenances = mysqlTable("unit_maintenances", {
   createdAt: datetime("created_at").notNull(),
 });
 
-export const branchesRelations = relations(branches, ({ many }) => ({
-  locations: many(branchLocations),
+export const branchesRelations = relations(branches, ({ one, many }) => ({
+  location: one(branchLocations),
   units: many(units),
   pricingTiers: many(unitPricingTiers),
 }));

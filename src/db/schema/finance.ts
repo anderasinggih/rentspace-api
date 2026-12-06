@@ -55,7 +55,7 @@ export const financialTransactionsRelations = relations(
       fields: [financialTransactions.branchId],
       references: [branches.id],
     }),
-    category: one(financialCategories, {
+    financialCategory: one(financialCategories, {
       fields: [financialTransactions.categoryId],
       references: [financialCategories.id],
     }),

@@ -1,0 +1,396 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { Button } from "react-aria-components";
+import type { BranchDto, UnitDto, UnitModelDto } from "./types";
+
+interface UnitsInventoryTabProps {
+  units: UnitDto[];
+  branches: BranchDto[];
+  models: UnitModelDto[];
+  onRefresh: () => Promise<void>;
+  onNotify: (type: "ok" | "error", text: string) => void;
+}
+
+const STATUS_LABELS: Record<UnitDto["operationalStatus"], string> = {
+  available: "Tersedia",
+  maintenance: "Maintenance",
+  retired: "Nonaktif",
+};
+
+export function UnitsInventoryTab({
+  units,
+  branches,
+  models,
+  onRefresh,
+  onNotify,
+}: UnitsInventoryTabProps) {
+  const [filterBranchId, setFilterBranchId] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  const [branchId, setBranchId] = useState<string>(
+    branches[0] ? String(branches[0].id) : ""
+  );
+  const [unitModelId, setUnitModelId] = useState<string>(
+    models[0] ? String(models[0].id) : ""
+  );
+  const [unitCode, setUnitCode] = useState("");
+  const [imei, setImei] = useState("");
+  const [serialNumber, setSerialNumber] = useState("");
+  const [color, setColor] = useState("");
+  const [batteryHealth, setBatteryHealth] = useState("");
+  const [conditionNotes, setConditionNotes] = useState("");
+  const [operationalStatus, setOperationalStatus] =
+    useState<UnitDto["operationalStatus"]>("available");
+  const [saving, setSaving] = useState(false);
+
+  const filtered = units.filter((item) => {
+    if (filterBranchId !== "all" && String(item.branchId) !== filterBranchId) {
+      return false;
+    }
+    if (filterStatus !== "all" && item.operationalStatus !== filterStatus) {
+      return false;
+    }
+    return true;
+  });
+
+  function resetForm() {
+    setEditingId(null);
+    setBranchId(branches[0] ? String(branches[0].id) : "");
+    setUnitModelId(models[0] ? String(models[0].id) : "");
+    setUnitCode("");
+    setImei("");
+    setSerialNumber("");
+    setColor("");
+    setBatteryHealth("");
+    setConditionNotes("");
+    setOperationalStatus("available");
+  }
+
+  function startEdit(unit: UnitDto) {
+    setEditingId(unit.id);
+    setBranchId(String(unit.branchId));
+    setUnitModelId(String(unit.unitModelId));
+    setUnitCode(unit.unitCode);
+    setImei(unit.imei ?? "");
+    setSerialNumber(unit.serialNumber ?? "");
+    setColor(unit.color);
+    setBatteryHealth(unit.batteryHealth !== null ? String(unit.batteryHealth) : "");
+    setConditionNotes(unit.conditionNotes ?? "");
+    setOperationalStatus(unit.operationalStatus);
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const response = await fetch("/api/units", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingId ?? undefined,
+          branchId: Number(branchId),
+          unitModelId: Number(unitModelId),
+          unitCode,
+          imei,
+          serialNumber,
+          color,
+          batteryHealth,
+          conditionNotes,
+          operationalStatus,
+        }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        onNotify("error", data.error ?? "Gagal menyimpan data unit.");
+        return;
+      }
+      resetForm();
+      await onRefresh();
+      onNotify(
+        "ok",
+        editingId ? "Data unit diperbarui." : "Unit baru berhasil ditambahkan."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(id: number) {
+    const response = await fetch(`/api/units?id=${id}`, { method: "DELETE" });
+    const data = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      onNotify("error", data.error ?? "Gagal menghapus unit.");
+      return;
+    }
+    if (editingId === id) {
+      resetForm();
+    }
+    await onRefresh();
+    onNotify("ok", "Unit dihapus.");
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <form
+        onSubmit={handleSubmit}
+        className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e]"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold">
+            {editingId ? "Edit Unit Fisik" : "Tambah Unit Fisik"}
+          </h2>
+          {editingId && (
+            <Button
+              type="button"
+              onPress={resetForm}
+              className="text-xs text-[#007aff] dark:text-[#0a84ff] cursor-pointer"
+            >
+              Batal
+            </Button>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs text-zinc-500 dark:text-zinc-400">
+            Cabang Penempatan
+          </label>
+          <select
+            required
+            value={branchId}
+            onChange={(event) => setBranchId(event.target.value)}
+            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+          >
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs text-zinc-500 dark:text-zinc-400">
+            Model Perangkat
+          </label>
+          <select
+            required
+            value={unitModelId}
+            onChange={(event) => setUnitModelId(event.target.value)}
+            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+          >
+            {models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.brand} {m.name} ({m.storageSpec})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              Kode Unit
+            </label>
+            <input
+              type="text"
+              required
+              value={unitCode}
+              onChange={(event) => setUnitCode(event.target.value)}
+              placeholder="IP15P-PWT-02"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              Warna
+            </label>
+            <input
+              type="text"
+              required
+              value={color}
+              onChange={(event) => setColor(event.target.value)}
+              placeholder="Black Titanium"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              IMEI
+            </label>
+            <input
+              type="text"
+              value={imei}
+              onChange={(event) => setImei(event.target.value)}
+              placeholder="Opsional"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              Serial Number
+            </label>
+            <input
+              type="text"
+              value={serialNumber}
+              onChange={(event) => setSerialNumber(event.target.value)}
+              placeholder="Opsional"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              Battery Health (%)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={batteryHealth}
+              onChange={(event) => setBatteryHealth(event.target.value)}
+              placeholder="95"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              Status
+            </label>
+            <select
+              value={operationalStatus}
+              onChange={(event) =>
+                setOperationalStatus(
+                  event.target.value as UnitDto["operationalStatus"]
+                )
+              }
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            >
+              <option value="available">Tersedia</option>
+              <option value="maintenance">Maintenance</option>
+              <option value="retired">Nonaktif</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs text-zinc-500 dark:text-zinc-400">
+            Catatan Kondisi
+          </label>
+          <textarea
+            rows={2}
+            value={conditionNotes}
+            onChange={(event) => setConditionNotes(event.target.value)}
+            placeholder="Kondisi fisik & kelengkapan"
+            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+          />
+        </div>
+
+        <Button
+          type="submit"
+          isDisabled={saving || branches.length === 0 || models.length === 0}
+          className="w-full cursor-pointer rounded-xl bg-[#007aff] px-4 py-2.5 text-sm font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+        >
+          {saving
+            ? "Menyimpan..."
+            : editingId
+              ? "Simpan Perubahan"
+              : "Tambah Unit"}
+        </Button>
+      </form>
+
+      <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e] lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">
+            Daftar Unit ({filtered.length})
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={filterBranchId}
+              onChange={(event) => setFilterBranchId(event.target.value)}
+              className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-black"
+            >
+              <option value="all">Semua Cabang</option>
+              {branches.map((b) => (
+                <option key={b.id} value={String(b.id)}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterStatus}
+              onChange={(event) => setFilterStatus(event.target.value)}
+              className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-black"
+            >
+              <option value="all">Semua Status</option>
+              <option value="available">Tersedia</option>
+              <option value="maintenance">Maintenance</option>
+              <option value="retired">Nonaktif</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          {filtered.map((unit) => (
+            <div
+              key={unit.id}
+              className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-semibold">
+                    {unit.unitCode}
+                  </span>
+                  <span className="text-sm font-medium">
+                    {unit.unitModel.name} ({unit.unitModel.storageSpec})
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  {unit.branch.name} · {unit.color}
+                  {unit.batteryHealth !== null ? ` · BH ${unit.batteryHealth}%` : ""}
+                  {unit.imei ? ` · IMEI ${unit.imei}` : ""}
+                </p>
+                {unit.conditionNotes && (
+                  <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                    {unit.conditionNotes}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                  {STATUS_LABELS[unit.operationalStatus]}
+                </span>
+                <Button
+                  type="button"
+                  onPress={() => startEdit(unit)}
+                  className="cursor-pointer rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  onPress={() => handleDelete(unit.id)}
+                  className="cursor-pointer rounded-lg border border-zinc-300 px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/40"
+                >
+                  Hapus
+                </Button>
+              </div>
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <p className="py-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              Tidak ada unit yang sesuai filter.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

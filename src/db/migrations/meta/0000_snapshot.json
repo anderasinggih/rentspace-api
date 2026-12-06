@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "ac62a2cc-449e-4674-ac9f-ca474229f42f",
+  "id": "8886f45f-8477-4b7d-928d-c30fac72185a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_users": {
@@ -249,7 +249,14 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "branch_locations_branch_id_unique": {
+          "name": "branch_locations_branch_id_unique",
+          "columns": [
+            "branch_id"
+          ]
+        }
+      },
       "checkConstraint": {}
     },
     "branches": {
@@ -999,92 +1006,6 @@
       "uniqueConstraints": {},
       "checkConstraint": {}
     },
-    "promo_usages": {
-      "name": "promo_usages",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "promo_id": {
-          "name": "promo_id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "customer_id": {
-          "name": "customer_id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "order_id": {
-          "name": "order_id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "discount_amount": {
-          "name": "discount_amount",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "used_at": {
-          "name": "used_at",
-          "type": "datetime",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "promo_usages_promo_id_promos_id_fk": {
-          "name": "promo_usages_promo_id_promos_id_fk",
-          "tableFrom": "promo_usages",
-          "tableTo": "promos",
-          "columnsFrom": [
-            "promo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "promo_usages_customer_id_customers_id_fk": {
-          "name": "promo_usages_customer_id_customers_id_fk",
-          "tableFrom": "promo_usages",
-          "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "promo_usages_id": {
-          "name": "promo_usages_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraint": {}
-    },
     "promos": {
       "name": "promos",
       "columns": {
@@ -1213,99 +1134,6 @@
           "name": "promos_code_unique",
           "columns": [
             "code"
-          ]
-        }
-      },
-      "checkConstraint": {}
-    },
-    "invoices": {
-      "name": "invoices",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "order_id": {
-          "name": "order_id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "invoice_number": {
-          "name": "invoice_number",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "issued_at": {
-          "name": "issued_at",
-          "type": "datetime",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "due_at": {
-          "name": "due_at",
-          "type": "datetime",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "sent_via_wa_at": {
-          "name": "sent_via_wa_at",
-          "type": "datetime",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "datetime",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "invoices_order_id_orders_id_fk": {
-          "name": "invoices_order_id_orders_id_fk",
-          "tableFrom": "invoices",
-          "tableTo": "orders",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "invoices_id": {
-          "name": "invoices_id",
-          "columns": [
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {
-        "invoices_order_id_unique": {
-          "name": "invoices_order_id_unique",
-          "columns": [
-            "order_id"
-          ]
-        },
-        "invoices_invoice_number_unique": {
-          "name": "invoices_invoice_number_unique",
-          "columns": [
-            "invoice_number"
           ]
         }
       },
@@ -1713,6 +1541,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "invoice_due_at": {
+          "name": "invoice_due_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "invoice_sent_at": {
+          "name": "invoice_sent_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "datetime",
@@ -1886,13 +1728,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "int",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "payment_method_id": {
           "name": "payment_method_id",
           "type": "int",
@@ -1958,19 +1793,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "payments_invoice_id_invoices_id_fk": {
-          "name": "payments_invoice_id_invoices_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "payments_payment_method_id_payment_methods_id_fk": {
           "name": "payments_payment_method_id_payment_methods_id_fk",
           "tableFrom": "payments",
@@ -1988,6 +1810,105 @@
       "compositePrimaryKeys": {
         "payments_id": {
           "name": "payments_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "promo_usages": {
+      "name": "promo_usages",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "promo_id": {
+          "name": "promo_id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "order_id": {
+          "name": "order_id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "discount_amount": {
+          "name": "discount_amount",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "promo_usages_promo_id_promos_id_fk": {
+          "name": "promo_usages_promo_id_promos_id_fk",
+          "tableFrom": "promo_usages",
+          "tableTo": "promos",
+          "columnsFrom": [
+            "promo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "promo_usages_customer_id_customers_id_fk": {
+          "name": "promo_usages_customer_id_customers_id_fk",
+          "tableFrom": "promo_usages",
+          "tableTo": "customers",
+          "columnsFrom": [
+            "customer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "promo_usages_order_id_orders_id_fk": {
+          "name": "promo_usages_order_id_orders_id_fk",
+          "tableFrom": "promo_usages",
+          "tableTo": "orders",
+          "columnsFrom": [
+            "order_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "promo_usages_id": {
+          "name": "promo_usages_id",
           "columns": [
             "id"
           ]
