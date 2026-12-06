@@ -20,6 +20,7 @@ import {
   isPaymentClaimMessage,
   normalizePhoneTo08,
   parseAdminValidateCommand,
+  splitForWhatsAppBubbles,
   type ParsedValidateCommand,
 } from "@/lib/whatsapp-format";
 import { generateRentalAiReply, getGeminiConfig } from "./gemini.service";
@@ -564,6 +565,36 @@ export async function sendOrderInvoiceToChat(input: {
   }
 }
 
+async function recordOutboundBubbles(input: {
+  conversationId: number;
+  senderType: "ai" | "admin" | "system";
+  bubbles: string[];
+  baseTime?: Date;
+}): Promise<void> {
+  const baseMs = (input.baseTime ?? new Date()).getTime();
+  for (let index = 0; index < input.bubbles.length; index += 1) {
+    await db.insert(waMessages).values({
+      conversationId: input.conversationId,
+      externalId: null,
+      direction: "outbound",
+      senderType: input.senderType,
+      messageType: "text",
+      body: input.bubbles[index],
+      mediaUrl: null,
+      deliveryStatus: "sent",
+      errorMessage: null,
+      createdAt: new Date(baseMs + index),
+    });
+  }
+  await db
+    .update(waConversations)
+    .set({
+      lastMessageAt: new Date(baseMs + Math.max(0, input.bubbles.length - 1)),
+      updatedAt: new Date(baseMs + Math.max(0, input.bubbles.length - 1)),
+    })
+    .where(eq(waConversations.id, input.conversationId));
+}
+
 export async function handleInboundWaWebhook(input: {
   waJid: string;
   body: string;
@@ -575,6 +606,7 @@ export async function handleInboundWaWebhook(input: {
   conversationId: number;
   shouldReply: boolean;
   replyText: string | null;
+  replyBubbles: string[];
   attachments: Array<{ imageDataUrl: string; caption: string }>;
   mode: "ai_auto" | "human_takeover";
 }> {
@@ -664,6 +696,7 @@ export async function handleInboundWaWebhook(input: {
         conversationId: conv.id,
         shouldReply: true,
         replyText: validated.confirmationText,
+        replyBubbles: [validated.confirmationText],
         attachments: [],
         mode: conv.mode,
       };
@@ -698,6 +731,7 @@ export async function handleInboundWaWebhook(input: {
       conversationId: conv.id,
       shouldReply: false,
       replyText: null,
+      replyBubbles: [],
       attachments: [],
       mode: "human_takeover",
     };
@@ -757,6 +791,7 @@ export async function handleInboundWaWebhook(input: {
       conversationId: conv.id,
       shouldReply: true,
       replyText: handoffText,
+      replyBubbles: [handoffText],
       attachments: [],
       mode: "human_takeover",
     };
@@ -787,6 +822,7 @@ export async function handleInboundWaWebhook(input: {
       conversationId: conv.id,
       shouldReply: false,
       replyText: null,
+      replyBubbles: [],
       attachments: [],
       mode: "human_takeover",
     };
@@ -795,32 +831,15 @@ export async function handleInboundWaWebhook(input: {
   if (isPaymentClaimMessage(body)) {
     const unpaidOrder = await findLatestUnpaidOrderForConversation(conv);
     if (unpaidOrder) {
-      const firstName =
-        unpaidOrder.customer.fullNameKtp.trim().split(/\s+/)[0] || "Kak";
-      const pendingReply = `Sip kak ${firstName}, pembayaran untuk *${unpaidOrder.bookingCode}* aku infoin ke admin dulu ya buat dicek mutasinya. Kalau belum kirim bukti transfer, boleh kirim ke sini juga.`;
-      const replyNow = new Date();
-
-      await Promise.all([
-        db.insert(waMessages).values({
-          conversationId: conv.id,
-          externalId: null,
-          direction: "outbound",
-          senderType: "ai",
-          messageType: "text",
-          body: pendingReply,
-          mediaUrl: null,
-          deliveryStatus: "sent",
-          errorMessage: null,
-          createdAt: replyNow,
-        }),
-        db
-          .update(waConversations)
-          .set({
-            lastMessageAt: replyNow,
-            updatedAt: replyNow,
-          })
-          .where(eq(waConversations.id, conv.id)),
-      ]);
+      const firstName = extractFirstName(unpaidOrder.customer.fullNameKtp);
+      const sapaan = firstName ? `kak ${firstName}` : "kak";
+      const pendingReply = `Sip ${sapaan}, pembayaran untuk *${unpaidOrder.bookingCode}* aku infoin ke admin dulu ya buat dicek mutasinya.\n\n_Kalau belum kirim bukti transfer, boleh langsung kirim ke sini._`;
+      const bubbles = splitForWhatsAppBubbles(pendingReply);
+      await recordOutboundBubbles({
+        conversationId: conv.id,
+        senderType: "ai",
+        bubbles,
+      });
 
       void notifyOrderLifecycleEvent({
         orderId: unpaidOrder.id,
@@ -831,6 +850,7 @@ export async function handleInboundWaWebhook(input: {
         conversationId: conv.id,
         shouldReply: true,
         replyText: pendingReply,
+        replyBubbles: bubbles,
         attachments: [],
         mode: "ai_auto",
       };
@@ -849,34 +869,17 @@ export async function handleInboundWaWebhook(input: {
         ? `Ini detail pesanan dan link invoicenya ya kak ${firstName}:`
         : "Ini detail pesanan dan link invoicenya ya kak:";
       const invoiceLinkReply = `${greeting}\n\n${invoice.waInvoiceText}`;
-      const replyNow = new Date();
-
-      await Promise.all([
-        db.insert(waMessages).values({
-          conversationId: conv.id,
-          externalId: null,
-          direction: "outbound",
-          senderType: "ai",
-          messageType: "text",
-          body: invoiceLinkReply,
-          mediaUrl: null,
-          deliveryStatus: "sent",
-          errorMessage: null,
-          createdAt: replyNow,
-        }),
-        db
-          .update(waConversations)
-          .set({
-            lastMessageAt: replyNow,
-            updatedAt: replyNow,
-          })
-          .where(eq(waConversations.id, conv.id)),
-      ]);
+      await recordOutboundBubbles({
+        conversationId: conv.id,
+        senderType: "ai",
+        bubbles: [invoiceLinkReply],
+      });
 
       return {
         conversationId: conv.id,
         shouldReply: true,
         replyText: invoiceLinkReply,
+        replyBubbles: [invoiceLinkReply],
         attachments: [],
         mode: "ai_auto",
       };
@@ -885,100 +888,66 @@ export async function handleInboundWaWebhook(input: {
 
   const qrisIntent = detectQrisPaymentRequest(body);
   if (qrisIntent.requested) {
-    let customerId = conv.customerId;
-    if (!customerId) {
-      const [matchedCustomer] = await db
-        .select({ id: customers.id })
-        .from(customers)
-        .where(eq(customers.phone, conv.phone))
-        .limit(1);
-      customerId = matchedCustomer?.id ?? null;
-    }
-
-    if (customerId) {
-      const customerOrders = await db.query.orders.findMany({
-        where: eq(orders.customerId, customerId),
-        with: { status: true },
-        orderBy: [desc(orders.id)],
-        limit: 5,
-      });
-
-      const unpaidOrder = customerOrders.find(
-        (ord) => ord.status.code !== "cancel" && ord.totalAmount > ord.paidAmount
+    const unpaidOrder = await findLatestUnpaidOrderForConversation(conv);
+    if (unpaidOrder) {
+      const invoice = await getOrderInvoiceData(
+        unpaidOrder.id,
+        input.requestOrigin
       );
+      const selectedQris =
+        qrisIntent.paymentMode === "dp"
+          ? invoice.qrisOptions[0] ?? null
+          : invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ??
+            null;
 
-      if (unpaidOrder) {
-        const invoice = await getOrderInvoiceData(
-          unpaidOrder.id,
-          input.requestOrigin
-        );
-        const selectedQris =
-          qrisIntent.paymentMode === "dp"
-            ? invoice.qrisOptions[0] ?? null
-            : invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ??
-              null;
+      const firstName = extractFirstName(invoice.order.customer.fullNameKtp);
+      const sapaan = firstName ? `kak ${firstName}` : "kak";
 
-        const firstName = extractFirstName(invoice.order.customer.fullNameKtp);
-        const sapaan = firstName ? `kak ${firstName}` : "kak";
-
-        if (selectedQris) {
-          const replyLines = [
-            `Siap ${sapaan}, ini QRIS Dinamis untuk *${invoice.order.bookingCode}* (${selectedQris.label}) sebesar *${formatRupiah(selectedQris.amount)}* a.n. *${selectedQris.merchantName}*.`,
-            "Nominalnya sudah otomatis terisi, tinggal scan aja ya. Kalau sudah transfer kirim bukti bayarnya ke sini.",
-          ];
-          if (invoice.publicUrl) {
-            replyLines.push(`Invoice real-time: ${invoice.publicUrl}`);
-          }
-
-          const replyText = replyLines.join("\n\n");
-          const caption = `QRIS Dinamis ${invoice.order.bookingCode} (${selectedQris.label}) - ${formatRupiah(selectedQris.amount)} (${selectedQris.merchantName})`;
-          const attachments = [
-            { imageDataUrl: selectedQris.dataUrl, caption },
-          ];
-          const replyNow = new Date();
-
-          await Promise.all([
-            db.insert(waMessages).values({
-              conversationId: conv.id,
-              externalId: null,
-              direction: "outbound",
-              senderType: "ai",
-              messageType: "text",
-              body: replyText,
-              mediaUrl: null,
-              deliveryStatus: "sent",
-              errorMessage: null,
-              createdAt: replyNow,
-            }),
-            db.insert(waMessages).values({
-              conversationId: conv.id,
-              externalId: null,
-              direction: "outbound",
-              senderType: "ai",
-              messageType: "image",
-              body: caption,
-              mediaUrl: `/orders/${unpaidOrder.id}/invoice`,
-              deliveryStatus: "sent",
-              errorMessage: null,
-              createdAt: replyNow,
-            }),
-            db
-              .update(waConversations)
-              .set({
-                lastMessageAt: replyNow,
-                updatedAt: replyNow,
-              })
-              .where(eq(waConversations.id, conv.id)),
-          ]);
-
-          return {
-            conversationId: conv.id,
-            shouldReply: true,
-            replyText,
-            attachments,
-            mode: "ai_auto",
-          };
+      if (selectedQris) {
+        const replyLines = [
+          `Siap ${sapaan}, ini QRIS Dinamis untuk *${invoice.order.bookingCode}* (${selectedQris.label}) sebesar *${formatRupiah(selectedQris.amount)}* a.n. *${selectedQris.merchantName}*.`,
+          "_Nominal sudah otomatis terisi, tinggal scan aja ya. Kalau sudah bayar kirim buktinya ke sini._",
+        ];
+        if (invoice.publicUrl) {
+          replyLines.push(`Invoice real-time:\n${invoice.publicUrl}`);
         }
+
+        const replyText = replyLines.join("\n\n");
+        const bubbles = splitForWhatsAppBubbles(replyText);
+        const caption = `QRIS Dinamis *${invoice.order.bookingCode}* (${selectedQris.label}) — *${formatRupiah(selectedQris.amount)}* (${selectedQris.merchantName})`;
+        const attachments = [
+          { imageDataUrl: selectedQris.dataUrl, caption },
+        ];
+        const replyNow = new Date();
+
+        await recordOutboundBubbles({
+          conversationId: conv.id,
+          senderType: "ai",
+          bubbles,
+          baseTime: replyNow,
+        });
+
+        await db.insert(waMessages).values({
+          conversationId: conv.id,
+          externalId: null,
+          direction: "outbound",
+          senderType: "ai",
+          messageType: "image",
+          body: caption,
+          mediaUrl: `/orders/${unpaidOrder.id}/invoice`,
+          deliveryStatus: "sent",
+          errorMessage: null,
+          createdAt: new Date(replyNow.getTime() + bubbles.length + 1),
+        });
+
+        return {
+          conversationId: conv.id,
+          shouldReply: true,
+          replyText,
+          replyBubbles: bubbles,
+          attachments,
+          mode: "ai_auto",
+        };
       }
     }
   }
@@ -989,6 +958,7 @@ export async function handleInboundWaWebhook(input: {
       conversationId: conv.id,
       shouldReply: false,
       replyText: null,
+      replyBubbles: [],
       attachments: [],
       mode: "ai_auto",
     };
@@ -1023,52 +993,40 @@ export async function handleInboundWaWebhook(input: {
   });
 
   const formattedReply = formatTextForWhatsApp(aiReply.replyText);
+  const replyBubbles = splitForWhatsAppBubbles(formattedReply);
   const attachments = aiReply.qrisAttachments.map((att) => ({
     imageDataUrl: att.imageDataUrl,
     caption: att.caption,
   }));
 
   const replyNow = new Date();
-  await Promise.all([
-    db.insert(waMessages).values({
+  await recordOutboundBubbles({
+    conversationId: conv.id,
+    senderType: "ai",
+    bubbles: replyBubbles,
+    baseTime: replyNow,
+  });
+
+  for (let i = 0; i < attachments.length; i += 1) {
+    await db.insert(waMessages).values({
       conversationId: conv.id,
       externalId: null,
       direction: "outbound",
       senderType: "ai",
-      messageType: "text",
-      body: formattedReply,
+      messageType: "image",
+      body: attachments[i].caption,
       mediaUrl: null,
       deliveryStatus: "sent",
       errorMessage: null,
-      createdAt: replyNow,
-    }),
-    ...attachments.map((att) =>
-      db.insert(waMessages).values({
-        conversationId: conv.id,
-        externalId: null,
-        direction: "outbound",
-        senderType: "ai",
-        messageType: "image",
-        body: att.caption,
-        mediaUrl: null,
-        deliveryStatus: "sent",
-        errorMessage: null,
-        createdAt: replyNow,
-      })
-    ),
-    db
-      .update(waConversations)
-      .set({
-        lastMessageAt: replyNow,
-        updatedAt: replyNow,
-      })
-      .where(eq(waConversations.id, conv.id)),
-  ]);
+      createdAt: new Date(replyNow.getTime() + replyBubbles.length + i + 1),
+    });
+  }
 
   return {
     conversationId: conv.id,
     shouldReply: true,
     replyText: formattedReply,
+    replyBubbles,
     attachments,
     mode: "ai_auto",
   };

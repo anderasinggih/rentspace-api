@@ -28,6 +28,7 @@ export default async function ChatPage() {
       subtitle="Chat WA, mode AI, & kirim QRIS."
       adminName={session.displayName}
       initialTheme={initialTheme}
+      fullViewport
     >
       <ChatWorkspace
         initialBotStatus={botStatus}

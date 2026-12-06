@@ -230,37 +230,37 @@ export async function getOrderInvoiceData(
 
   const lines: string[] = [
     `*INVOICE ${businessName.toUpperCase()}*`,
-    `Kode Booking / Invoice: *${order.bookingCode}*`,
+    `Kode: *${order.bookingCode}*`,
     `Status: *${order.status.label}*`,
     `Cabang: ${order.branch.name}`,
     "",
-    `Penyewa: ${order.customer.fullNameKtp} (${order.customer.phone})`,
+    `Penyewa: *${order.customer.fullNameKtp}* (${order.customer.phone})`,
     `Jadwal: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)}`,
     "",
-    "*Rincian Unit:*",
+    "*Rincian Unit*",
     ...order.items.map(
       (item) =>
-        `- ${item.unit.unitCode} (${item.unit.unitModel.name}) · ${item.quantityHours} jam = ${formatRupiah(item.subtotal)}`
+        `• ${item.unit.unitModel.name} (\`${item.unit.unitCode}\`) · ${item.quantityHours} jam — *${formatRupiah(item.subtotal)}*`
     ),
   ];
 
   if (voucherSnapshot) {
     lines.push(
-      `Promo (${voucherSnapshot.promoCodeSnapshot}): -${formatRupiah(voucherSnapshot.discountAmount)}`
+      `• Voucher *${voucherSnapshot.promoCodeSnapshot}*: -${formatRupiah(voucherSnapshot.discountAmount)}`
     );
   }
   if (order.extraFeeAmount > 0) {
-    lines.push(`Biaya Tambahan: ${formatRupiah(order.extraFeeAmount)}`);
+    lines.push(`• Biaya Tambahan: ${formatRupiah(order.extraFeeAmount)}`);
   }
   if (order.penaltyAmount > 0) {
-    lines.push(`Denda Keterlambatan: ${formatRupiah(order.penaltyAmount)}`);
+    lines.push(`• Denda Telat: ${formatRupiah(order.penaltyAmount)}`);
   }
 
   lines.push(
     "",
-    `*Total Tagihan:* ${formatRupiah(order.totalAmount)}`,
-    `Sudah Dibayar: ${formatRupiah(order.paidAmount)}`,
-    `*Sisa Tagihan:* ${formatRupiah(remainingAmount)}`
+    `Total: *${formatRupiah(order.totalAmount)}*`,
+    `Dibayar: ${formatRupiah(order.paidAmount)}`,
+    `Sisa Tagihan: *${formatRupiah(remainingAmount)}*`
   );
 
   const shareToken = createInvoiceShareToken(order.bookingCode);

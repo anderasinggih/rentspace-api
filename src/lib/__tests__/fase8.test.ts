@@ -8,8 +8,10 @@ import {
   isPaymentClaimMessage,
   normalizePhoneTo08,
   parseAdminValidateCommand,
+  parseWhatsAppInlineTokens,
   phone08ToWaJid,
   renderReminderTemplate,
+  splitForWhatsAppBubbles,
 } from "@/lib/whatsapp-format";
 
 describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => {
@@ -53,15 +55,14 @@ describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => 
     expect(isAdminHandoffRequest("Halo kak mau sewa iPhone")).toBe(false);
   });
 
-  it("mengonversi markdown double asterisk, link markdown, dan backtick menjadi format WhatsApp bersih", () => {
+  it("mengonversi markdown double asterisk dan link markdown menjadi format WhatsApp bersih", () => {
     const raw =
       "### Ringkasan Order\n- **Kode Booking:** `RP-20261207-B842`\n- __Total:__ **Rp125.000**\n[https://toko.id/invoice/1](https://toko.id/invoice/1)\n\n\nSilakan bayar ya Kak.";
     const formatted = formatTextForWhatsApp(raw);
     expect(formatted).not.toContain("**");
-    expect(formatted).not.toContain("`");
     expect(formatted).not.toContain("](");
     expect(formatted).toContain("*Ringkasan Order*");
-    expect(formatted).toContain("*Kode Booking:* RP-20261207-B842");
+    expect(formatted).toContain("*Kode Booking:* `RP-20261207-B842`");
     expect(formatted).toContain("*Total:* *Rp125.000*");
     expect(formatted).toContain("https://toko.id/invoice/1");
   });
@@ -127,5 +128,33 @@ describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => 
     expect(extractFirstName("dewi puspita sari")).toBe("Dewi");
     expect(extractFirstName("BUDI SANTOSO")).toBe("Budi");
     expect(extractFirstName("")).toBeNull();
+  });
+
+  it("memecah paragraf menjadi bubble WA yang sinkron dan mem-parsing token bold/italic/link", () => {
+    const bubbles = splitForWhatsAppBubbles(
+      "Paragraf satu.\n\nParagraf dua.\n\nParagraf tiga."
+    );
+    expect(bubbles).toEqual([
+      "Paragraf satu.",
+      "Paragraf dua.",
+      "Paragraf tiga.",
+    ]);
+
+    const tokens = parseWhatsAppInlineTokens(
+      "Halo *kak Dewi*, _cek_ ~lama~ `RP-123` di https://toko.id/a."
+    );
+    expect(tokens).toEqual([
+      { type: "text", value: "Halo " },
+      { type: "bold", value: "kak Dewi" },
+      { type: "text", value: ", " },
+      { type: "italic", value: "cek" },
+      { type: "text", value: " " },
+      { type: "strike", value: "lama" },
+      { type: "text", value: " " },
+      { type: "mono", value: "RP-123" },
+      { type: "text", value: " di " },
+      { type: "link", value: "https://toko.id/a" },
+      { type: "text", value: "." },
+    ]);
   });
 });

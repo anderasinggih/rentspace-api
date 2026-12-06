@@ -22,8 +22,10 @@ function splitForChat(text) {
   return paragraphs;
 }
 
-async function sendHumanizedText(sock, jid, text, onMessageSent) {
-  const chunks = splitForChat(text);
+async function sendHumanizedBubbles(sock, jid, bubbles, onMessageSent) {
+  const chunks = Array.isArray(bubbles)
+    ? bubbles.map((item) => String(item || "").trim()).filter(Boolean)
+    : [];
   let lastResult = null;
 
   for (const chunk of chunks) {
@@ -41,6 +43,10 @@ async function sendHumanizedText(sock, jid, text, onMessageSent) {
   }
 
   return lastResult;
+}
+
+async function sendHumanizedText(sock, jid, text, onMessageSent) {
+  return sendHumanizedBubbles(sock, jid, splitForChat(text), onMessageSent);
 }
 
 function createSequentialQueue() {
@@ -64,6 +70,7 @@ function createSequentialQueue() {
 module.exports = {
   createSequentialQueue,
   randomBetween,
+  sendHumanizedBubbles,
   sendHumanizedText,
   sleep,
   splitForChat,

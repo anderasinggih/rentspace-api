@@ -33,6 +33,7 @@ interface AppShellProps {
   subtitle: string;
   adminName: string;
   initialTheme: "dark" | "light";
+  fullViewport?: boolean;
   children: ReactNode;
 }
 
@@ -57,6 +58,7 @@ export function AppShell({
   subtitle,
   adminName,
   initialTheme,
+  fullViewport = false,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -88,21 +90,35 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black">
-      <main className="mx-auto w-full max-w-6xl flex-1 px-3 pt-4 pb-24 sm:px-5 sm:pt-5 sm:pb-28 lg:px-6 print:px-0 print:pt-0 print:pb-0">
-        <div className="mb-4 flex items-end justify-between gap-2 sm:mb-5 print:hidden">
-          <div className="min-w-0">
-            <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
-              {title}
-            </h1>
-            <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400 sm:text-xs">
-              {subtitle}
-            </p>
+    <div
+      className={
+        fullViewport
+          ? "h-dvh flex flex-col overflow-hidden bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:h-auto print:bg-white print:text-black"
+          : "min-h-screen flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black"
+      }
+    >
+      <main
+        className={
+          fullViewport
+            ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden pb-16 sm:pb-[4.5rem] print:pb-0"
+            : "mx-auto w-full max-w-6xl flex-1 px-3 pt-4 pb-24 sm:px-5 sm:pt-5 sm:pb-28 lg:px-6 print:px-0 print:pt-0 print:pb-0"
+        }
+      >
+        {!fullViewport && (
+          <div className="mb-4 flex items-end justify-between gap-2 sm:mb-5 print:hidden">
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
+                {title}
+              </h1>
+              <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400 sm:text-xs">
+                {subtitle}
+              </p>
+            </div>
+            <span className="hidden shrink-0 font-mono text-[11px] text-zinc-500 sm:inline">
+              {adminName}
+            </span>
           </div>
-          <span className="hidden shrink-0 font-mono text-[11px] text-zinc-500 sm:inline">
-            {adminName}
-          </span>
-        </div>
+        )}
         {children}
       </main>
 

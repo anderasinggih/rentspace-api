@@ -15,6 +15,7 @@ require("dotenv").config();
 
 const {
   createSequentialQueue,
+  sendHumanizedBubbles,
   sendHumanizedText,
 } = require("./lib/humanizer");
 const { forwardToNextWebhook } = require("./lib/webhook");
@@ -194,15 +195,27 @@ async function startSocket() {
 
           if (
             response.shouldReply &&
-            response.replyText &&
+            (response.replyText ||
+              (Array.isArray(response.replyBubbles) &&
+                response.replyBubbles.length > 0)) &&
             sock &&
             connectionStatus === "open"
           ) {
+            const bubbles =
+              Array.isArray(response.replyBubbles) &&
+              response.replyBubbles.length > 0
+                ? response.replyBubbles
+                : [response.replyText];
+
             if (fromMe) {
-              const sentReply = await sock.sendMessage(waJid, {
-                text: response.replyText,
-              });
-              recordBotSentId(sentReply);
+              for (const bubble of bubbles) {
+                const sentReply = await sock.sendMessage(waJid, {
+                  text: String(bubble),
+                });
+                recordBotSentId(sentReply);
+              }
+            } else if (Array.isArray(response.replyBubbles)) {
+              await sendHumanizedBubbles(sock, waJid, bubbles, recordBotSentId);
             } else {
               await sendHumanizedText(
                 sock,

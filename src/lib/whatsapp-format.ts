@@ -74,10 +74,88 @@ export function formatTextForWhatsApp(rawText: string): string {
     .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
     .replace(/\*\*([^*\n]+)\*\*/g, "*$1*")
     .replace(/__([^_\n]+)__/g, "*$1*")
-    .replace(/`([^`\n]+)`/g, "$1")
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+export function splitForWhatsAppBubbles(text: string): string[] {
+  const cleaned = text.trim();
+  if (!cleaned) {
+    return [];
+  }
+
+  const paragraphs = cleaned
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (paragraphs.length <= 1) {
+    return [cleaned];
+  }
+
+  if (paragraphs.length <= 2) {
+    return paragraphs;
+  }
+
+  const merged: string[] = [];
+  for (const part of paragraphs) {
+    if (merged.length >= 3) {
+      merged[merged.length - 1] = `${merged[merged.length - 1]}\n\n${part}`;
+    } else {
+      merged.push(part);
+    }
+  }
+  return merged;
+}
+
+export type WaInlineToken =
+  | { type: "text"; value: string }
+  | { type: "bold"; value: string }
+  | { type: "italic"; value: string }
+  | { type: "strike"; value: string }
+  | { type: "mono"; value: string }
+  | { type: "link"; value: string };
+
+const WA_INLINE_PATTERN =
+  /(https?:\/\/[^\s]+)|\*([^*\n]+)\*|_([^_\n]+)_|~([^~\n]+)~|`([^`\n]+)`/g;
+
+export function parseWhatsAppInlineTokens(line: string): WaInlineToken[] {
+  const tokens: WaInlineToken[] = [];
+  let cursor = 0;
+
+  for (const match of line.matchAll(WA_INLINE_PATTERN)) {
+    const start = match.index ?? 0;
+    if (start > cursor) {
+      tokens.push({ type: "text", value: line.slice(cursor, start) });
+    }
+
+    if (match[1]) {
+      const rawUrl = match[1];
+      const trimmedUrl = rawUrl.replace(/[),.;!?]+$/, "");
+      const trailing = rawUrl.slice(trimmedUrl.length);
+      tokens.push({ type: "link", value: trimmedUrl });
+      if (trailing) {
+        tokens.push({ type: "text", value: trailing });
+      }
+    } else if (match[2]) {
+      tokens.push({ type: "bold", value: match[2] });
+    } else if (match[3]) {
+      tokens.push({ type: "italic", value: match[3] });
+    } else if (match[4]) {
+      tokens.push({ type: "strike", value: match[4] });
+    } else if (match[5]) {
+      tokens.push({ type: "mono", value: match[5] });
+    }
+
+    cursor = start + match[0].length;
+  }
+
+  if (cursor < line.length) {
+    tokens.push({ type: "text", value: line.slice(cursor) });
+  }
+
+  return tokens;
 }
 
 export function detectQrisPaymentRequest(messageText: string): {
