@@ -131,6 +131,8 @@ export const payments = mysqlTable("payments", {
   ]).notNull(),
   amount: int("amount").notNull(),
   referenceNumber: varchar("reference_number", { length: 120 }),
+  proofImageHash: varchar("proof_image_hash", { length: 32 }),
+  fraudRiskScore: int("fraud_risk_score"),
   notes: text("notes"),
   paidAt: datetime("paid_at").notNull(),
   createdAt: datetime("created_at").notNull(),

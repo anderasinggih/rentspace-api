@@ -26,6 +26,7 @@ interface PaymentsSettingsPanelProps {
   initialStaticQris: StaticQrisInfo | null;
   initialStaticQrisError?: string | null;
   initialOcrAutoValidate: boolean;
+  initialOcrMaxAutoAmount: number;
 }
 
 async function decodeQrFileToString(file: File): Promise<string> {
@@ -74,12 +75,17 @@ export function PaymentsSettingsPanel({
   initialStaticQris,
   initialStaticQrisError = null,
   initialOcrAutoValidate,
+  initialOcrMaxAutoAmount,
 }: PaymentsSettingsPanelProps) {
   const [methods, setMethods] = useState(initialMethods);
   const [ocrAutoValidate, setOcrAutoValidate] = useState(
     initialOcrAutoValidate
   );
   const [savingOcrToggle, setSavingOcrToggle] = useState(false);
+  const [ocrMaxAutoAmount, setOcrMaxAutoAmount] = useState(
+    String(initialOcrMaxAutoAmount)
+  );
+  const [savingMaxAuto, setSavingMaxAuto] = useState(false);
   const [staticQris, setStaticQris] = useState<StaticQrisInfo | null>(
     initialStaticQris
   );
@@ -250,6 +256,43 @@ export function PaymentsSettingsPanel({
     }
   }
 
+  async function handleSaveOcrMaxAutoAmount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setFeedback(null);
+
+    const parsed = Number.parseInt(ocrMaxAutoAmount.trim(), 10);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      setError("Batas maksimal auto-validasi harus berupa angka bulat >= 0.");
+      return;
+    }
+
+    setSavingMaxAuto(true);
+    try {
+      const response = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          settingKey: "ocr_auto_validate_max_amount",
+          value: String(parsed),
+        }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setError(data.error ?? "Gagal menyimpan batas maksimal auto-validasi.");
+        return;
+      }
+      setOcrMaxAutoAmount(String(parsed));
+      setFeedback(
+        parsed === 0
+          ? "Batas nominal auto-validasi dihapus (tanpa batas, forensik anti-edit tetap aktif)."
+          : `Batas maksimal auto-validasi disimpan: Rp ${parsed.toLocaleString("id-ID")}.`
+      );
+    } finally {
+      setSavingMaxAuto(false);
+    }
+  }
+
   async function handleDeleteStaticQris() {
     setError(null);
     setFeedback(null);
@@ -343,45 +386,83 @@ export function PaymentsSettingsPanel({
         </div>
       </div>
 
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:flex-row sm:items-center">
-        <div className="flex items-start gap-3.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-            <ScanText className="h-5 w-5" />
-          </div>
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold">
-                OCR Lokal Bukti Transfer (Tesseract)
-              </h2>
-              <span
-                className={
-                  ocrAutoValidate
-                    ? "rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
-                    : "rounded-full bg-zinc-200 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
-                }
-              >
-                {ocrAutoValidate ? "Auto-Validasi Aktif" : "Semi-Otomatis"}
-              </span>
+      <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+              <ScanText className="h-5 w-5" />
             </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Bot mengekstrak ID Transaksi, Timestamp, Nominal, & Nama Merchant secara lokal lalu AI membalas pelanggan. Jika aktif penuh, order otomatis ditandai terbayar saat 4 field cocok; jika nonaktif, tetap menunggu /validate Admin.
-            </p>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold">
+                  OCR Lokal & Forensik Bukti Transfer
+                </h2>
+                <span
+                  className={
+                    ocrAutoValidate
+                      ? "rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+                      : "rounded-full bg-zinc-200 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                  }
+                >
+                  {ocrAutoValidate ? "Auto-Validasi Aktif" : "Semi-Otomatis"}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Bot membaca ID, Timestamp, Nominal, Merchant, serta skor forensik anti-edit (dHash duplikat, metadata editor, anomali warna latar) secara lokal. Bukti berisiko otomatis ditahan untuk /validate Admin.
+              </p>
+            </div>
           </div>
+
+          <Switch
+            isDisabled={savingOcrToggle}
+            isSelected={ocrAutoValidate}
+            onChange={(selected) => {
+              void handleToggleOcrAutoValidate(selected);
+            }}
+            className="group inline-flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium"
+          >
+            <div className="flex h-6 w-11 items-center rounded-full bg-zinc-300 p-0.5 transition-colors group-data-[selected]:bg-[#007aff] dark:bg-zinc-700 dark:group-data-[selected]:bg-[#0a84ff]">
+              <span className="h-5 w-5 rounded-full bg-white shadow transition-transform group-data-[selected]:translate-x-5" />
+            </div>
+            <span>{ocrAutoValidate ? "Auto" : "Semi"}</span>
+          </Switch>
         </div>
 
-        <Switch
-          isDisabled={savingOcrToggle}
-          isSelected={ocrAutoValidate}
-          onChange={(selected) => {
-            void handleToggleOcrAutoValidate(selected);
-          }}
-          className="group inline-flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium"
+        <form
+          onSubmit={handleSaveOcrMaxAutoAmount}
+          className="flex flex-col gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800 sm:flex-row sm:items-end sm:justify-between"
         >
-          <div className="flex h-6 w-11 items-center rounded-full bg-zinc-300 p-0.5 transition-colors group-data-[selected]:bg-[#007aff] dark:bg-zinc-700 dark:group-data-[selected]:bg-[#0a84ff]">
-            <span className="h-5 w-5 rounded-full bg-white shadow transition-transform group-data-[selected]:translate-x-5" />
+          <div className="space-y-1">
+            <label
+              htmlFor="ocr-max-auto-amount"
+              className="text-xs font-medium text-zinc-700 dark:text-zinc-200"
+            >
+              Batas Maksimal Auto-Validasi (Rp)
+            </label>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Isi 0 untuk tanpa batas. Pembayaran di atas batas ini otomatis ditahan untuk cek mutasi & /validate Admin.
+            </p>
           </div>
-          <span>{ocrAutoValidate ? "Auto" : "Semi"}</span>
-        </Switch>
+          <div className="flex shrink-0 items-center gap-2">
+            <input
+              id="ocr-max-auto-amount"
+              type="number"
+              min={0}
+              step={10000}
+              required
+              value={ocrMaxAutoAmount}
+              onChange={(event) => setOcrMaxAutoAmount(event.target.value)}
+              className="w-40 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm tabular-nums focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black"
+            />
+            <Button
+              type="submit"
+              isDisabled={savingMaxAuto}
+              className="cursor-pointer rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-zinc-100 dark:text-zinc-950"
+            >
+              {savingMaxAuto ? "Menyimpan..." : "Simpan"}
+            </Button>
+          </div>
+        </form>
       </div>
 
       <div className="flex justify-end">

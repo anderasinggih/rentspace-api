@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
 import { AppShell } from "@/components/app-shell";
 import { PaymentsSettingsPanel } from "@/components/settings/payments-settings-panel";
 import { SettingsTabsNav } from "@/components/settings/settings-tabs-nav";
@@ -24,13 +24,36 @@ export default async function SettingsPaymentsPage() {
             error instanceof Error ? error.message : "QRIS statis tidak valid.",
         })),
       db
-        .select({ value: appSettings.value })
+        .select({
+          key: appSettings.settingKey,
+          value: appSettings.value,
+        })
         .from(appSettings)
-        .where(eq(appSettings.settingKey, "ocr_auto_validate_payment"))
-        .limit(1),
+        .where(
+          inArray(appSettings.settingKey, [
+            "ocr_auto_validate_payment",
+            "ocr_auto_validate_max_amount",
+          ])
+        ),
     ]);
 
-  const initialOcrAutoValidate = ocrSettingRows[0]?.value === "1";
+  const ocrSettingMap = new Map(
+    ocrSettingRows.map((row) => [row.key, row.value])
+  );
+  const initialOcrAutoValidate =
+    ocrSettingMap.get("ocr_auto_validate_payment") === "1";
+  const maxAutoRaw = ocrSettingMap.get("ocr_auto_validate_max_amount");
+  if (maxAutoRaw === undefined) {
+    throw new Error(
+      "Pengaturan ocr_auto_validate_max_amount belum tersedia di database."
+    );
+  }
+  const initialOcrMaxAutoAmount = Number.parseInt(maxAutoRaw, 10);
+  if (!Number.isInteger(initialOcrMaxAutoAmount) || initialOcrMaxAutoAmount < 0) {
+    throw new Error(
+      "Pengaturan ocr_auto_validate_max_amount di database tidak valid."
+    );
+  }
 
   return (
     <AppShell
@@ -45,6 +68,7 @@ export default async function SettingsPaymentsPage() {
         initialStaticQris={staticQrisResult.data}
         initialStaticQrisError={staticQrisResult.error}
         initialOcrAutoValidate={initialOcrAutoValidate}
+        initialOcrMaxAutoAmount={initialOcrMaxAutoAmount}
       />
     </AppShell>
   );

@@ -278,6 +278,16 @@ export const SETTING_CATALOG: SettingDefinition[] = [
     inputMode: "switch",
     isEncrypted: false,
   },
+  {
+    settingKey: "ocr_auto_validate_max_amount",
+    settingGroup: "payments",
+    label: "Batas Maksimal Auto-Validasi OCR (Rp)",
+    description:
+      "Transaksi di atas nominal ini tetap ditahan untuk verifikasi manual Admin (/validate). Isi 0 untuk tanpa batas.",
+    valueType: "number",
+    inputMode: "number",
+    isEncrypted: false,
+  },
 ];
 
 export interface SettingItemView extends SettingDefinition {

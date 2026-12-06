@@ -198,6 +198,13 @@ async function runSeed() {
       value: "1",
       valueType: "boolean",
     },
+    {
+      settingKey: "ocr_auto_validate_max_amount",
+      settingGroup: "payments",
+      label: "Batas Maksimal Auto-Validasi OCR (Rp)",
+      value: "300000",
+      valueType: "number",
+    },
   ];
 
   for (const item of initialSettings) {

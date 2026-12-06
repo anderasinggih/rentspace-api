@@ -16,6 +16,7 @@ const qrcodeTerminal = require("qrcode-terminal");
 require("dotenv").config();
 
 const { transcodeToWhatsappOpus } = require("./lib/audio");
+const { analyzeImageForensics } = require("./lib/forensics");
 const {
   createSequentialQueue,
   sendHumanizedBubbles,
@@ -166,6 +167,7 @@ async function flushInboundBatch(waJid) {
     media: (imageItem || lastItem).mediaPayload,
     ocrText: imageItem ? imageItem.ocrText : lastItem.ocrText,
     ocrConfidence: imageItem ? imageItem.ocrConfidence : lastItem.ocrConfidence,
+    forensics: imageItem ? imageItem.forensics : lastItem.forensics,
     batch: validItems.map((item) => ({
       body: item.body,
       externalId: item.externalId,
@@ -173,6 +175,7 @@ async function flushInboundBatch(waJid) {
       media: item.mediaPayload,
       ocrText: item.ocrText,
       ocrConfidence: item.ocrConfidence,
+      forensics: item.forensics,
     })),
   };
 
@@ -539,6 +542,7 @@ async function startSocket() {
         mediaPayload: null,
         ocrText: null,
         ocrConfidence: 0,
+        forensics: null,
       };
       entry.items.push(slot);
 
@@ -570,14 +574,29 @@ async function startSocket() {
                   mediaDesc.type === "image" &&
                   downloaded.length <= 10 * 1024 * 1024
                 ) {
+                  let ocrWords = [];
                   try {
                     const ocr = await extractTextFromImageBuffer(downloaded);
                     slot.ocrText = ocr.text;
                     slot.ocrConfidence = ocr.confidence;
+                    ocrWords = ocr.words || [];
                   } catch (ocrErr) {
                     console.error(
                       "[RentalPlus WA Bot] Gagal OCR gambar masuk:",
                       ocrErr instanceof Error ? ocrErr.message : String(ocrErr)
+                    );
+                  }
+                  try {
+                    slot.forensics = await analyzeImageForensics(
+                      downloaded,
+                      ocrWords
+                    );
+                  } catch (forensicErr) {
+                    console.error(
+                      "[RentalPlus WA Bot] Gagal forensik gambar:",
+                      forensicErr instanceof Error
+                        ? forensicErr.message
+                        : String(forensicErr)
                     );
                   }
                 }

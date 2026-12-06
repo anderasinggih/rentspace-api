@@ -1,6 +1,38 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import type { PaymentProofForensicsInput } from "@/lib/payment-fraud-scorer";
 import { handleInboundWaWebhook } from "@/services/whatsapp.service";
+
+function parseForensicsObject(raw: unknown): PaymentProofForensicsInput | null {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+  const obj = raw as Record<string, unknown>;
+  const tags = Array.isArray(obj.detectedEditorTags)
+    ? obj.detectedEditorTags
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
+    : [];
+
+  return {
+    dHash: typeof obj.dHash === "string" ? obj.dHash : null,
+    width: typeof obj.width === "number" ? obj.width : null,
+    height: typeof obj.height === "number" ? obj.height : null,
+    format: typeof obj.format === "string" ? obj.format : null,
+    fileSize: typeof obj.fileSize === "number" ? obj.fileSize : null,
+    detectedEditorTags: tags,
+    backgroundPatchAnomaly: obj.backgroundPatchAnomaly === true,
+    maxPatchDelta:
+      typeof obj.maxPatchDelta === "number" ? obj.maxPatchDelta : 0,
+    avgWordConfidence:
+      typeof obj.avgWordConfidence === "number" ? obj.avgWordConfidence : null,
+    nominalWordConfidence:
+      typeof obj.nominalWordConfidence === "number"
+        ? obj.nominalWordConfidence
+        : null,
+  };
+}
 
 function isValidBotSecret(received: string | null): boolean {
   const expected = process.env.WA_BOT_SECRET?.trim() ?? "";
@@ -40,6 +72,7 @@ export async function POST(request: NextRequest) {
       } | null;
       ocrText?: unknown;
       ocrConfidence?: unknown;
+      forensics?: unknown;
       batch?: Array<{
         body?: unknown;
         externalId?: unknown;
@@ -52,6 +85,7 @@ export async function POST(request: NextRequest) {
         } | null;
         ocrText?: unknown;
         ocrConfidence?: unknown;
+        forensics?: unknown;
       }>;
     };
 
@@ -103,6 +137,7 @@ export async function POST(request: NextRequest) {
           ocrText: typeof item.ocrText === "string" ? item.ocrText : null,
           ocrConfidence:
             typeof item.ocrConfidence === "number" ? item.ocrConfidence : null,
+          forensics: parseForensicsObject(item.forensics),
         }))
       : undefined;
 
@@ -122,6 +157,7 @@ export async function POST(request: NextRequest) {
       ocrText: typeof payload.ocrText === "string" ? payload.ocrText : null,
       ocrConfidence:
         typeof payload.ocrConfidence === "number" ? payload.ocrConfidence : null,
+      forensics: parseForensicsObject(payload.forensics),
       batch: parsedBatch,
       requestOrigin,
     });

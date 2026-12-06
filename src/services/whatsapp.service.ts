@@ -17,6 +17,7 @@ import {
   saveChatMediaBuffer,
   saveDataUrlAsChatMedia,
 } from "@/lib/media-storage";
+import type { PaymentProofForensicsInput } from "@/lib/payment-fraud-scorer";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import {
   detectQrisPaymentRequest,
@@ -1200,6 +1201,7 @@ export interface InboundWebhookBatchItem {
   media?: InboundWebhookMedia | null;
   ocrText?: string | null;
   ocrConfidence?: number | null;
+  forensics?: PaymentProofForensicsInput | null;
 }
 
 export async function handleInboundWaWebhook(input: {
@@ -1212,6 +1214,7 @@ export async function handleInboundWaWebhook(input: {
   media?: InboundWebhookMedia | null;
   ocrText?: string | null;
   ocrConfidence?: number | null;
+  forensics?: PaymentProofForensicsInput | null;
   batch?: InboundWebhookBatchItem[];
   requestOrigin?: string | null;
 }): Promise<{
@@ -1235,6 +1238,7 @@ export async function handleInboundWaWebhook(input: {
             media: input.media ?? null,
             ocrText: input.ocrText ?? null,
             ocrConfidence: input.ocrConfidence ?? null,
+            forensics: input.forensics ?? null,
           },
         ];
 
@@ -1415,6 +1419,8 @@ export async function handleInboundWaWebhook(input: {
   let imageMessageId: number | null = null;
   let primaryOcrText = input.ocrText ?? "";
   let primaryOcrConfidence = input.ocrConfidence ?? 0;
+  let primaryForensics: PaymentProofForensicsInput | null =
+    input.forensics ?? null;
   const collectedBodies: string[] = [];
 
   for (let idx = 0; idx < batchItems.length; idx += 1) {
@@ -1492,6 +1498,7 @@ export async function handleInboundWaWebhook(input: {
       imageMessageId = insertedRow?.id ?? imageMessageId;
       primaryOcrText = item.ocrText ?? primaryOcrText;
       primaryOcrConfidence = item.ocrConfidence ?? primaryOcrConfidence;
+      primaryForensics = item.forensics ?? primaryForensics;
     }
   }
 
@@ -1589,6 +1596,7 @@ export async function handleInboundWaWebhook(input: {
         order: unpaidOrder,
         ocrText: primaryOcrText,
         ocrConfidence: primaryOcrConfidence,
+        forensics: primaryForensics,
         caption: effectiveBody,
         requestOrigin: input.requestOrigin,
       });

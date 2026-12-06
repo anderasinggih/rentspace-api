@@ -69,6 +69,8 @@ export async function validatePaymentProcess(input: {
   paymentType: "dp" | "settlement" | "penalty" | "refund";
   amount: number;
   referenceNumber?: string | null;
+  proofImageHash?: string | null;
+  fraudRiskScore?: number | null;
   notes?: string | null;
   actorName: string;
 }): Promise<{ newStatusCode: string; paidAmount: number }> {
@@ -98,6 +100,11 @@ export async function validatePaymentProcess(input: {
         paymentType: input.paymentType,
         amount: input.amount,
         referenceNumber: input.referenceNumber ?? null,
+        proofImageHash: input.proofImageHash ?? null,
+        fraudRiskScore:
+          typeof input.fraudRiskScore === "number"
+            ? input.fraudRiskScore
+            : null,
         notes: input.notes ?? null,
         paidAt: now,
         createdAt: now,
