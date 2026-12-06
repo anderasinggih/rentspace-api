@@ -219,29 +219,31 @@ export async function processIncomingPaymentProofOcr(input: {
 
   let fallbackReplyText = "";
   if (autoValidated) {
-    fallbackReplyText = `Mantap ${sapaan}, pembayaran *${input.order.bookingCode}* sebesar *${formatRupiah(validatedAmount)}* sudah terverifikasi otomatis ya.${updatedInvoiceUrl ? `\n\nInvoice terbaru:\n${updatedInvoiceUrl}` : ""}`;
+    fallbackReplyText = `Sip ${sapaan}, pembayaran *${input.order.bookingCode}* sebesar *${formatRupiah(validatedAmount)}* (ID *${parsed.referenceId}*) udah masuk dan terverifikasi ya. Status pesanan sekarang *Sudah Dibayar*.${updatedInvoiceUrl ? `\n\nInvoice:\n${updatedInvoiceUrl}` : ""}`;
+  } else if (evaluation.isValid && !parsed.referenceId && autoValidateEnabled) {
+    fallbackReplyText = `Maaf ${sapaan}, nominalnya udah kebaca *${formatRupiah(parsed.amount ?? 0)}*, tapi ID transaksinya kepotong/buram. Boleh kirim ulang SS yang kelihatan No. Referensi / ID Transaksinya ya.`;
   } else if (evaluation.isValid) {
-    fallbackReplyText = `Sip ${sapaan}, bukti transfer sebesar *${formatRupiah(parsed.amount ?? 0)}* (ID: *${parsed.referenceId ?? "-"}*) untuk *${input.order.bookingCode}* udah kebaca dan cocok. Sebentar dicek final dulu sama admin ya.`;
+    fallbackReplyText = `Sip ${sapaan}, bukti transfer *${formatRupiah(parsed.amount ?? 0)}* (ID *${parsed.referenceId ?? "-"}*) untuk *${input.order.bookingCode}* udah kebaca dan cocok. Sebentar dicek final sama admin ya.`;
   } else if (evaluation.verdict === "duplicate_reference") {
-    fallbackReplyText = `Maaf ${sapaan}, ID transaksi *${parsed.referenceId}* sudah pernah tercatat di sistem sebelumnya. Boleh cek ulang dan kirim bukti transfer terbaru untuk *${input.order.bookingCode}* ya.`;
+    fallbackReplyText = `Maaf ${sapaan}, ID transaksi *${parsed.referenceId}* sudah pernah tercatat sebelumnya. Boleh cek ulang dan kirim bukti transfer terbaru untuk *${input.order.bookingCode}* ya.`;
   } else if (evaluation.verdict === "amount_mismatch") {
     fallbackReplyText =
       parsed.amount !== null
-        ? `Maaf ${sapaan}, di bukti terbaca nominal *${formatRupiah(parsed.amount)}*, sedangkan minimal DP *${formatRupiah(minDpAmount)}* (total sisa *${formatRupiah(remainingAmount)}*). Boleh dicek ulang ya.`
-        : `Maaf ${sapaan}, nominal di screenshot bukti transfernya belum kebaca jelas. Boleh kirim ulang foto yang lebih jelas ya.`;
+        ? `Maaf ${sapaan}, di bukti terbaca *${formatRupiah(parsed.amount)}*, sedangkan minimal DP *${formatRupiah(minDpAmount)}* (total sisa *${formatRupiah(remainingAmount)}*). Boleh dicek ulang ya.`
+        : `Maaf ${sapaan}, nominal di screenshot buktinya belum kebaca jelas. Boleh kirim ulang foto yang lebih jelas ya.`;
   } else if (evaluation.verdict === "merchant_mismatch") {
-    fallbackReplyText = `Maaf ${sapaan}, nama tujuan/merchant di bukti transfernya belum cocok dengan QRIS/rekening resmi kami. Boleh dicek ulang buktinya ya.`;
+    fallbackReplyText = `Maaf ${sapaan}, nama penerima/merchant di bukti transfernya belum cocok dengan QRIS/rekening kami. Boleh dicek ulang buktinya ya.`;
   } else if (evaluation.verdict === "stale_timestamp") {
-    fallbackReplyText = `Maaf ${sapaan}, tanggal pada bukti transfer (${parsed.timestampRaw}) terlihat lebih lama dari waktu pesanan *${input.order.bookingCode}*. Boleh pastikan lagi bukti transfer terbarunya ya.`;
+    fallbackReplyText = `Maaf ${sapaan}, tanggal pada bukti transfer (${parsed.timestampRaw}) lebih lama dari waktu pesanan *${input.order.bookingCode}*. Boleh kirim bukti transfer terbarunya ya.`;
   } else {
-    fallbackReplyText = `Maaf ${sapaan}, bukti transfernya agak buram / belum terbaca jelas di sistem. Boleh kirim ulang screenshot yang lebih jelas (kelihatan nominal, tanggal, dan ID transaksinya) ya.`;
+    fallbackReplyText = `Maaf ${sapaan}, bukti transfernya agak buram/belum kebaca jelas. Boleh kirim ulang screenshot yang kelihatan nominal, tanggal, dan ID transaksinya ya.`;
   }
 
   const aiPromptPayload = [
-    `[SYSTEM_OCR_BUKTI_TRANSFER - BUKAN PESAN LANGSUNG USER, JADIKAN ACUAN FAKTA]`,
-    `Pelanggan baru mengirim foto bukti transfer${input.caption ? ` dengan caption: "${input.caption}"` : ""}.`,
-    `Data Order Aktif: Kode ${input.order.bookingCode} | Sisa Tagihan ${formatRupiah(remainingAmount)} | Minimal DP ${formatRupiah(minDpAmount)}.`,
-    `Hasil Ekstraksi OCR Lokal (Confidence ${Math.round(input.ocrConfidence)}%):`,
+    `[SYSTEM_OCR_BUKTI_TRANSFER - FAKTA SISTEM]`,
+    `Pelanggan mengirim foto bukti transfer${input.caption ? ` dengan pesan: "${input.caption}"` : ""}.`,
+    `Order Aktif: ${input.order.bookingCode} | Sisa Tagihan ${formatRupiah(remainingAmount)} | Minimal DP ${formatRupiah(minDpAmount)}.`,
+    `Hasil OCR Lokal (Confidence ${Math.round(input.ocrConfidence)}%):`,
     `- ID Transaksi: ${parsed.referenceId ?? "TIDAK TERBACA"}`,
     `- Timestamp Struk: ${parsed.timestampRaw ?? "TIDAK TERBACA"}`,
     `- Nominal Terbaca: ${parsed.amount !== null ? formatRupiah(parsed.amount) : "TIDAK TERBACA"}`,
@@ -249,10 +251,12 @@ export async function processIncomingPaymentProofOcr(input: {
     `- Keputusan Sistem: ${verdictLabelId(evaluation.verdict)}`,
     `- Alasan: ${evaluation.reasons.join("; ")}`,
     autoValidated
-      ? `- Status Pembayaran Sekarang: SUDAH OTOMATIS TERVALIDASI (${formatRupiah(validatedAmount)}). Link invoice: ${updatedInvoiceUrl ?? "-"}. Konfirmasikan dengan ramah & singkat.`
-      : evaluation.isValid
-        ? `- Status Pembayaran Sekarang: BELUM DIVALIDASI FINAL ADMIN (Mode Semi-Otomatis). Sampaikan singkat & ramah bahwa bukti terbaca cocok (sebutkan nominal & ID transaksi singkat) dan sedang dicek final admin. DILARANG bilang sudah lunas.`
-        : `- Status Pembayaran Sekarang: DITOLAK / PERLU BUKTI ULANG. Jelaskan sopan & singkat alasannya sesuai hasil OCR di atas, minta kirim bukti yang benar/jelas.`,
+      ? `- HASIL AKHIR: SUDAH TERVALIDASI OTOMATIS & LUNAS/DP TERCATAT (${formatRupiah(validatedAmount)}, ID ${parsed.referenceId}). Status order sekarang Sudah Dibayar. Link invoice: ${updatedInvoiceUrl ?? "-"}. Balas singkat, natural seperti manusia (1-2 kalimat saja), konfirmasi pembayaran sudah masuk & sertakan link invoice. DILARANG bilang sedang dicek admin/tim keuangan.`
+      : evaluation.isValid && !parsed.referenceId && autoValidateEnabled
+        ? `- HASIL AKHIR: Nominal cocok tetapi ID Transaksi tidak terbaca di screenshot. Minta sopan & singkat agar kirim ulang SS yang kelihatan No. Referensi / ID Transaksi.`
+        : evaluation.isValid
+          ? `- HASIL AKHIR: Bukti cocok (Mode Semi-Otomatis aktif). Sampaikan singkat bukti terbaca cocok & sedang dicek final admin. DILARANG bilang sudah lunas.`
+          : `- HASIL AKHIR: DITOLAK / PERLU BUKTI ULANG. Jelaskan singkat & sopan alasannya sesuai hasil OCR di atas, minta kirim bukti yang benar/jelas.`,
   ].join("\n");
 
   return {

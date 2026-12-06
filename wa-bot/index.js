@@ -25,6 +25,10 @@ const { forwardToNextWebhook } = require("./lib/webhook");
 const PORT = Number.parseInt(process.env.PORT || "3001", 10);
 const WA_BOT_SECRET = (process.env.WA_BOT_SECRET || "").trim();
 const NEXT_WEBHOOK_URL = (process.env.NEXT_WEBHOOK_URL || "").trim();
+const INBOUND_DEBOUNCE_MS = Math.max(
+  0,
+  Number.parseInt(process.env.WA_REPLY_DEBOUNCE_MS || "10000", 10)
+);
 const AUTH_DIR = path.join(__dirname, "auth_info");
 
 if (!WA_BOT_SECRET) {
@@ -38,6 +42,151 @@ const logger = pino({ level: "warn" });
 const enqueueChat = createSequentialQueue();
 const botSentMessageIds = new Set();
 const avatarFetchCache = new Map();
+const pendingInboundBatches = new Map();
+
+async function dispatchWebhookAndReply(waJid, payload, options) {
+  const { fromMe, quoteMsg } = options;
+  const response = await forwardToNextWebhook({
+    webhookUrl: NEXT_WEBHOOK_URL,
+    secret: WA_BOT_SECRET,
+    payload,
+  });
+
+  if (
+    response.shouldReply &&
+    (response.replyText ||
+      (Array.isArray(response.replyBubbles) &&
+        response.replyBubbles.length > 0)) &&
+    sock &&
+    connectionStatus === "open"
+  ) {
+    const bubbles =
+      Array.isArray(response.replyBubbles) &&
+      response.replyBubbles.length > 0
+        ? response.replyBubbles
+        : [response.replyText];
+    const quotedMsg = response.quoteIncoming ? quoteMsg : undefined;
+
+    if (fromMe) {
+      for (const bubble of bubbles) {
+        const sentReply = await sock.sendMessage(waJid, {
+          text: String(bubble),
+        });
+        recordBotSentId(sentReply);
+      }
+    } else if (Array.isArray(response.replyBubbles)) {
+      await sendHumanizedBubbles(
+        sock,
+        waJid,
+        bubbles,
+        recordBotSentId,
+        quotedMsg
+      );
+    } else {
+      await sendHumanizedText(
+        sock,
+        waJid,
+        response.replyText,
+        recordBotSentId,
+        quotedMsg
+      );
+    }
+
+    if (Array.isArray(response.attachments)) {
+      for (const att of response.attachments) {
+        if (!att || !att.imageDataUrl) {
+          continue;
+        }
+        const base64Part = String(att.imageDataUrl).includes(",")
+          ? String(att.imageDataUrl).split(",")[1]
+          : String(att.imageDataUrl);
+        const sentAtt = await sock.sendMessage(waJid, {
+          image: Buffer.from(base64Part, "base64"),
+          caption: att.caption ? String(att.caption) : "",
+        });
+        recordBotSentId(sentAtt);
+      }
+    }
+  }
+}
+
+function scheduleInboundBatchFlush(waJid) {
+  const entry = pendingInboundBatches.get(waJid);
+  if (!entry) {
+    return;
+  }
+  if (entry.timer) {
+    clearTimeout(entry.timer);
+  }
+  entry.timer = setTimeout(() => {
+    entry.timer = null;
+    void flushInboundBatch(waJid);
+  }, INBOUND_DEBOUNCE_MS);
+}
+
+async function flushInboundBatch(waJid) {
+  const entry = pendingInboundBatches.get(waJid);
+  if (!entry) {
+    return;
+  }
+  if (entry.timer) {
+    clearTimeout(entry.timer);
+    entry.timer = null;
+  }
+  pendingInboundBatches.delete(waJid);
+
+  const validItems = entry.items.filter(
+    (item) => item.body || item.mediaPayload
+  );
+  if (validItems.length === 0) {
+    return;
+  }
+
+  const lastItem = validItems[validItems.length - 1];
+  const imageItem = [...validItems]
+    .reverse()
+    .find((item) => item.mediaPayload && item.mediaPayload.type === "image");
+  const primaryQuoteMsg = (imageItem || lastItem).msg;
+
+  const combinedBody = validItems
+    .map((item) => item.body)
+    .filter(Boolean)
+    .join("\n");
+
+  const payload = {
+    waJid,
+    body: combinedBody,
+    pushName: lastItem.pushName,
+    externalId: lastItem.externalId,
+    quotedExternalId: lastItem.quotedExternalId,
+    fromMe: false,
+    media: (imageItem || lastItem).mediaPayload,
+    ocrText: imageItem ? imageItem.ocrText : lastItem.ocrText,
+    ocrConfidence: imageItem ? imageItem.ocrConfidence : lastItem.ocrConfidence,
+    batch: validItems.map((item) => ({
+      body: item.body,
+      externalId: item.externalId,
+      quotedExternalId: item.quotedExternalId,
+      media: item.mediaPayload,
+      ocrText: item.ocrText,
+      ocrConfidence: item.ocrConfidence,
+    })),
+  };
+
+  await enqueueChat(waJid, async () => {
+    try {
+      await dispatchWebhookAndReply(waJid, payload, {
+        fromMe: false,
+        quoteMsg: primaryQuoteMsg,
+      });
+    } catch (error) {
+      console.error(
+        "[RentalPlus WA Bot] Gagal memproses batch pesan:",
+        error instanceof Error ? error.message : String(error)
+      );
+    }
+  });
+}
 
 async function fetchProfilePictureBase64(jid) {
   if (!sock || connectionStatus !== "open") {
@@ -276,11 +425,102 @@ async function startSocket() {
       const pushName = msg.pushName || null;
       const quotedExternalId = extractQuotedExternalId(msg.message);
 
-      void enqueueChat(waJid, async () => {
+      if (fromMe) {
+        const pending = pendingInboundBatches.get(waJid);
+        if (pending && pending.timer) {
+          clearTimeout(pending.timer);
+          pending.timer = null;
+          void flushInboundBatch(waJid);
+        }
+
+        void enqueueChat(waJid, async () => {
+          try {
+            let mediaPayload = null;
+            if (mediaDesc && sock) {
+              try {
+                const downloaded = await downloadMediaMessage(
+                  msg,
+                  "buffer",
+                  {},
+                  {
+                    logger,
+                    reuploadRequest: sock.updateMediaMessage,
+                  }
+                );
+                if (
+                  Buffer.isBuffer(downloaded) &&
+                  downloaded.length > 0 &&
+                  downloaded.length <= 25 * 1024 * 1024
+                ) {
+                  mediaPayload = {
+                    type: mediaDesc.type,
+                    mimeType: mediaDesc.mimeType,
+                    fileName: mediaDesc.fileName,
+                    base64: downloaded.toString("base64"),
+                  };
+                }
+              } catch (mediaErr) {
+                console.error(
+                  "[RentalPlus WA Bot] Gagal mengunduh media keluar:",
+                  mediaErr instanceof Error
+                    ? mediaErr.message
+                    : String(mediaErr)
+                );
+              }
+            }
+
+            if (!body && !mediaPayload) {
+              return;
+            }
+
+            await dispatchWebhookAndReply(
+              waJid,
+              {
+                waJid,
+                body,
+                pushName,
+                externalId,
+                quotedExternalId,
+                fromMe: true,
+                media: mediaPayload,
+              },
+              { fromMe: true, quoteMsg: msg }
+            );
+          } catch (error) {
+            console.error(
+              "[RentalPlus WA Bot] Gagal memproses pesan admin:",
+              error instanceof Error ? error.message : String(error)
+            );
+          }
+        });
+        continue;
+      }
+
+      let entry = pendingInboundBatches.get(waJid);
+      if (!entry) {
+        entry = { items: [], inflight: 0, timer: null };
+        pendingInboundBatches.set(waJid, entry);
+      }
+      if (entry.timer) {
+        clearTimeout(entry.timer);
+        entry.timer = null;
+      }
+      entry.inflight += 1;
+
+      const slot = {
+        msg,
+        body,
+        pushName,
+        externalId,
+        quotedExternalId,
+        mediaPayload: null,
+        ocrText: null,
+        ocrConfidence: 0,
+      };
+      entry.items.push(slot);
+
+      void (async () => {
         try {
-          let mediaPayload = null;
-          let ocrText = null;
-          let ocrConfidence = 0;
           if (mediaDesc && sock) {
             try {
               const downloaded = await downloadMediaMessage(
@@ -297,21 +537,20 @@ async function startSocket() {
                 downloaded.length > 0 &&
                 downloaded.length <= 25 * 1024 * 1024
               ) {
-                mediaPayload = {
+                slot.mediaPayload = {
                   type: mediaDesc.type,
                   mimeType: mediaDesc.mimeType,
                   fileName: mediaDesc.fileName,
                   base64: downloaded.toString("base64"),
                 };
                 if (
-                  !fromMe &&
                   mediaDesc.type === "image" &&
                   downloaded.length <= 10 * 1024 * 1024
                 ) {
                   try {
                     const ocr = await extractTextFromImageBuffer(downloaded);
-                    ocrText = ocr.text;
-                    ocrConfidence = ocr.confidence;
+                    slot.ocrText = ocr.text;
+                    slot.ocrConfidence = ocr.confidence;
                   } catch (ocrErr) {
                     console.error(
                       "[RentalPlus WA Bot] Gagal OCR gambar masuk:",
@@ -327,90 +566,13 @@ async function startSocket() {
               );
             }
           }
-
-          if (!body && !mediaPayload) {
-            return;
+        } finally {
+          entry.inflight = Math.max(0, entry.inflight - 1);
+          if (entry.inflight === 0) {
+            scheduleInboundBatchFlush(waJid);
           }
-
-          const response = await forwardToNextWebhook({
-            webhookUrl: NEXT_WEBHOOK_URL,
-            secret: WA_BOT_SECRET,
-            payload: {
-              waJid,
-              body,
-              pushName,
-              externalId,
-              quotedExternalId,
-              fromMe,
-              media: mediaPayload,
-              ocrText,
-              ocrConfidence,
-            },
-          });
-
-          if (
-            response.shouldReply &&
-            (response.replyText ||
-              (Array.isArray(response.replyBubbles) &&
-                response.replyBubbles.length > 0)) &&
-            sock &&
-            connectionStatus === "open"
-          ) {
-            const bubbles =
-              Array.isArray(response.replyBubbles) &&
-              response.replyBubbles.length > 0
-                ? response.replyBubbles
-                : [response.replyText];
-            const quotedMsg = response.quoteIncoming ? msg : undefined;
-
-            if (fromMe) {
-              for (const bubble of bubbles) {
-                const sentReply = await sock.sendMessage(waJid, {
-                  text: String(bubble),
-                });
-                recordBotSentId(sentReply);
-              }
-            } else if (Array.isArray(response.replyBubbles)) {
-              await sendHumanizedBubbles(
-                sock,
-                waJid,
-                bubbles,
-                recordBotSentId,
-                quotedMsg
-              );
-            } else {
-              await sendHumanizedText(
-                sock,
-                waJid,
-                response.replyText,
-                recordBotSentId,
-                quotedMsg
-              );
-            }
-
-            if (Array.isArray(response.attachments)) {
-              for (const att of response.attachments) {
-                if (!att || !att.imageDataUrl) {
-                  continue;
-                }
-                const base64Part = String(att.imageDataUrl).includes(",")
-                  ? String(att.imageDataUrl).split(",")[1]
-                  : String(att.imageDataUrl);
-                const sentAtt = await sock.sendMessage(waJid, {
-                  image: Buffer.from(base64Part, "base64"),
-                  caption: att.caption ? String(att.caption) : "",
-                });
-                recordBotSentId(sentAtt);
-              }
-            }
-          }
-        } catch (error) {
-          console.error(
-            "[RentalPlus WA Bot] Gagal memproses pesan:",
-            error instanceof Error ? error.message : String(error)
-          );
         }
-      });
+      })();
     }
   });
 }

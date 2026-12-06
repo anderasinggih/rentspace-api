@@ -356,11 +356,11 @@ export function PaymentsSettingsPanel({
               <span
                 className={
                   ocrAutoValidate
-                    ? "rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300"
-                    : "rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+                    ? "rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+                    : "rounded-full bg-zinc-200 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
                 }
               >
-                {ocrAutoValidate ? "Auto-Validasi Penuh" : "Semi-Otomatis (Aman)"}
+                {ocrAutoValidate ? "Auto-Validasi Aktif" : "Semi-Otomatis"}
               </span>
             </div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">

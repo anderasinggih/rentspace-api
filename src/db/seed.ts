@@ -195,7 +195,7 @@ async function runSeed() {
       settingKey: "ocr_auto_validate_payment",
       settingGroup: "payments",
       label: "Auto-Validasi Pembayaran Jika 4 Field OCR Cocok",
-      value: "0",
+      value: "1",
       valueType: "boolean",
     },
   ];
