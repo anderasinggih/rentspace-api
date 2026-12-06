@@ -33,6 +33,13 @@ export async function POST(request: NextRequest) {
       fromMe?: unknown;
     };
 
+    const forwardedProto = request.headers.get("x-forwarded-proto");
+    const forwardedHost = request.headers.get("x-forwarded-host");
+    const requestOrigin =
+      forwardedProto && forwardedHost
+        ? `${forwardedProto}://${forwardedHost}`
+        : request.nextUrl.origin;
+
     const result = await handleInboundWaWebhook({
       waJid: String(payload.waJid ?? ""),
       body: String(payload.body ?? ""),
@@ -41,6 +48,7 @@ export async function POST(request: NextRequest) {
       externalId:
         typeof payload.externalId === "string" ? payload.externalId : null,
       fromMe: Boolean(payload.fromMe),
+      requestOrigin,
     });
 
     return NextResponse.json({ ok: true, ...result });

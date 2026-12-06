@@ -93,7 +93,8 @@ export interface OrderInvoiceData {
 }
 
 export async function getOrderInvoiceData(
-  orderId: number
+  orderId: number,
+  requestOrigin?: string | null
 ): Promise<OrderInvoiceData> {
   const [order, settingRows, activeMethods] = await Promise.all([
     db.query.orders.findFirst({
@@ -264,8 +265,16 @@ export async function getOrderInvoiceData(
 
   const shareToken = createInvoiceShareToken(order.bookingCode);
   const publicPath = buildPublicInvoicePath(order.bookingCode, shareToken);
-  const rawBaseUrl = settingMap.get("public_app_url")?.trim().replace(/\/+$/, "") ?? "";
-  const publicUrl = rawBaseUrl ? `${rawBaseUrl}${publicPath}` : null;
+  const configuredBaseUrl =
+    settingMap.get("public_app_url")?.trim().replace(/\/+$/, "") ?? "";
+  const dynamicOrigin =
+    requestOrigin &&
+    /^https?:\/\//i.test(requestOrigin) &&
+    !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(requestOrigin)
+      ? requestOrigin.trim().replace(/\/+$/, "")
+      : "";
+  const resolvedBaseUrl = configuredBaseUrl || dynamicOrigin;
+  const publicUrl = resolvedBaseUrl ? `${resolvedBaseUrl}${publicPath}` : null;
 
   if (remainingAmount > 0 && activeMethods.length > 0) {
     lines.push("", "*Metode Pembayaran:*");

@@ -272,7 +272,7 @@ export function buildKnowledgeSystemPrompt(input: {
       "- Untuk format tebal di WhatsApp WAJIB pakai satu bintang (*teks*), DILARANG memakai dua bintang (**teks**), heading #, atau tanda backtick (`).",
       "- Jangan mengarang harga, ketersediaan, promo, alamat, atau instruksi pembayaran di luar data database dan hasil tool.",
       "- Jika pelanggan minta bayar lewat QRIS (DP atau lunas) atau minta kirim ulang QRIS, WAJIB panggil tool send_order_qris. Jika hasil tool menyebut QRIS statis belum diatur, sampaikan apa adanya bahwa QRIS sedang disiapkan admin dan tawarkan metode transfer/pembayaran lain yang aktif.",
-      "- Jika tool mengembalikan publicInvoiceUrl, sertakan link tersebut agar pelanggan bisa memantau status transaksi & invoice secara real-time.",
+      "- DILARANG KERAS mengarang URL/domain website (seperti app.rentalplus.id atau link fiktif lainnya). Hanya tulis link jika persis dikembalikan oleh tool pada field publicInvoiceUrl, dalam format URL polos tanpa tanda [kurung](link). Jika publicInvoiceUrl bernilai null, jangan tulis link apa pun.",
       "- Jika pelanggan bilang memakai nomor WA ini, gunakan nomor pengirim dari konteks di bawah tanpa menebak angka lain.",
     ].join("\n"),
   ];

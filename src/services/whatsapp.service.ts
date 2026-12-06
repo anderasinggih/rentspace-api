@@ -7,8 +7,10 @@ import {
   waConversations,
   waMessages,
 } from "@/db/schema";
+import { formatRupiah } from "@/lib/format";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import {
+  detectQrisPaymentRequest,
   formatTextForWhatsApp,
   isAdminHandoffRequest,
   normalizePhoneTo08,
@@ -364,6 +366,7 @@ export async function handleInboundWaWebhook(input: {
   pushName?: string | null;
   externalId?: string | null;
   fromMe?: boolean;
+  requestOrigin?: string | null;
 }): Promise<{
   conversationId: number;
   shouldReply: boolean;
@@ -541,6 +544,106 @@ export async function handleInboundWaWebhook(input: {
       attachments: [],
       mode: "human_takeover",
     };
+  }
+
+  const qrisIntent = detectQrisPaymentRequest(body);
+  if (qrisIntent.requested) {
+    let customerId = conv.customerId;
+    if (!customerId) {
+      const [matchedCustomer] = await db
+        .select({ id: customers.id })
+        .from(customers)
+        .where(eq(customers.phone, conv.phone))
+        .limit(1);
+      customerId = matchedCustomer?.id ?? null;
+    }
+
+    if (customerId) {
+      const customerOrders = await db.query.orders.findMany({
+        where: eq(orders.customerId, customerId),
+        with: { status: true },
+        orderBy: [desc(orders.id)],
+        limit: 5,
+      });
+
+      const unpaidOrder = customerOrders.find(
+        (ord) => ord.status.code !== "cancel" && ord.totalAmount > ord.paidAmount
+      );
+
+      if (unpaidOrder) {
+        const invoice = await getOrderInvoiceData(
+          unpaidOrder.id,
+          input.requestOrigin
+        );
+        const selectedQris =
+          qrisIntent.paymentMode === "dp"
+            ? invoice.qrisOptions[0] ?? null
+            : invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ??
+              null;
+
+        const firstName =
+          invoice.order.customer.fullNameKtp.trim().split(/\s+/)[0] || "Kak";
+
+        if (selectedQris) {
+          const replyLines = [
+            `Siap Kak ${firstName}, ini QRIS Dinamis untuk booking *${invoice.order.bookingCode}* (${selectedQris.label}) nominal *${formatRupiah(selectedQris.amount)}* a.n. *${selectedQris.merchantName}*.`,
+            "Nominalnya sudah otomatis terisi, tinggal scan aja ya. Kalau sudah transfer, kirim bukti pembayarannya ke sini.",
+          ];
+          if (invoice.publicUrl) {
+            replyLines.push(`Pantau status transaksi: ${invoice.publicUrl}`);
+          }
+
+          const replyText = replyLines.join("\n\n");
+          const caption = `QRIS Dinamis ${invoice.order.bookingCode} (${selectedQris.label}) - ${formatRupiah(selectedQris.amount)} (${selectedQris.merchantName})`;
+          const attachments = [
+            { imageDataUrl: selectedQris.dataUrl, caption },
+          ];
+          const replyNow = new Date();
+
+          await Promise.all([
+            db.insert(waMessages).values({
+              conversationId: conv.id,
+              externalId: null,
+              direction: "outbound",
+              senderType: "ai",
+              messageType: "text",
+              body: replyText,
+              mediaUrl: null,
+              deliveryStatus: "sent",
+              errorMessage: null,
+              createdAt: replyNow,
+            }),
+            db.insert(waMessages).values({
+              conversationId: conv.id,
+              externalId: null,
+              direction: "outbound",
+              senderType: "ai",
+              messageType: "image",
+              body: caption,
+              mediaUrl: `/orders/${unpaidOrder.id}/invoice`,
+              deliveryStatus: "sent",
+              errorMessage: null,
+              createdAt: replyNow,
+            }),
+            db
+              .update(waConversations)
+              .set({
+                lastMessageAt: replyNow,
+                updatedAt: replyNow,
+              })
+              .where(eq(waConversations.id, conv.id)),
+          ]);
+
+          return {
+            conversationId: conv.id,
+            shouldReply: true,
+            replyText,
+            attachments,
+            mode: "ai_auto",
+          };
+        }
+      }
+    }
   }
 
   const aiConfig = await getGeminiConfig();

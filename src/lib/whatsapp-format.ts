@@ -66,6 +66,11 @@ export function formatTextForWhatsApp(rawText: string): string {
   return rawText
     .replace(/\r\n/g, "\n")
     .replace(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g, "$1")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, label: string, url: string) => {
+      const cleanLabel = label.trim();
+      const cleanUrl = url.trim();
+      return cleanLabel === cleanUrl ? cleanUrl : `${cleanLabel}: ${cleanUrl}`;
+    })
     .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
     .replace(/\*\*([^*\n]+)\*\*/g, "*$1*")
     .replace(/__([^_\n]+)__/g, "*$1*")
@@ -73,4 +78,22 @@ export function formatTextForWhatsApp(rawText: string): string {
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+export function detectQrisPaymentRequest(messageText: string): {
+  requested: boolean;
+  paymentMode: "dp" | "full";
+} {
+  const lower = messageText.trim().toLowerCase();
+  const mentionsQris = /\bqris\w*|\bqr\s*code\b|\bbarcode\s*qris|\bkode\s*qr\b/i.test(
+    lower
+  );
+  if (!mentionsQris) {
+    return { requested: false, paymentMode: "full" };
+  }
+  const wantsDp = /\b(dp|uang\s*muka)\b/i.test(lower);
+  return {
+    requested: true,
+    paymentMode: wantsDp ? "dp" : "full",
+  };
 }
