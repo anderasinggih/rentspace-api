@@ -97,3 +97,92 @@ export function detectQrisPaymentRequest(messageText: string): {
     paymentMode: wantsDp ? "dp" : "full",
   };
 }
+
+const EXACT_PAYMENT_CLAIMS = new Set([
+  "udah",
+  "sudah",
+  "sdh",
+  "udh",
+  "done",
+  "beres",
+  "masuk",
+  "terkirim",
+  "sent",
+  "lunas",
+]);
+
+export function isPaymentClaimMessage(messageText: string): boolean {
+  const cleaned = messageText
+    .trim()
+    .toLowerCase()
+    .replace(/[!?.]+$/g, "")
+    .replace(/\s+/g, " ");
+
+  if (EXACT_PAYMENT_CLAIMS.has(cleaned)) {
+    return true;
+  }
+
+  return /\b(udah|sudah|udh|sdh|barusan|baru|done)\s+(bayar|byr|tf|transfer|trf|scan|qris|dp|lunas|kirim\s*bukti|pembayaran)\b|\bbukti\s+(bayar|tf|transfer|pembayaran)\b/i.test(
+    cleaned
+  );
+}
+
+export interface ParsedValidateCommand {
+  isValidateCommand: boolean;
+  bookingCode: string | null;
+  amount: number | null;
+  isDp: boolean;
+  methodHint: string | null;
+}
+
+export function parseAdminValidateCommand(
+  messageText: string
+): ParsedValidateCommand {
+  const trimmed = messageText.trim();
+  if (!/^\/validate(?:\s|$)/i.test(trimmed)) {
+    return {
+      isValidateCommand: false,
+      bookingCode: null,
+      amount: null,
+      isDp: false,
+      methodHint: null,
+    };
+  }
+
+  const tokens = trimmed.split(/\s+/).slice(1);
+  let bookingCode: string | null = null;
+  let amount: number | null = null;
+  let isDp = false;
+  let methodHint: string | null = null;
+
+  for (const token of tokens) {
+    const lower = token.toLowerCase();
+    if (lower === "dp") {
+      isDp = true;
+      continue;
+    }
+    if (/^[a-z]{2,6}-\d{8}-[a-z0-9]{4,}$/i.test(token)) {
+      bookingCode = token.toUpperCase();
+      continue;
+    }
+    const numeric = token.replace(/[.,]/g, "");
+    if (/^\d+$/.test(numeric)) {
+      const parsed = Number.parseInt(numeric, 10);
+      if (Number.isInteger(parsed) && parsed > 0) {
+        amount = parsed;
+        continue;
+      }
+    }
+    if (!methodHint) {
+      methodHint = lower;
+    }
+  }
+
+  return {
+    isValidateCommand: true,
+    bookingCode,
+    amount,
+    isDp,
+    methodHint,
+  };
+}

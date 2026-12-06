@@ -2,8 +2,10 @@ import "server-only";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  appSettings,
   customers,
   orders,
+  paymentMethods,
   waConversations,
   waMessages,
 } from "@/db/schema";
@@ -13,10 +15,14 @@ import {
   detectQrisPaymentRequest,
   formatTextForWhatsApp,
   isAdminHandoffRequest,
+  isPaymentClaimMessage,
   normalizePhoneTo08,
+  parseAdminValidateCommand,
+  type ParsedValidateCommand,
 } from "@/lib/whatsapp-format";
 import { generateRentalAiReply, getGeminiConfig } from "./gemini.service";
 import { getOrderInvoiceData } from "./invoice.service";
+import { validatePaymentProcess } from "./order-process.service";
 import {
   sendWaImageMessage,
   sendWaTextMessage,
@@ -192,6 +198,159 @@ export async function setConversationMode(
     .where(eq(waConversations.id, id));
 }
 
+async function findLatestUnpaidOrderForConversation(conv: {
+  customerId: number | null;
+  phone: string;
+}) {
+  let customerId = conv.customerId;
+  if (!customerId) {
+    const [matchedCustomer] = await db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.phone, conv.phone))
+      .limit(1);
+    customerId = matchedCustomer?.id ?? null;
+  }
+
+  if (!customerId) {
+    return null;
+  }
+
+  const customerOrders = await db.query.orders.findMany({
+    where: eq(orders.customerId, customerId),
+    with: { status: true, customer: true },
+    orderBy: [desc(orders.id)],
+    limit: 5,
+  });
+
+  return (
+    customerOrders.find(
+      (ord) => ord.status.code !== "cancel" && ord.totalAmount > ord.paidAmount
+    ) ?? null
+  );
+}
+
+async function executeAdminValidateCommand(input: {
+  conv: { id: number; customerId: number | null; phone: string };
+  command: ParsedValidateCommand;
+  actorName: string;
+  requestOrigin?: string | null;
+}): Promise<{ confirmationText: string; orderId: number; bookingCode: string }> {
+  let targetOrder:
+    | (typeof orders.$inferSelect & {
+        status: { code: string; label: string };
+        customer: { fullNameKtp: string };
+      })
+    | null = null;
+
+  if (input.command.bookingCode) {
+    const found = await db.query.orders.findFirst({
+      where: eq(orders.bookingCode, input.command.bookingCode),
+      with: { status: true, customer: true },
+    });
+    targetOrder = found ?? null;
+  } else {
+    targetOrder = await findLatestUnpaidOrderForConversation(input.conv);
+  }
+
+  if (!targetOrder) {
+    throw new Error(
+      "Tidak ada transaksi belum lunas yang ditemukan untuk pelanggan ini."
+    );
+  }
+  if (targetOrder.status.code === "cancel") {
+    throw new Error(
+      `Transaksi ${targetOrder.bookingCode} sudah dibatalkan dan tidak dapat divalidasi.`
+    );
+  }
+
+  const remaining = Math.max(0, targetOrder.totalAmount - targetOrder.paidAmount);
+  if (remaining <= 0) {
+    throw new Error(`Transaksi ${targetOrder.bookingCode} sudah lunas.`);
+  }
+
+  const activeMethods = await db
+    .select()
+    .from(paymentMethods)
+    .where(eq(paymentMethods.isActive, true))
+    .orderBy(asc(paymentMethods.sortOrder));
+
+  if (activeMethods.length === 0) {
+    throw new Error("Belum ada metode pembayaran aktif di Pengaturan.");
+  }
+
+  const hint = input.command.methodHint;
+  const chosenMethod =
+    (hint
+      ? activeMethods.find(
+          (m) =>
+            m.code.toLowerCase().includes(hint) ||
+            m.name.toLowerCase().includes(hint)
+        )
+      : activeMethods.find((m) => m.code.toLowerCase() === "qris")) ??
+    activeMethods[0];
+
+  let amount = remaining;
+  let paymentType: "dp" | "settlement" = "settlement";
+
+  if (input.command.amount !== null) {
+    amount = input.command.amount;
+    paymentType = amount < remaining ? "dp" : "settlement";
+  } else if (input.command.isDp) {
+    const [dpRow] = await db
+      .select({ value: appSettings.value })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, "min_dp_percent"))
+      .limit(1);
+    const minDpPercent = Number.parseInt(dpRow?.value ?? "", 10);
+    if (!Number.isInteger(minDpPercent) || minDpPercent <= 0) {
+      throw new Error("Pengaturan Minimal DP (%) belum valid.");
+    }
+    amount = Math.min(
+      remaining,
+      Math.ceil((targetOrder.totalAmount * minDpPercent) / 100)
+    );
+    paymentType = amount < remaining ? "dp" : "settlement";
+  }
+
+  const result = await validatePaymentProcess({
+    orderId: targetOrder.id,
+    paymentMethodId: chosenMethod.id,
+    paymentType,
+    amount,
+    referenceNumber: "WA-VALIDATE",
+    notes: `Validasi cepat lewat perintah /validate (${input.actorName})`,
+    actorName: input.actorName,
+  });
+
+  const invoice = await getOrderInvoiceData(
+    targetOrder.id,
+    input.requestOrigin
+  );
+  const firstName =
+    targetOrder.customer.fullNameKtp.trim().split(/\s+/)[0] || "Kak";
+  const nextRemaining = Math.max(0, targetOrder.totalAmount - result.paidAmount);
+  const statusLabel =
+    result.newStatusCode === "paid" ? "Sudah Dibayar" : "Menunggu Pelunasan";
+
+  const lines = [
+    `Pembayaran untuk booking *${targetOrder.bookingCode}* sebesar *${formatRupiah(amount)}* (${chosenMethod.name}) sudah diverifikasi Admin ya Kak ${firstName}.`,
+    nextRemaining > 0
+      ? `Status sekarang *${statusLabel}*, sisa tagihan *${formatRupiah(nextRemaining)}*.`
+      : `Status pesanan sekarang *${statusLabel}* dan lunas.`,
+  ];
+
+  if (invoice.publicUrl) {
+    lines.push(`Pantau invoice real-time: ${invoice.publicUrl}`);
+  }
+
+  return {
+    confirmationText: lines.join("\n\n"),
+    orderId: targetOrder.id,
+    bookingCode: targetOrder.bookingCode,
+  };
+}
+
 export async function sendAdminChatMessage(input: {
   conversationId: number;
   text: string;
@@ -212,6 +371,17 @@ export async function sendAdminChatMessage(input: {
     throw new Error("Percakapan WhatsApp tidak ditemukan.");
   }
 
+  let outgoingText = text;
+  const validateCmd = parseAdminValidateCommand(text);
+  if (validateCmd.isValidateCommand) {
+    const validated = await executeAdminValidateCommand({
+      conv,
+      command: validateCmd,
+      actorName: "Admin Live Chat",
+    });
+    outgoingText = validated.confirmationText;
+  }
+
   const now = new Date();
   const [inserted] = await db
     .insert(waMessages)
@@ -221,7 +391,7 @@ export async function sendAdminChatMessage(input: {
       direction: "outbound",
       senderType: "admin",
       messageType: "text",
-      body: text,
+      body: outgoingText,
       mediaUrl: null,
       deliveryStatus: "queued",
       errorMessage: null,
@@ -230,7 +400,7 @@ export async function sendAdminChatMessage(input: {
     .$returningId();
 
   try {
-    const sent = await sendWaTextMessage({ target: conv.waJid, text });
+    const sent = await sendWaTextMessage({ target: conv.waJid, text: outgoingText });
     await Promise.all([
       db
         .update(waMessages)
@@ -258,7 +428,7 @@ export async function sendAdminChatMessage(input: {
       direction: "outbound",
       senderType: "admin",
       messageType: "text",
-      body: text,
+      body: outgoingText,
       mediaUrl: null,
       deliveryStatus: "sent",
       errorMessage: null,
@@ -423,6 +593,48 @@ export async function handleInboundWaWebhook(input: {
   }
 
   if (input.fromMe) {
+    const validateCmd = parseAdminValidateCommand(body);
+    if (validateCmd.isValidateCommand) {
+      const validated = await executeAdminValidateCommand({
+        conv,
+        command: validateCmd,
+        actorName: "Admin WhatsApp",
+        requestOrigin: input.requestOrigin,
+      });
+
+      const validatedNow = new Date();
+      await Promise.all([
+        db.insert(waMessages).values({
+          conversationId: conv.id,
+          externalId: input.externalId ?? null,
+          direction: "outbound",
+          senderType: "admin",
+          messageType: "text",
+          body: validated.confirmationText,
+          mediaUrl: null,
+          deliveryStatus: "sent",
+          errorMessage: null,
+          createdAt: validatedNow,
+        }),
+        db
+          .update(waConversations)
+          .set({
+            lastMessageAt: validatedNow,
+            unreadCount: 0,
+            updatedAt: validatedNow,
+          })
+          .where(eq(waConversations.id, conv.id)),
+      ]);
+
+      return {
+        conversationId: conv.id,
+        shouldReply: true,
+        replyText: validated.confirmationText,
+        attachments: [],
+        mode: conv.mode,
+      };
+    }
+
     const takeoverUntil = new Date(now.getTime() + 30 * 60 * 1000);
     await Promise.all([
       db.insert(waMessages).values({
@@ -544,6 +756,46 @@ export async function handleInboundWaWebhook(input: {
       attachments: [],
       mode: "human_takeover",
     };
+  }
+
+  if (isPaymentClaimMessage(body)) {
+    const unpaidOrder = await findLatestUnpaidOrderForConversation(conv);
+    if (unpaidOrder) {
+      const firstName =
+        unpaidOrder.customer.fullNameKtp.trim().split(/\s+/)[0] || "Kak";
+      const pendingReply = `Siap Kak ${firstName}, info pembayaran untuk *${unpaidOrder.bookingCode}* kami teruskan ke Admin ya. Mohon ditunggu sebentar untuk verifikasi mutasi (kalau belum kirim bukti transfer, boleh kirim ke sini ya).`;
+      const replyNow = new Date();
+
+      await Promise.all([
+        db.insert(waMessages).values({
+          conversationId: conv.id,
+          externalId: null,
+          direction: "outbound",
+          senderType: "ai",
+          messageType: "text",
+          body: pendingReply,
+          mediaUrl: null,
+          deliveryStatus: "sent",
+          errorMessage: null,
+          createdAt: replyNow,
+        }),
+        db
+          .update(waConversations)
+          .set({
+            lastMessageAt: replyNow,
+            updatedAt: replyNow,
+          })
+          .where(eq(waConversations.id, conv.id)),
+      ]);
+
+      return {
+        conversationId: conv.id,
+        shouldReply: true,
+        replyText: pendingReply,
+        attachments: [],
+        mode: "ai_auto",
+      };
+    }
   }
 
   const qrisIntent = detectQrisPaymentRequest(body);

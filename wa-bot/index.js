@@ -33,6 +33,21 @@ if (!NEXT_WEBHOOK_URL) {
 
 const logger = pino({ level: "warn" });
 const enqueueChat = createSequentialQueue();
+const botSentMessageIds = new Set();
+
+function recordBotSentId(sent) {
+  const id = sent?.key?.id;
+  if (!id) {
+    return;
+  }
+  botSentMessageIds.add(id);
+  if (botSentMessageIds.size > 500) {
+    const oldest = botSentMessageIds.values().next().value;
+    if (oldest) {
+      botSentMessageIds.delete(oldest);
+    }
+  }
+}
 
 let sock = null;
 let connectionStatus = "connecting";
@@ -140,6 +155,10 @@ async function startSocket() {
 
       const fromMe = Boolean(msg.key?.fromMe);
       const externalId = msg.key?.id || null;
+      if (fromMe && externalId && botSentMessageIds.has(externalId)) {
+        botSentMessageIds.delete(externalId);
+        continue;
+      }
       const pushName = msg.pushName || null;
 
       void enqueueChat(waJid, async () => {
@@ -157,13 +176,24 @@ async function startSocket() {
           });
 
           if (
-            !fromMe &&
             response.shouldReply &&
             response.replyText &&
             sock &&
             connectionStatus === "open"
           ) {
-            await sendHumanizedText(sock, waJid, response.replyText);
+            if (fromMe) {
+              const sentReply = await sock.sendMessage(waJid, {
+                text: response.replyText,
+              });
+              recordBotSentId(sentReply);
+            } else {
+              await sendHumanizedText(
+                sock,
+                waJid,
+                response.replyText,
+                recordBotSentId
+              );
+            }
 
             if (Array.isArray(response.attachments)) {
               for (const att of response.attachments) {
@@ -173,10 +203,11 @@ async function startSocket() {
                 const base64Part = String(att.imageDataUrl).includes(",")
                   ? String(att.imageDataUrl).split(",")[1]
                   : String(att.imageDataUrl);
-                await sock.sendMessage(waJid, {
+                const sentAtt = await sock.sendMessage(waJid, {
                   image: Buffer.from(base64Part, "base64"),
                   caption: att.caption ? String(att.caption) : "",
                 });
+                recordBotSentId(sentAtt);
               }
             }
           }
@@ -225,6 +256,7 @@ app.post("/send-text", async (req, res) => {
     }
 
     const sent = await sock.sendMessage(String(jid), { text: String(text) });
+    recordBotSentId(sent);
     res.json({ ok: true, externalId: sent?.key?.id || null });
   } catch (error) {
     res.status(500).json({
@@ -255,6 +287,7 @@ app.post("/send-image", async (req, res) => {
       image: buffer,
       caption: caption ? String(caption) : "",
     });
+    recordBotSentId(sent);
     res.json({ ok: true, externalId: sent?.key?.id || null });
   } catch (error) {
     res.status(500).json({

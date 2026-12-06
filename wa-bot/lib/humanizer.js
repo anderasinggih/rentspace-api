@@ -22,7 +22,7 @@ function splitForChat(text) {
   return paragraphs;
 }
 
-async function sendHumanizedText(sock, jid, text) {
+async function sendHumanizedText(sock, jid, text, onMessageSent) {
   const chunks = splitForChat(text);
   let lastResult = null;
 
@@ -32,6 +32,9 @@ async function sendHumanizedText(sock, jid, text) {
     await sleep(randomBetween(Math.floor(typingDelay * 0.7), typingDelay));
     await sock.sendPresenceUpdate("paused", jid);
     lastResult = await sock.sendMessage(jid, { text: chunk });
+    if (typeof onMessageSent === "function") {
+      onMessageSent(lastResult);
+    }
     if (chunks.length > 1) {
       await sleep(randomBetween(350, 800));
     }

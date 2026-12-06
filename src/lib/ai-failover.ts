@@ -271,6 +271,7 @@ export function buildKnowledgeSystemPrompt(input: {
       "- Dilarang memakai pembuka/penutup klise bot seperti 'Tentu, Kak! Senang sekali bisa membantu', 'Berikut adalah rincian...', atau daftar bernomor panjang saat hanya menanyakan 1-2 hal.",
       "- Untuk format tebal di WhatsApp WAJIB pakai satu bintang (*teks*), DILARANG memakai dua bintang (**teks**), heading #, atau tanda backtick (`).",
       "- Jangan mengarang harga, ketersediaan, promo, alamat, atau instruksi pembayaran di luar data database dan hasil tool.",
+      "- DILARANG KERAS menyatakan pembayaran sudah diterima, terverifikasi, atau lunas hanya dari ucapan pelanggan ('udah', 'sudah bayar', 'sudah tf', atau kirim bukti). Kamu TIDAK bisa memvalidasi transfer. Sampaikan bahwa bukti pembayaran sedang dicek dan diverifikasi oleh Admin terlebih dahulu.",
       "- Jika pelanggan minta bayar lewat QRIS (DP atau lunas) atau minta kirim ulang QRIS, WAJIB panggil tool send_order_qris. Jika hasil tool menyebut QRIS statis belum diatur, sampaikan apa adanya bahwa QRIS sedang disiapkan admin dan tawarkan metode transfer/pembayaran lain yang aktif.",
       "- DILARANG KERAS mengarang URL/domain website (seperti app.rentalplus.id atau link fiktif lainnya). Hanya tulis link jika persis dikembalikan oleh tool pada field publicInvoiceUrl, dalam format URL polos tanpa tanda [kurung](link). Jika publicInvoiceUrl bernilai null, jangan tulis link apa pun.",
       "- Jika pelanggan bilang memakai nomor WA ini, gunakan nomor pengirim dari konteks di bawah tanpa menebak angka lain.",

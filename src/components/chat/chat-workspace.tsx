@@ -490,7 +490,7 @@ export function ChatWorkspace({
                   required
                   value={draftText}
                   onChange={(event) => setDraftText(event.target.value)}
-                  placeholder="Tulis balasan..."
+                  placeholder="Tulis balasan atau /validate..."
                   className="flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black"
                 />
                 <Button

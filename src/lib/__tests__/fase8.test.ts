@@ -3,7 +3,9 @@ import {
   detectQrisPaymentRequest,
   formatTextForWhatsApp,
   isAdminHandoffRequest,
+  isPaymentClaimMessage,
   normalizePhoneTo08,
+  parseAdminValidateCommand,
   phone08ToWaJid,
   renderReminderTemplate,
 } from "@/lib/whatsapp-format";
@@ -74,6 +76,42 @@ describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => 
     expect(detectQrisPaymentRequest("besok iphone 13 ready gak")).toEqual({
       requested: false,
       paymentMode: "full",
+    });
+  });
+
+  it("mendeteksi klaim pembayaran pelanggan agar tidak langsung dianggap lunas", () => {
+    expect(isPaymentClaimMessage("udah")).toBe(true);
+    expect(isPaymentClaimMessage("sudah transfer ya kak")).toBe(true);
+    expect(isPaymentClaimMessage("barusan tf qris")).toBe(true);
+    expect(isPaymentClaimMessage("halo mau tanya harga")).toBe(false);
+  });
+
+  it("mem-parsing perintah /validate admin dengan opsi nominal, dp, metode, dan kode booking", () => {
+    expect(parseAdminValidateCommand("/validate")).toEqual({
+      isValidateCommand: true,
+      bookingCode: null,
+      amount: null,
+      isDp: false,
+      methodHint: null,
+    });
+    expect(
+      parseAdminValidateCommand("/validate RP-20261207-B842 transfer 75000")
+    ).toEqual({
+      isValidateCommand: true,
+      bookingCode: "RP-20261207-B842",
+      amount: 75000,
+      isDp: false,
+      methodHint: "transfer",
+    });
+    expect(parseAdminValidateCommand("/validate dp")).toEqual({
+      isValidateCommand: true,
+      bookingCode: null,
+      amount: null,
+      isDp: true,
+      methodHint: null,
+    });
+    expect(parseAdminValidateCommand("halo kak")).toMatchObject({
+      isValidateCommand: false,
     });
   });
 });
