@@ -10,6 +10,7 @@ import {
   type OrderRowDto,
   type PaymentMethodDto,
 } from "@/components/orders/types";
+import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId } from "@/lib/format";
 
 interface UnitTimelineRow {
@@ -80,7 +81,8 @@ function buildMonthGrid(monthKey: string): {
   const startWeekday = (firstDay.getDay() + 6) % 7;
   const gridStart = new Date(year, monthIdx, 1 - startWeekday);
 
-  const cells: Array<{ dateKey: string; dayNumber: number; inMonth: boolean }> = [];
+  const cells: Array<{ dateKey: string; dayNumber: number; inMonth: boolean }> =
+    [];
   for (let i = 0; i < 42; i += 1) {
     const d = new Date(gridStart);
     d.setDate(gridStart.getDate() + i);
@@ -135,9 +137,7 @@ function buildSevenDays(anchorDate: string): Array<{
 
 export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
   const [data, setData] = useState<MonitoringWorkspaceData>(initialData);
-  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(
-    initialData.orders[0]?.id ?? null
-  );
+  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{
     type: "ok" | "error";
@@ -290,219 +290,229 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
 
         <Link
           href="/orders"
-          className="rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+          className="rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
         >
           Kelola / Buat Order
         </Link>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold capitalize">
-                Kalender Okupansi · {monthGrid.label}
-              </h2>
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  onPress={() => shiftMonth(-1)}
-                  className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 dark:border-zinc-700"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  onPress={() => shiftMonth(1)}
-                  className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 dark:border-zinc-700"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold capitalize">
+            Kalender Okupansi · {monthGrid.label}
+          </h2>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              onPress={() => shiftMonth(-1)}
+              className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 dark:border-zinc-700"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              type="button"
+              onPress={() => shiftMonth(1)}
+              className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 dark:border-zinc-700"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              <span>Sen</span>
-              <span>Sel</span>
-              <span>Rab</span>
-              <span>Kam</span>
-              <span>Jum</span>
-              <span>Sab</span>
-              <span>Min</span>
-            </div>
+        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+          <span>Sen</span>
+          <span>Sel</span>
+          <span>Rab</span>
+          <span>Kam</span>
+          <span>Jum</span>
+          <span>Sab</span>
+          <span>Min</span>
+        </div>
 
-            <div className="grid grid-cols-7 gap-1">
-              {monthGrid.cells.map((cell) => {
-                const count = countOrdersOnDate(cell.dateKey);
-                const isAnchor = cell.dateKey === data.anchorDate;
-                return (
-                  <button
-                    key={cell.dateKey}
-                    type="button"
-                    onClick={() =>
-                      void loadMonitoring({ anchorDate: cell.dateKey })
+        <div className="grid grid-cols-7 gap-1.5">
+          {monthGrid.cells.map((cell) => {
+            const count = countOrdersOnDate(cell.dateKey);
+            const isAnchor = cell.dateKey === data.anchorDate;
+            return (
+              <button
+                key={cell.dateKey}
+                type="button"
+                onClick={() => void loadMonitoring({ anchorDate: cell.dateKey })}
+                className={
+                  isAnchor
+                    ? "flex min-h-14 cursor-pointer flex-col items-start justify-between rounded-xl border border-[#007aff] bg-[#007aff]/10 p-2 text-left dark:border-[#0a84ff]"
+                    : cell.inMonth
+                      ? "flex min-h-14 cursor-pointer flex-col items-start justify-between rounded-xl border border-zinc-200 p-2 text-left hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800/70"
+                      : "flex min-h-14 cursor-pointer flex-col items-start justify-between rounded-xl border border-transparent p-2 text-left opacity-40"
+                }
+              >
+                <span className="text-xs font-medium tabular-nums">
+                  {cell.dayNumber}
+                </span>
+                {count > 0 && (
+                  <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white dark:bg-zinc-100 dark:text-zinc-950">
+                    {count} sewa
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 overflow-x-auto dark:border-zinc-800 dark:bg-[#1c1c1e]">
+        <h2 className="text-sm font-semibold">
+          Timeline Armada (7 Hari Mulai {data.anchorDate}) — Klik Jadwal untuk Proses
+        </h2>
+
+        <div className="min-w-[680px] space-y-2">
+          <div className="grid grid-cols-12 gap-2 border-b border-zinc-200 pb-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+            <div className="col-span-3">Unit</div>
+            <div className="col-span-9 grid grid-cols-7 gap-1 text-center">
+              {timelineDays.map((day) => (
+                <span key={day.dateKey}>{day.shortLabel}</span>
+              ))}
+            </div>
+          </div>
+
+          {data.units.map((unit) => {
+            const unitOrders = activeOrders.filter((order) =>
+              order.items.some((item) => item.unitId === unit.id)
+            );
+            const unitMaint = data.maintenances.filter(
+              (m) => m.unitId === unit.id
+            );
+
+            return (
+              <div
+                key={unit.id}
+                className="grid grid-cols-12 items-center gap-2 border-b border-zinc-200/70 py-2.5 dark:border-zinc-800/70"
+              >
+                <div className="col-span-3 pr-2">
+                  <p className="font-mono text-xs font-semibold">
+                    {unit.unitCode}
+                  </p>
+                  <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {unit.unitModel.name} · {unit.branch.name}
+                  </p>
+                </div>
+
+                <div className="col-span-9 grid grid-cols-7 gap-1">
+                  {unitOrders.map((order) => {
+                    const span = computeSpan(order.startAt, order.endAt);
+                    if (!span) {
+                      return null;
                     }
-                    className={
-                      isAnchor
-                        ? "flex min-h-12 cursor-pointer flex-col items-start justify-between rounded-xl border border-[#007aff] bg-[#007aff]/10 p-1.5 text-left dark:border-[#0a84ff]"
-                        : cell.inMonth
-                          ? "flex min-h-12 cursor-pointer flex-col items-start justify-between rounded-xl border border-zinc-200 p-1.5 text-left hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800/70"
-                          : "flex min-h-12 cursor-pointer flex-col items-start justify-between rounded-xl border border-transparent p-1.5 text-left opacity-40"
+                    const startCls = COL_START_CLASS[span.colStart];
+                    const spanCls = COL_SPAN_CLASS[span.colSpan];
+                    const tone =
+                      ORDER_STATUS_TONE[order.status.code] ??
+                      "border-zinc-500/30 bg-zinc-500/10";
+                    return (
+                      <button
+                        key={order.id}
+                        type="button"
+                        onClick={() => setSelectedOrderId(order.id)}
+                        className={`${startCls} ${spanCls} cursor-pointer truncate rounded-lg border px-2 py-1.5 text-left text-[11px] font-medium transition-opacity hover:opacity-85 ${tone}`}
+                      >
+                        {order.bookingCode} · {order.customer.fullNameKtp}
+                      </button>
+                    );
+                  })}
+                  {unitMaint.map((maint) => {
+                    const span = computeSpan(maint.startAt, maint.endAt);
+                    if (!span) {
+                      return null;
                     }
-                  >
-                    <span className="text-[11px] font-medium tabular-nums">
-                      {cell.dayNumber}
-                    </span>
-                    {count > 0 && (
-                      <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white dark:bg-zinc-100 dark:text-zinc-950">
-                        {count} sewa
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 overflow-x-auto dark:border-zinc-800 dark:bg-[#1c1c1e]">
-            <h2 className="text-sm font-semibold">
-              Timeline Armada (7 Hari Mulai {data.anchorDate})
-            </h2>
-
-            <div className="min-w-[640px] space-y-2">
-              <div className="grid grid-cols-12 gap-2 border-b border-zinc-200 pb-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                <div className="col-span-3">Unit</div>
-                <div className="col-span-9 grid grid-cols-7 gap-1 text-center">
-                  {timelineDays.map((day) => (
-                    <span key={day.dateKey}>{day.shortLabel}</span>
-                  ))}
+                    const startCls = COL_START_CLASS[span.colStart];
+                    const spanCls = COL_SPAN_CLASS[span.colSpan];
+                    return (
+                      <div
+                        key={`m-${maint.id}`}
+                        className={`${startCls} ${spanCls} truncate rounded-lg border border-zinc-400/40 bg-zinc-400/15 px-2 py-1.5 text-[11px] text-zinc-600 dark:text-zinc-300`}
+                      >
+                        Maintenance: {maint.title}
+                      </div>
+                    );
+                  })}
+                  {unitOrders.length === 0 && unitMaint.length === 0 && (
+                    <div className="col-span-7 py-1 text-[11px] text-zinc-400 dark:text-zinc-600">
+                      Tersedia sepanjang rentang
+                    </div>
+                  )}
                 </div>
               </div>
-
-              {data.units.map((unit) => {
-                const unitOrders = activeOrders.filter((order) =>
-                  order.items.some((item) => item.unitId === unit.id)
-                );
-                const unitMaint = data.maintenances.filter(
-                  (m) => m.unitId === unit.id
-                );
-
-                return (
-                  <div
-                    key={unit.id}
-                    className="grid grid-cols-12 items-center gap-2 border-b border-zinc-200/70 py-2 dark:border-zinc-800/70"
-                  >
-                    <div className="col-span-3 pr-2">
-                      <p className="font-mono text-xs font-semibold">
-                        {unit.unitCode}
-                      </p>
-                      <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {unit.unitModel.name} · {unit.branch.name}
-                      </p>
-                    </div>
-
-                    <div className="col-span-9 grid grid-cols-7 gap-1">
-                      {unitOrders.map((order) => {
-                        const span = computeSpan(order.startAt, order.endAt);
-                        if (!span) {
-                          return null;
-                        }
-                        const startCls = COL_START_CLASS[span.colStart];
-                        const spanCls = COL_SPAN_CLASS[span.colSpan];
-                        const tone =
-                          ORDER_STATUS_TONE[order.status.code] ??
-                          "border-zinc-500/30 bg-zinc-500/10";
-                        return (
-                          <button
-                            key={order.id}
-                            type="button"
-                            onClick={() => setSelectedOrderId(order.id)}
-                            className={`${startCls} ${spanCls} cursor-pointer truncate rounded-lg border px-2 py-1 text-left text-[11px] font-medium transition-opacity hover:opacity-85 ${tone}`}
-                          >
-                            {order.bookingCode} · {order.customer.fullNameKtp}
-                          </button>
-                        );
-                      })}
-                      {unitMaint.map((maint) => {
-                        const span = computeSpan(maint.startAt, maint.endAt);
-                        if (!span) {
-                          return null;
-                        }
-                        const startCls = COL_START_CLASS[span.colStart];
-                        const spanCls = COL_SPAN_CLASS[span.colSpan];
-                        return (
-                          <div
-                            key={`m-${maint.id}`}
-                            className={`${startCls} ${spanCls} truncate rounded-lg border border-zinc-400/40 bg-zinc-400/15 px-2 py-1 text-[11px] text-zinc-600 dark:text-zinc-300`}
-                          >
-                            Maintenance: {maint.title}
-                          </div>
-                        );
-                      })}
-                      {unitOrders.length === 0 && unitMaint.length === 0 && (
-                        <div className="col-span-7 py-1 text-[11px] text-zinc-400 dark:text-zinc-600">
-                          Tersedia sepanjang rentang
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+            );
+          })}
         </div>
+      </section>
 
-        <div className="space-y-4">
-          {selectedOrder ? (
-            <OrderProcessPanel
-              order={selectedOrder}
-              paymentMethods={data.paymentMethods}
-              onRefresh={() => loadMonitoring({})}
-              onNotify={(type, text) => setMessage({ type, text })}
-              onClose={() => setSelectedOrderId(null)}
-            />
-          ) : (
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-              <h2 className="text-sm font-semibold">
-                Antrian Proses Operasional ({data.orders.length})
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Pilih transaksi pada timeline atau daftar di bawah untuk memvalidasi pembayaran, serah terima, atau pengembalian.
-              </p>
-              <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {data.orders.map((order) => (
-                  <button
-                    key={order.id}
-                    type="button"
-                    onClick={() => setSelectedOrderId(order.id)}
-                    className="flex w-full cursor-pointer items-center justify-between py-2.5 text-left text-xs hover:opacity-80"
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+        <h2 className="text-sm font-semibold">
+          Antrian Proses Operasional ({data.orders.length})
+        </h2>
+        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          {data.orders.map((order) => (
+            <div
+              key={order.id}
+              className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+            >
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-semibold">
+                    {order.bookingCode}
+                  </span>
+                  <span
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-medium ${ORDER_STATUS_TONE[order.status.code] ?? "border-zinc-500/30"}`}
                   >
-                    <div>
-                      <p className="font-mono font-semibold">
-                        {order.bookingCode}
-                      </p>
-                      <p className="text-zinc-500 dark:text-zinc-400">
-                        {order.customer.fullNameKtp} ·{" "}
-                        {formatDateTimeId(order.startAt)}
-                      </p>
-                    </div>
-                    <span
-                      className={`rounded-md border px-2 py-0.5 text-[10px] font-medium ${ORDER_STATUS_TONE[order.status.code] ?? "border-zinc-500/30"}`}
-                    >
-                      {order.status.label}
-                    </span>
-                  </button>
-                ))}
-                {data.orders.length === 0 && (
-                  <p className="py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                    Belum ada transaksi pada periode ini.
-                  </p>
-                )}
+                    {order.status.label}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-zinc-500 dark:text-zinc-400">
+                  {order.customer.fullNameKtp} · {formatDateTimeId(order.startAt)}{" "}
+                  s/d {formatDateTimeId(order.endAt)}
+                </p>
               </div>
-            </section>
+              <Button
+                type="button"
+                onPress={() => setSelectedOrderId(order.id)}
+                className="cursor-pointer rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+              >
+                Buka Proses
+              </Button>
+            </div>
+          ))}
+          {data.orders.length === 0 && (
+            <p className="py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              Belum ada transaksi pada periode ini.
+            </p>
           )}
         </div>
-      </div>
+      </section>
+
+      <FormSheet
+        isOpen={selectedOrder !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedOrderId(null);
+          }
+        }}
+        title={
+          selectedOrder
+            ? `Proses Operasional · ${selectedOrder.bookingCode}`
+            : "Proses Operasional"
+        }
+        subtitle="Validasi pembayaran, serah terima unit, pengembalian, atau pembatalan."
+      >
+        {selectedOrder && (
+          <OrderProcessPanel
+            order={selectedOrder}
+            paymentMethods={data.paymentMethods}
+            onRefresh={() => loadMonitoring({})}
+            onNotify={(type, text) => setMessage({ type, text })}
+          />
+        )}
+      </FormSheet>
     </div>
   );
 }

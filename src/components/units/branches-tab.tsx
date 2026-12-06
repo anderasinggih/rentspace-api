@@ -1,8 +1,9 @@
 "use client";
 
-import { MapPin } from "lucide-react";
+import { MapPin, Plus } from "lucide-react";
 import { FormEvent, useState } from "react";
-import { Button } from "react-aria-components";
+import { Button, Switch } from "react-aria-components";
+import { FormSheet } from "@/components/ui/form-sheet";
 import type { BranchDto } from "./types";
 
 interface BranchesTabProps {
@@ -17,7 +18,9 @@ function parseHoursText(rawJson: string | undefined): string {
   }
   try {
     const parsed = JSON.parse(rawJson) as Record<string, string>;
-    return parsed.jadwal ?? parsed.senin_minggu ?? Object.values(parsed)[0] ?? "";
+    return (
+      parsed.jadwal ?? parsed.senin_minggu ?? Object.values(parsed)[0] ?? ""
+    );
   } catch {
     return rawJson;
   }
@@ -28,6 +31,7 @@ export function BranchesTab({
   onRefresh,
   onNotify,
 }: BranchesTabProps) {
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -42,7 +46,7 @@ export function BranchesTab({
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  function resetForm() {
+  function openCreate() {
     setEditingId(null);
     setCode("");
     setName("");
@@ -55,9 +59,10 @@ export function BranchesTab({
     setOperatingHours("");
     setPickupNotes("");
     setIsActive(true);
+    setSheetOpen(true);
   }
 
-  function startEdit(branch: BranchDto) {
+  function openEdit(branch: BranchDto) {
     setEditingId(branch.id);
     setCode(branch.code);
     setName(branch.name);
@@ -70,6 +75,7 @@ export function BranchesTab({
     setOperatingHours(parseHoursText(branch.location?.operatingHoursJson));
     setPickupNotes(branch.location?.pickupNotes ?? "");
     setIsActive(branch.isActive);
+    setSheetOpen(true);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -99,7 +105,7 @@ export function BranchesTab({
         onNotify("error", data.error ?? "Gagal menyimpan data cabang.");
         return;
       }
-      resetForm();
+      setSheetOpen(false);
       await onRefresh();
       onNotify(
         "ok",
@@ -119,215 +125,217 @@ export function BranchesTab({
       onNotify("error", data.error ?? "Gagal menghapus cabang.");
       return;
     }
-    if (editingId === id) {
-      resetForm();
-    }
     await onRefresh();
     onNotify("ok", "Cabang dihapus.");
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e]"
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">
-            {editingId ? "Edit Cabang & Lokasi" : "Tambah Cabang & Lokasi"}
-          </h2>
-          {editingId && (
-            <Button
-              type="button"
-              onPress={resetForm}
-              className="cursor-pointer text-xs text-[#007aff] dark:text-[#0a84ff]"
-            >
-              Batal
-            </Button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            type="text"
-            required
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            placeholder="Kode (PWT-BARAT)"
-            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-          />
-          <input
-            type="text"
-            required
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            placeholder="Telepon (08...)"
-            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-          />
-        </div>
-
-        <input
-          type="text"
-          required
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Nama Cabang"
-          className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-        />
-
-        <input
-          type="text"
-          required
-          value={city}
-          onChange={(event) => setCity(event.target.value)}
-          placeholder="Kota"
-          className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-        />
-
-        <textarea
-          rows={2}
-          required
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          placeholder="Alamat lengkap lokasi cabang"
-          className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-        />
-
-        <input
-          type="url"
-          required
-          value={mapsUrl}
-          onChange={(event) => setMapsUrl(event.target.value)}
-          placeholder="Link Google Maps (https://maps.google.com/...)"
-          className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-        />
-
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            type="text"
-            value={latitude}
-            onChange={(event) => setLatitude(event.target.value)}
-            placeholder="Latitude (opsional)"
-            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
-          />
-          <input
-            type="text"
-            value={longitude}
-            onChange={(event) => setLongitude(event.target.value)}
-            placeholder="Longitude (opsional)"
-            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
-          />
-        </div>
-
-        <input
-          type="text"
-          required
-          value={operatingHours}
-          onChange={(event) => setOperatingHours(event.target.value)}
-          placeholder="Jam Operasional (08:00 - 21:00)"
-          className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-        />
-
-        <textarea
-          rows={2}
-          required
-          value={pickupNotes}
-          onChange={(event) => setPickupNotes(event.target.value)}
-          placeholder="Catatan pengambilan unit di lokasi"
-          className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-        />
-
-        <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
-          <input
-            type="checkbox"
-            checked={isActive}
-            onChange={(event) => setIsActive(event.target.checked)}
-          />
-          Cabang Aktif
-        </label>
-
-        <Button
-          type="submit"
-          isDisabled={saving}
-          className="w-full cursor-pointer rounded-xl bg-[#007aff] px-4 py-2.5 text-sm font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
-        >
-          {saving
-            ? "Menyimpan..."
-            : editingId
-              ? "Simpan Cabang"
-              : "Tambah Cabang"}
-        </Button>
-      </form>
-
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e] lg:col-span-2">
+    <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+      <div className="flex items-center justify-between border-b border-zinc-200 pb-4 dark:border-zinc-800">
         <h2 className="text-sm font-semibold">
           Daftar Cabang & Lokasi ({branches.length})
         </h2>
-        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
-          {branches.map((branch) => (
-            <div key={branch.id} className="py-4 space-y-2">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold">
-                      {branch.code}
-                    </span>
-                    <span className="text-sm font-semibold">{branch.name}</span>
-                  </div>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    WA/Telp: {branch.phone} ·{" "}
-                    {branch.isActive ? "Aktif" : "Nonaktif"}
-                  </p>
-                </div>
+        <Button
+          type="button"
+          onPress={openCreate}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Tambah Cabang</span>
+        </Button>
+      </div>
+
+      <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        {branches.map((branch) => (
+          <div key={branch.id} className="py-4 space-y-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
                 <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    onPress={() => startEdit(branch)}
-                    className="cursor-pointer rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium dark:border-zinc-700"
+                  <span className="font-mono text-xs font-semibold">
+                    {branch.code}
+                  </span>
+                  <span className="text-sm font-semibold">{branch.name}</span>
+                </div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  WA/Telp: {branch.phone} ·{" "}
+                  {branch.isActive ? "Aktif" : "Nonaktif"}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  onPress={() => openEdit(branch)}
+                  className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                >
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  onPress={() => handleDelete(branch.id)}
+                  className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs text-red-600 dark:border-zinc-700 dark:text-red-400"
+                >
+                  Hapus
+                </Button>
+              </div>
+            </div>
+
+            {branch.location && (
+              <div className="rounded-xl border border-zinc-200 p-3 text-xs space-y-1 dark:border-zinc-800">
+                <p className="font-medium">
+                  {branch.location.city} — {branch.location.address}
+                </p>
+                <p className="text-zinc-500 dark:text-zinc-400">
+                  Jam: {parseHoursText(branch.location.operatingHoursJson)} ·{" "}
+                  {branch.location.pickupNotes}
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <a
+                    href={branch.location.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#007aff] hover:underline dark:text-[#0a84ff]"
                   >
-                    Edit
-                  </Button>
-                  <Button
-                    type="button"
-                    onPress={() => handleDelete(branch.id)}
-                    className="cursor-pointer rounded-lg border border-zinc-300 px-2.5 py-1 text-xs text-red-600 dark:border-zinc-700 dark:text-red-400"
-                  >
-                    Hapus
-                  </Button>
+                    <MapPin className="h-3.5 w-3.5" />
+                    Buka Google Maps
+                  </a>
+                  {branch.location.latitude && branch.location.longitude && (
+                    <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {branch.location.latitude}, {branch.location.longitude}
+                    </span>
+                  )}
                 </div>
               </div>
-
-              {branch.location && (
-                <div className="rounded-xl border border-zinc-200 p-3 text-xs space-y-1 dark:border-zinc-800">
-                  <p className="font-medium">
-                    {branch.location.city} — {branch.location.address}
-                  </p>
-                  <p className="text-zinc-500 dark:text-zinc-400">
-                    Jam: {parseHoursText(branch.location.operatingHoursJson)} ·{" "}
-                    {branch.location.pickupNotes}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <a
-                      href={branch.location.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#007aff] hover:underline dark:text-[#0a84ff]"
-                    >
-                      <MapPin className="h-3.5 w-3.5" />
-                      Buka Google Maps
-                    </a>
-                    {branch.location.latitude && branch.location.longitude && (
-                      <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {branch.location.latitude}, {branch.location.longitude}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+            )}
+          </div>
+        ))}
       </div>
+
+      <FormSheet
+        isOpen={sheetOpen}
+        onOpenChange={setSheetOpen}
+        title={editingId ? "Edit Cabang & Lokasi" : "Tambah Cabang & Lokasi"}
+      >
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="text"
+              required
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="Kode (PWT-BARAT)"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+            <input
+              type="text"
+              required
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="Telepon (08...)"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Nama Cabang"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+            <input
+              type="text"
+              required
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              placeholder="Kota"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+
+          <textarea
+            rows={2}
+            required
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder="Alamat lengkap lokasi cabang"
+            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+          />
+
+          <input
+            type="url"
+            required
+            value={mapsUrl}
+            onChange={(event) => setMapsUrl(event.target.value)}
+            placeholder="Link Google Maps (https://maps.google.com/...)"
+            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={latitude}
+              onChange={(event) => setLatitude(event.target.value)}
+              placeholder="Latitude (opsional)"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
+            />
+            <input
+              type="text"
+              value={longitude}
+              onChange={(event) => setLongitude(event.target.value)}
+              placeholder="Longitude (opsional)"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+
+          <input
+            type="text"
+            required
+            value={operatingHours}
+            onChange={(event) => setOperatingHours(event.target.value)}
+            placeholder="Jam Operasional (08:00 - 21:00)"
+            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+          />
+
+          <textarea
+            rows={2}
+            required
+            value={pickupNotes}
+            onChange={(event) => setPickupNotes(event.target.value)}
+            placeholder="Catatan pengambilan unit di lokasi"
+            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+          />
+
+          <Switch
+            isSelected={isActive}
+            onChange={setIsActive}
+            className="group inline-flex cursor-pointer items-center gap-3 text-xs font-medium"
+          >
+            <div className="flex h-6 w-11 items-center rounded-full bg-zinc-300 p-0.5 transition-colors group-data-[selected]:bg-[#007aff] dark:bg-zinc-700 dark:group-data-[selected]:bg-[#0a84ff]">
+              <span className="h-5 w-5 rounded-full bg-white shadow transition-transform group-data-[selected]:translate-x-5" />
+            </div>
+            <span>{isActive ? "Cabang Aktif" : "Cabang Nonaktif"}</span>
+          </Switch>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              onPress={() => setSheetOpen(false)}
+              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              isDisabled={saving}
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+            >
+              {saving ? "Menyimpan..." : "Simpan Cabang"}
+            </Button>
+          </div>
+        </form>
+      </FormSheet>
     </div>
   );
 }

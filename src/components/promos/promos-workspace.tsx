@@ -1,7 +1,9 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { FormEvent, useState } from "react";
-import { Button } from "react-aria-components";
+import { Button, Switch } from "react-aria-components";
+import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 
 export interface PromoScopeDto {
@@ -49,6 +51,7 @@ export function PromosWorkspace({
   models,
 }: PromosWorkspaceProps) {
   const [promos, setPromos] = useState<PromoDto[]>(initialPromos);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -71,7 +74,7 @@ export function PromosWorkspace({
     text: string;
   } | null>(null);
 
-  function resetForm() {
+  function openCreate() {
     setEditingId(null);
     setCode("");
     setName("");
@@ -86,9 +89,10 @@ export function PromosWorkspace({
     setScopeBranchId("");
     setScopeModelId("");
     setIsActive(true);
+    setSheetOpen(true);
   }
 
-  function startEdit(promo: PromoDto) {
+  function openEdit(promo: PromoDto) {
     setEditingId(promo.id);
     setCode(promo.code);
     setName(promo.name);
@@ -109,6 +113,7 @@ export function PromosWorkspace({
       promo.scopes[0]?.unitModelId ? String(promo.scopes[0].unitModelId) : ""
     );
     setIsActive(promo.isActive);
+    setSheetOpen(true);
   }
 
   async function refresh() {
@@ -162,7 +167,7 @@ export function PromosWorkspace({
         });
         return;
       }
-      resetForm();
+      setSheetOpen(false);
       await refresh();
       setMessage({
         type: "ok",
@@ -186,15 +191,12 @@ export function PromosWorkspace({
       });
       return;
     }
-    if (editingId === id) {
-      resetForm();
-    }
     await refresh();
     setMessage({ type: "ok", text: "Voucher promo dihapus." });
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {message && (
         <p
           className={
@@ -207,57 +209,145 @@ export function PromosWorkspace({
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e]"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">
-              {editingId ? "Edit Voucher Promo" : "Buat Voucher Promo"}
-            </h2>
-            {editingId && (
-              <Button
-                type="button"
-                onPress={resetForm}
-                className="cursor-pointer text-xs text-[#007aff] dark:text-[#0a84ff]"
+      <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
+          <h2 className="text-sm font-semibold">
+            Daftar Voucher & Promo ({promos.length})
+          </h2>
+          <Button
+            type="button"
+            onPress={openCreate}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Buat Voucher</span>
+          </Button>
+        </div>
+
+        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          {promos.map((promo) => (
+            <div
+              key={promo.id}
+              className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between"
+            >
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-semibold text-[#007aff] dark:text-[#0a84ff]">
+                    {promo.code}
+                  </span>
+                  <span className="text-sm font-semibold">{promo.name}</span>
+                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {promo.isActive ? "Aktif" : "Nonaktif"}
+                  </span>
+                </div>
+                <p className="text-xs tabular-nums text-zinc-600 dark:text-zinc-300">
+                  Potongan:{" "}
+                  {promo.discountType === "percent"
+                    ? `${promo.discountValue}%${promo.maxDiscountAmount ? ` (maks ${formatRupiah(promo.maxDiscountAmount)})` : ""}`
+                    : formatRupiah(promo.discountValue)}
+                  {" · "}Min order {formatRupiah(promo.minOrderAmount)} · Min{" "}
+                  {promo.minDurationHours} jam
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Periode: {formatDateTimeId(promo.startsAt)} s/d{" "}
+                  {formatDateTimeId(promo.endsAt)}
+                </p>
+                <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                  Pemakaian: {promo.usageCount}
+                  {promo.usageLimit !== null ? ` / ${promo.usageLimit}` : ""} ·
+                  Total diskon tersalurkan:{" "}
+                  {formatRupiah(promo.totalDiscountGiven)}
+                  {promo.scopes.length > 0
+                    ? ` · Cakupan: ${promo.scopes
+                        .map(
+                          (s) =>
+                            `${s.branch?.name ?? "Semua Cabang"} / ${s.unitModel?.name ?? "Semua Model"}`
+                        )
+                        .join(", ")}`
+                    : " · Semua Cabang & Model"}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  onPress={() => openEdit(promo)}
+                  className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                >
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  isDisabled={promo.hasHistoricalUsage}
+                  onPress={() => handleDelete(promo.id)}
+                  className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs text-red-600 data-[disabled]:opacity-40 dark:border-zinc-700 dark:text-red-400"
+                >
+                  Hapus
+                </Button>
+              </div>
+            </div>
+          ))}
+          {promos.length === 0 && (
+            <p className="py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              Belum ada voucher promo.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <FormSheet
+        isOpen={sheetOpen}
+        onOpenChange={setSheetOpen}
+        title={editingId ? "Edit Voucher Promo" : "Buat Voucher Promo"}
+        subtitle="Voucher dikunci ke transaksi sebagai snapshot saat digunakan."
+      >
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs text-zinc-500 dark:text-zinc-400">
+                Kode Voucher
+              </label>
+              <input
+                type="text"
+                required
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                placeholder="HEMAT20"
+                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm font-mono uppercase dark:border-zinc-700 dark:bg-black"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-zinc-500 dark:text-zinc-400">
+                Tipe Potongan
+              </label>
+              <select
+                value={discountType}
+                onChange={(event) =>
+                  setDiscountType(event.target.value as "percent" | "fixed")
+                }
+                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
               >
-                Batal
-              </Button>
-            )}
+                <option value="percent">Persentase (%)</option>
+                <option value="fixed">Nominal (Rp)</option>
+              </select>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              Nama Promo
+            </label>
             <input
               type="text"
               required
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              placeholder="Kode (HEMAT20)"
-              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm font-mono uppercase dark:border-zinc-700 dark:bg-black"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Diskon Weekend 20%"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
             />
-            <select
-              value={discountType}
-              onChange={(event) =>
-                setDiscountType(event.target.value as "percent" | "fixed")
-              }
-              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-            >
-              <option value="percent">Persentase (%)</option>
-              <option value="fixed">Nominal (Rp)</option>
-            </select>
           </div>
 
-          <input
-            type="text"
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Nama Promo"
-            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-          />
-
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="text-xs text-zinc-500 dark:text-zinc-400">
                 Nilai Diskon ({discountType === "percent" ? "%" : "Rp"})
@@ -268,7 +358,7 @@ export function PromosWorkspace({
                 required
                 value={discountValue}
                 onChange={(event) => setDiscountValue(event.target.value)}
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
+                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
               />
             </div>
             <div className="space-y-1">
@@ -281,7 +371,7 @@ export function PromosWorkspace({
                 value={maxDiscountAmount}
                 onChange={(event) => setMaxDiscountAmount(event.target.value)}
                 placeholder="Opsional"
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
+                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
               />
             </div>
           </div>
@@ -328,7 +418,7 @@ export function PromosWorkspace({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="text-xs text-zinc-500 dark:text-zinc-400">
                 Berlaku Mulai
@@ -355,7 +445,7 @@ export function PromosWorkspace({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-3">
             <select
               value={scopeBranchId}
               onChange={(event) => setScopeBranchId(event.target.value)}
@@ -382,98 +472,39 @@ export function PromosWorkspace({
             </select>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
-            <input
-              type="checkbox"
-              checked={isActive}
-              onChange={(event) => setIsActive(event.target.checked)}
-            />
-            Voucher Aktif
-          </label>
-
-          <Button
-            type="submit"
-            isDisabled={saving}
-            className="w-full cursor-pointer rounded-xl bg-[#007aff] px-4 py-2.5 text-sm font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+          <Switch
+            isSelected={isActive}
+            onChange={setIsActive}
+            className="group inline-flex cursor-pointer items-center gap-3 text-xs font-medium"
           >
-            {saving
-              ? "Menyimpan..."
-              : editingId
-                ? "Simpan Perubahan"
-                : "Buat Voucher"}
-          </Button>
-        </form>
+            <div className="flex h-6 w-11 items-center rounded-full bg-zinc-300 p-0.5 transition-colors group-data-[selected]:bg-[#007aff] dark:bg-zinc-700 dark:group-data-[selected]:bg-[#0a84ff]">
+              <span className="h-5 w-5 rounded-full bg-white shadow transition-transform group-data-[selected]:translate-x-5" />
+            </div>
+            <span>{isActive ? "Voucher Aktif" : "Voucher Nonaktif"}</span>
+          </Switch>
 
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e] lg:col-span-2">
-          <h2 className="text-sm font-semibold">
-            Daftar Voucher & Promo ({promos.length})
-          </h2>
-          <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
-            {promos.map((promo) => (
-              <div
-                key={promo.id}
-                className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-[#007aff] dark:text-[#0a84ff]">
-                      {promo.code}
-                    </span>
-                    <span className="text-sm font-semibold">{promo.name}</span>
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {promo.isActive ? "Aktif" : "Nonaktif"}
-                    </span>
-                  </div>
-                  <p className="text-xs tabular-nums text-zinc-600 dark:text-zinc-300">
-                    Potongan:{" "}
-                    {promo.discountType === "percent"
-                      ? `${promo.discountValue}%${promo.maxDiscountAmount ? ` (maks ${formatRupiah(promo.maxDiscountAmount)})` : ""}`
-                      : formatRupiah(promo.discountValue)}
-                    {" · "}Min order {formatRupiah(promo.minOrderAmount)} · Min{" "}
-                    {promo.minDurationHours} jam
-                  </p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Periode: {formatDateTimeId(promo.startsAt)} s/d{" "}
-                    {formatDateTimeId(promo.endsAt)}
-                  </p>
-                  <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-                    Pemakaian: {promo.usageCount}
-                    {promo.usageLimit !== null ? ` / ${promo.usageLimit}` : ""} ·
-                    Total diskon tersalurkan:{" "}
-                    {formatRupiah(promo.totalDiscountGiven)}
-                    {promo.scopes.length > 0
-                      ? ` · Cakupan: ${promo.scopes
-                          .map(
-                            (s) =>
-                              `${s.branch?.name ?? "Semua Cabang"} / ${s.unitModel?.name ?? "Semua Model"}`
-                          )
-                          .join(", ")}`
-                      : " · Semua Cabang & Model"}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    onPress={() => startEdit(promo)}
-                    className="cursor-pointer rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium dark:border-zinc-700"
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    type="button"
-                    isDisabled={promo.hasHistoricalUsage}
-                    onPress={() => handleDelete(promo.id)}
-                    className="cursor-pointer rounded-lg border border-zinc-300 px-2.5 py-1 text-xs text-red-600 data-[disabled]:opacity-40 dark:border-zinc-700 dark:text-red-400"
-                  >
-                    Hapus
-                  </Button>
-                </div>
-              </div>
-            ))}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              onPress={() => setSheetOpen(false)}
+              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              isDisabled={saving}
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+            >
+              {saving
+                ? "Menyimpan..."
+                : editingId
+                  ? "Simpan Perubahan"
+                  : "Simpan Voucher"}
+            </Button>
           </div>
-        </div>
-      </div>
+        </form>
+      </FormSheet>
     </div>
   );
 }

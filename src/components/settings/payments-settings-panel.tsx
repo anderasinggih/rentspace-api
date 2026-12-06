@@ -1,7 +1,9 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { Button, Switch } from "react-aria-components";
+import { FormSheet } from "@/components/ui/form-sheet";
 
 interface PaymentMethodRow {
   id: number;
@@ -20,6 +22,7 @@ export function PaymentsSettingsPanel({
   initialMethods,
 }: PaymentsSettingsPanelProps) {
   const [methods, setMethods] = useState(initialMethods);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newAccountInfo, setNewAccountInfo] = useState("");
   const [savingId, setSavingId] = useState<number | null>(null);
@@ -89,6 +92,7 @@ export function PaymentsSettingsPanel({
       }
       setNewName("");
       setNewAccountInfo("");
+      setSheetOpen(false);
       setFeedback("Metode pembayaran baru ditambahkan.");
     } finally {
       setAdding(false);
@@ -96,7 +100,7 @@ export function PaymentsSettingsPanel({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {error && (
         <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
           {error}
@@ -107,6 +111,17 @@ export function PaymentsSettingsPanel({
           {feedback}
         </p>
       )}
+
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          onPress={() => setSheetOpen(true)}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Tambah Metode</span>
+        </Button>
+      </div>
 
       <div className="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e]">
         {methods.map((method) => (
@@ -175,37 +190,57 @@ export function PaymentsSettingsPanel({
         ))}
       </div>
 
-      <form
-        onSubmit={handleAdd}
-        className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e]"
+      <FormSheet
+        isOpen={sheetOpen}
+        onOpenChange={setSheetOpen}
+        title="Tambah Metode Pembayaran"
+        subtitle="Tambahkan kanal pembayaran baru untuk invoice dan kasir."
       >
-        <h2 className="text-sm font-semibold">Tambah Metode Pembayaran</h2>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="text"
-            required
-            value={newName}
-            onChange={(event) => setNewName(event.target.value)}
-            placeholder="Nama Metode (mis. Transfer Mandiri)"
-            className="sm:w-64 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-          />
-          <input
-            type="text"
-            required
-            value={newAccountInfo}
-            onChange={(event) => setNewAccountInfo(event.target.value)}
-            placeholder="Nomor rekening atau instruksi pembayaran"
-            className="flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-          />
-          <Button
-            type="submit"
-            isDisabled={adding}
-            className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
-          >
-            {adding ? "Menambah..." : "Tambah Metode"}
-          </Button>
-        </div>
-      </form>
+        <form onSubmit={handleAdd} className="space-y-4">
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              Nama Metode
+            </label>
+            <input
+              type="text"
+              required
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              placeholder="Mis. Transfer Mandiri"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              Informasi Rekening / Instruksi
+            </label>
+            <input
+              type="text"
+              required
+              value={newAccountInfo}
+              onChange={(event) => setNewAccountInfo(event.target.value)}
+              placeholder="Nomor rekening atau instruksi pembayaran"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              onPress={() => setSheetOpen(false)}
+              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              isDisabled={adding}
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+            >
+              {adding ? "Menambah..." : "Simpan Metode"}
+            </Button>
+          </div>
+        </form>
+      </FormSheet>
     </div>
   );
 }
