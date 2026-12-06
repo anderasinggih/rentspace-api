@@ -134,13 +134,13 @@ export function UnitsInventoryTab({
   }
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
-        <div className="flex flex-wrap gap-2">
+    <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-5">
+      <div className="flex flex-col gap-2.5 border-b border-zinc-200 pb-4 dark:border-zinc-800 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap gap-2">
           <select
             value={filterBranchId}
             onChange={(event) => setFilterBranchId(event.target.value)}
-            className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+            className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:flex-none"
           >
             <option value="all">Semua Cabang ({units.length})</option>
             {branches.map((b) => (
@@ -152,7 +152,7 @@ export function UnitsInventoryTab({
           <select
             value={filterStatus}
             onChange={(event) => setFilterStatus(event.target.value)}
-            className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+            className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:flex-none"
           >
             <option value="all">Semua Status</option>
             <option value="available">Tersedia</option>
@@ -165,7 +165,7 @@ export function UnitsInventoryTab({
           type="button"
           isDisabled={branches.length === 0 || models.length === 0}
           onPress={openCreate}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff] sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           <span>Tambah Unit</span>

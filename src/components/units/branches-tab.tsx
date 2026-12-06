@@ -130,8 +130,8 @@ export function BranchesTab({
   }
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-      <div className="flex items-center justify-between border-b border-zinc-200 pb-4 dark:border-zinc-800">
+    <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200 pb-4 dark:border-zinc-800">
         <h2 className="text-sm font-semibold">
           Daftar Cabang & Lokasi ({branches.length})
         </h2>

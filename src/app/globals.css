@@ -62,13 +62,16 @@
   background: transparent;
 }
 
-html,
-body {
-  max-width: 100%;
-  overflow-x: clip;
-  touch-action: pan-x pan-y;
+html {
   -webkit-text-size-adjust: 100%;
-  -webkit-overflow-scrolling: touch;
+  touch-action: manipulation;
+}
+
+body {
+  background-color: var(--rp-bg);
+  color: var(--rp-text);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  overflow-x: clip;
 }
 
 html.rp-lock-viewport {
@@ -84,12 +87,6 @@ html.rp-lock-viewport body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-}
-
-body {
-  background-color: var(--rp-bg);
-  color: var(--rp-text);
-  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
 }
 
 @media (pointer: coarse) {
