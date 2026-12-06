@@ -163,3 +163,125 @@ html.rp-lock-viewport body {
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
+
+@keyframes rp-ios-blade-fade {
+  0% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0.14;
+  }
+}
+
+@keyframes rp-top-bar-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(15%);
+  }
+  100% {
+    transform: translateX(110%);
+  }
+}
+
+.rp-nav-progress {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rp-nav-progress-bar {
+  width: 45%;
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--rp-accent);
+  animation: rp-top-bar-slide 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.rp-ios-spinner {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.rp-ios-spinner-sm {
+  width: 16px;
+  height: 16px;
+}
+
+.rp-ios-spinner-md {
+  width: 22px;
+  height: 22px;
+}
+
+.rp-ios-spinner-lg {
+  width: 28px;
+  height: 28px;
+}
+
+.rp-ios-spinner-blade {
+  position: absolute;
+  left: 46%;
+  top: 0;
+  width: 8%;
+  height: 28%;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transform-origin: 50% 178%;
+  animation: rp-ios-blade-fade 0.96s linear infinite;
+}
+
+.rp-ios-spinner-blade:nth-child(1) {
+  transform: rotate(0deg);
+  animation-delay: -0.88s;
+}
+.rp-ios-spinner-blade:nth-child(2) {
+  transform: rotate(30deg);
+  animation-delay: -0.8s;
+}
+.rp-ios-spinner-blade:nth-child(3) {
+  transform: rotate(60deg);
+  animation-delay: -0.72s;
+}
+.rp-ios-spinner-blade:nth-child(4) {
+  transform: rotate(90deg);
+  animation-delay: -0.64s;
+}
+.rp-ios-spinner-blade:nth-child(5) {
+  transform: rotate(120deg);
+  animation-delay: -0.56s;
+}
+.rp-ios-spinner-blade:nth-child(6) {
+  transform: rotate(150deg);
+  animation-delay: -0.48s;
+}
+.rp-ios-spinner-blade:nth-child(7) {
+  transform: rotate(180deg);
+  animation-delay: -0.4s;
+}
+.rp-ios-spinner-blade:nth-child(8) {
+  transform: rotate(210deg);
+  animation-delay: -0.32s;
+}
+.rp-ios-spinner-blade:nth-child(9) {
+  transform: rotate(240deg);
+  animation-delay: -0.24s;
+}
+.rp-ios-spinner-blade:nth-child(10) {
+  transform: rotate(270deg);
+  animation-delay: -0.16s;
+}
+.rp-ios-spinner-blade:nth-child(11) {
+  transform: rotate(300deg);
+  animation-delay: -0.08s;
+}
+.rp-ios-spinner-blade:nth-child(12) {
+  transform: rotate(330deg);
+  animation-delay: 0s;
+}

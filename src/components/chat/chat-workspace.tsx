@@ -50,6 +50,7 @@ import {
 } from "react-aria-components";
 import { CustomerAvatar } from "@/components/shared/customer-avatar";
 import { FormSheet } from "@/components/ui/form-sheet";
+import { IosSpinner } from "@/components/ui/ios-spinner";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { ChatFontSize } from "@/services/admin-preference.service";
 import type { WaBotStatusView } from "@/services/wa-gateway.service";
@@ -1315,8 +1316,9 @@ export function ChatWorkspace({
                 className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y px-3 pt-3 pb-20 sm:px-5 sm:pt-4 sm:pb-20"
               >
                 {loadingThread ? (
-                  <div className="flex h-full items-center justify-center text-xs text-zinc-500">
-                    Memuat percakapan...
+                  <div className="flex h-full flex-col items-center justify-center gap-2.5 text-xs text-zinc-500 dark:text-zinc-400">
+                    <IosSpinner size="md" label="Memuat percakapan" />
+                    <span>Memuat percakapan...</span>
                   </div>
                 ) : visibleMessages.length === 0 ? (
                   <div className="flex h-full items-center justify-center text-xs text-zinc-500">

@@ -11,6 +11,7 @@ import {
   type PaymentMethodDto,
 } from "@/components/orders/types";
 import { FormSheet } from "@/components/ui/form-sheet";
+import { IosSpinner } from "@/components/ui/ios-spinner";
 import { formatDateTimeId } from "@/lib/format";
 
 interface UnitTimelineRow {
@@ -284,7 +285,10 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
             </Button>
           </div>
           {loading && (
-            <span className="text-[11px] text-zinc-500">Memuat...</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+              <IosSpinner size="sm" label="Memuat jadwal" />
+              <span>Memuat...</span>
+            </span>
           )}
         </div>
 

@@ -27,6 +27,7 @@ import {
   Popover,
   Separator,
 } from "react-aria-components";
+import { IosSpinner } from "@/components/ui/ios-spinner";
 
 interface AppShellProps {
   title: string;
@@ -65,6 +66,12 @@ export function AppShell({
   const router = useRouter();
   const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
   const [hideMobileNav, setHideMobileNav] = useState(false);
+  const [navTarget, setNavTarget] = useState<{
+    fromPath: string;
+    href: string;
+  } | null>(null);
+  const pendingHref =
+    navTarget && navTarget.fromPath === pathname ? navTarget.href : null;
 
   useEffect(() => {
     if (!fullViewport) {
@@ -110,6 +117,12 @@ export function AppShell({
 
   return (
     <>
+      {pendingHref && (
+        <div aria-hidden="true" className="rp-nav-progress print:hidden">
+          <div className="rp-nav-progress-bar" />
+        </div>
+      )}
+
       <div
         className={
           fullViewport
@@ -157,17 +170,27 @@ export function AppShell({
           {PRIMARY_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = pathname.startsWith(tab.href);
+            const isLoadingTab = pendingHref === tab.href;
             return (
               <Link
                 key={tab.href}
                 href={tab.href}
+                onClick={() => {
+                  if (!pathname.startsWith(tab.href)) {
+                    setNavTarget({ fromPath: pathname, href: tab.href });
+                  }
+                }}
                 className={
-                  active
+                  active || isLoadingTab
                     ? "flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[26px] bg-zinc-900 px-1 text-[10px] font-semibold leading-none text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950 sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
                     : "flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[26px] px-1 text-[10px] font-medium leading-none text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
                 }
               >
-                <Icon className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" />
+                {isLoadingTab ? (
+                  <IosSpinner size="sm" label={`Membuka ${tab.label}`} />
+                ) : (
+                  <Icon className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" />
+                )}
                 <span className="max-w-full truncate">{tab.label}</span>
               </Link>
             );
@@ -177,12 +200,21 @@ export function AppShell({
             <Button
               aria-label="Menu modul lainnya"
               className={
-                isSecondaryActive
+                isSecondaryActive ||
+                Boolean(
+                  pendingHref &&
+                    !PRIMARY_TABS.some((tab) => tab.href === pendingHref)
+                )
                   ? "flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[26px] bg-zinc-900 px-1 text-[10px] font-semibold leading-none text-white transition-colors focus:outline-none dark:bg-zinc-100 dark:text-zinc-950 sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
                   : "flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[26px] px-1 text-[10px] font-medium leading-none text-zinc-600 transition-colors data-[hovered]:bg-zinc-200/70 data-[hovered]:text-zinc-950 focus:outline-none dark:text-zinc-300 dark:data-[hovered]:bg-zinc-800/80 dark:data-[hovered]:text-white sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
               }
             >
-              <LayoutGrid className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" />
+              {pendingHref &&
+              !PRIMARY_TABS.some((tab) => tab.href === pendingHref) ? (
+                <IosSpinner size="sm" label="Membuka menu" />
+              ) : (
+                <LayoutGrid className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" />
+              )}
               <span className="max-w-full truncate">Menu</span>
             </Button>
             <Popover
@@ -198,6 +230,9 @@ export function AppShell({
                   } else if (actionKey === "__logout__") {
                     void handleLogout();
                   } else {
+                    if (pathname !== actionKey) {
+                      setNavTarget({ fromPath: pathname, href: actionKey });
+                    }
                     router.push(actionKey);
                   }
                 }}
