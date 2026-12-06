@@ -2,7 +2,7 @@
 
 ## Identitas Proyek
 - Nama Aplikasi: **RentalPlus** (aplikasi privat admin tunggal untuk manajemen rental HP, terintegrasi penuh dengan WhatsApp API, kalender/timeline ala RentSpace, CRM, promo, keuangan, dan Gemini AI).
-- Bahasa utama aplikasi: **Bahasa Indonesia** (istilah teknis antarmuka umum dalam bahasa Inggris diperbolehkan bila natural).
+- Bahasa utama aplikasi: **Bahasa Indonesia** (istilah teknis antarmuka umum dalam bahasa Inggris diperbolehkan bila natural; **URL routing memakai bahasa Inggris**, misal `/monitoring`, `/orders`, `/chat`, `/units`, `/customers`, `/promos`, `/finance`, `/ai`, `/settings`).
 - Repository remote: `https://github.com/anderasinggih/rentspace-api.git`.
 
 ## Prinsip Engineering Wajib

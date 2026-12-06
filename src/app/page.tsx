@@ -36,7 +36,7 @@ export default async function HomePage() {
 
         <div className="flex flex-wrap gap-3">
           <Link
-            href="/pengaturan"
+            href="/settings"
             className="rounded-xl bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-950 hover:bg-zinc-200"
           >
             Buka Pengaturan Dinamis
