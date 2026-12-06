@@ -136,6 +136,7 @@ export async function generateRentalAiReply(input: {
   requestOrigin?: string | null;
   includeLiveContext?: boolean;
   enableTools?: boolean;
+  allowedTools?: string[];
 }): Promise<GenerateAiReplyResult> {
   const cleanPrompt = input.prompt.trim();
   if (!cleanPrompt) {
@@ -202,6 +203,18 @@ export async function generateRentalAiReply(input: {
   const createdOrderIds: number[] = [];
   const qrisAttachments: QrisAttachment[] = [];
   const toolsUsed: string[] = [];
+  const allowedToolSet =
+    Array.isArray(input.allowedTools) && input.allowedTools.length > 0
+      ? new Set(input.allowedTools)
+      : null;
+  const activeFunctionDeclarations = input.enableTools
+    ? allowedToolSet
+      ? RENTAL_AI_FUNCTION_DECLARATIONS.filter(
+          (decl) => decl.name && allowedToolSet.has(decl.name)
+        )
+      : RENTAL_AI_FUNCTION_DECLARATIONS
+    : [];
+  const toolsEnabledForTurn = activeFunctionDeclarations.length > 0;
 
   const execution = await executeWithKeyFailover({
     keys: candidates,
@@ -211,7 +224,7 @@ export async function generateRentalAiReply(input: {
       let totalPromptTokens = 0;
       let totalCompletionTokens = 0;
       let hasTokenMeta = false;
-      const maxToolRounds = input.enableTools ? 4 : 1;
+      const maxToolRounds = toolsEnabledForTurn ? 4 : 1;
 
       for (let round = 0; round < maxToolRounds; round += 1) {
         const response = await client.models.generateContent({
@@ -219,8 +232,8 @@ export async function generateRentalAiReply(input: {
           contents: turnContents,
           config: {
             systemInstruction,
-            tools: input.enableTools
-              ? [{ functionDeclarations: RENTAL_AI_FUNCTION_DECLARATIONS }]
+            tools: toolsEnabledForTurn
+              ? [{ functionDeclarations: activeFunctionDeclarations }]
               : undefined,
           },
         });
@@ -233,7 +246,11 @@ export async function generateRentalAiReply(input: {
         }
 
         const calls = response.functionCalls ?? [];
-        if (input.enableTools && calls.length > 0 && round < maxToolRounds - 1) {
+        if (
+          toolsEnabledForTurn &&
+          calls.length > 0 &&
+          round < maxToolRounds - 1
+        ) {
           const modelContent = response.candidates?.[0]?.content;
           if (modelContent) {
             turnContents.push(modelContent);
@@ -243,25 +260,31 @@ export async function generateRentalAiReply(input: {
           for (const call of calls) {
             const toolName = call.name ?? "";
             toolsUsed.push(toolName);
-            const toolResult = await executeRentalAiTool({
-              name: toolName,
-              args: (call.args as Record<string, unknown>) ?? {},
-              conversationId: input.conversationId,
-              requestOrigin: input.requestOrigin,
-              onOrderCreated: (orderId) => {
-                createdOrderIds.push(orderId);
-              },
-              onQrisAttachment: (attachment) => {
-                const exists = qrisAttachments.some(
-                  (item) =>
-                    item.orderId === attachment.orderId &&
-                    item.caption === attachment.caption
-                );
-                if (!exists) {
-                  qrisAttachments.push(attachment);
-                }
-              },
-            });
+            const toolResult =
+              allowedToolSet && !allowedToolSet.has(toolName)
+                ? {
+                    ok: false,
+                    error: `Tool "${toolName}" tidak diizinkan pada konteks ini.`,
+                  }
+                : await executeRentalAiTool({
+                    name: toolName,
+                    args: (call.args as Record<string, unknown>) ?? {},
+                    conversationId: input.conversationId,
+                    requestOrigin: input.requestOrigin,
+                    onOrderCreated: (orderId) => {
+                      createdOrderIds.push(orderId);
+                    },
+                    onQrisAttachment: (attachment) => {
+                      const exists = qrisAttachments.some(
+                        (item) =>
+                          item.orderId === attachment.orderId &&
+                          item.caption === attachment.caption
+                      );
+                      if (!exists) {
+                        qrisAttachments.push(attachment);
+                      }
+                    },
+                  });
             responseParts.push({
               functionResponse: {
                 name: toolName,

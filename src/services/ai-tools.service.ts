@@ -9,8 +9,15 @@ import {
   promos,
   promoScopes,
   units,
+  waConversationLabels,
   waConversations,
+  waLabels,
 } from "@/db/schema";
+import {
+  matchChatGroupLabels,
+  mergeChatGroupLabelIds,
+  type ChatGroupAssignMode,
+} from "@/lib/chat-grouping";
 import { formatRupiah } from "@/lib/format";
 import { evaluatePromoDiscount } from "@/lib/promo-engine";
 import {
@@ -244,6 +251,33 @@ export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
           description: "Catatan singkat, misal pelanggan tidak jadi batal.",
         },
       },
+    },
+  },
+  {
+    name: "assign_chat_groups",
+    description:
+      "Mengelompokkan percakapan WhatsApp ini ke satu atau beberapa grup/label chat yang tersedia di database (bagian Grup / Label Chat Tersedia) agar admin mudah memfilter dan memantau percakapan.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        groupSlugs: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Daftar slug atau nama grup dari bagian 'Grup / Label Chat Tersedia (Database)' yang paling cocok untuk kondisi chat saat ini.",
+        },
+        mode: {
+          type: "string",
+          enum: ["replace", "add", "remove"],
+          description:
+            "Gunakan 'replace' (default) untuk menyetel grup aktif chat ini agar selalu bersih dan tidak bertumpuk, 'add' untuk menambah grup tanpa menghapus grup lama, atau 'remove' untuk melepas grup tertentu.",
+        },
+        reason: {
+          type: "string",
+          description: "Alasan singkat pemilihan grup untuk log internal.",
+        },
+      },
+      required: ["groupSlugs"],
     },
   },
 ];
@@ -1016,6 +1050,103 @@ export async function executeRentalAiTool(input: {
         hasDynamicQris: Boolean(defaultQris),
         publicInvoiceUrl: invoice.publicUrl,
         waInvoiceText: invoice.waInvoiceText,
+      };
+    }
+
+    if (input.name === "assign_chat_groups") {
+      if (!input.conversationId) {
+        return {
+          ok: false,
+          error: "Percakapan WhatsApp tidak teridentifikasi untuk auto-grouping.",
+        };
+      }
+
+      const rawSlugs = Array.isArray(input.args.groupSlugs)
+        ? input.args.groupSlugs
+            .filter((item): item is string => typeof item === "string")
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0)
+        : [];
+
+      const rawMode =
+        typeof input.args.mode === "string"
+          ? input.args.mode.trim().toLowerCase()
+          : "replace";
+      const mode: ChatGroupAssignMode =
+        rawMode === "add" || rawMode === "remove" ? rawMode : "replace";
+
+      const allLabels = await db
+        .select({
+          id: waLabels.id,
+          name: waLabels.name,
+          slug: waLabels.slug,
+        })
+        .from(waLabels)
+        .orderBy(asc(waLabels.name), asc(waLabels.id));
+
+      if (allLabels.length === 0) {
+        return {
+          ok: false,
+          error: "Belum ada grup/label chat yang terdaftar di database.",
+        };
+      }
+
+      const { matched, unmatched } = matchChatGroupLabels(allLabels, rawSlugs);
+      if (matched.length === 0) {
+        return {
+          ok: false,
+          error: `Tidak ada grup yang cocok. Grup tersedia: ${allLabels.map((item) => `${item.slug} (${item.name})`).join(", ")}.`,
+          unmatched,
+        };
+      }
+
+      const convId = input.conversationId;
+      const now = new Date();
+      const nextIds = await db.transaction(async (tx) => {
+        const currentRows = await tx
+          .select({ labelId: waConversationLabels.labelId })
+          .from(waConversationLabels)
+          .where(eq(waConversationLabels.conversationId, convId));
+
+        const merged = mergeChatGroupLabelIds(
+          currentRows.map((row) => row.labelId),
+          matched.map((item) => item.id),
+          mode
+        );
+
+        await tx
+          .delete(waConversationLabels)
+          .where(eq(waConversationLabels.conversationId, convId));
+
+        if (merged.length > 0) {
+          await tx.insert(waConversationLabels).values(
+            merged.map((labelId) => ({
+              conversationId: convId,
+              labelId,
+              createdAt: now,
+            }))
+          );
+        }
+
+        await tx
+          .update(waConversations)
+          .set({ updatedAt: now })
+          .where(eq(waConversations.id, convId));
+
+        return merged;
+      });
+
+      const labelById = new Map(allLabels.map((item) => [item.id, item]));
+      return {
+        ok: true,
+        mode,
+        assignedGroups: nextIds
+          .map((id) => labelById.get(id))
+          .filter((item): item is { id: number; name: string; slug: string } =>
+            Boolean(item)
+          )
+          .map((item) => ({ slug: item.slug, name: item.name })),
+        unmatched,
       };
     }
 

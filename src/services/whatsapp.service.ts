@@ -1612,7 +1612,8 @@ export async function handleInboundWaWebhook(input: {
             senderPhone: conv.phone,
             requestOrigin: input.requestOrigin,
             includeLiveContext: false,
-            enableTools: false,
+            enableTools: true,
+            allowedTools: ["assign_chat_groups"],
           });
           finalReply = formatTextForWhatsApp(aiReply.replyText);
         } catch {

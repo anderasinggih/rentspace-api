@@ -9,7 +9,9 @@ import {
   promos,
   unitModels,
   units,
+  waConversationLabels,
   waConversations,
+  waLabels,
 } from "@/db/schema";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import {
@@ -168,6 +170,38 @@ export async function buildCustomerLiveOrdersMarkdown(
     return null;
   }
 
+  const [allLabels, assignedRows] = await Promise.all([
+    db
+      .select({
+        id: waLabels.id,
+        name: waLabels.name,
+        slug: waLabels.slug,
+      })
+      .from(waLabels)
+      .orderBy(asc(waLabels.name), asc(waLabels.id)),
+    db
+      .select({
+        labelId: waConversationLabels.labelId,
+      })
+      .from(waConversationLabels)
+      .where(eq(waConversationLabels.conversationId, conversationId)),
+  ]);
+
+  const assignedSet = new Set(assignedRows.map((row) => row.labelId));
+  const assignedLabels = allLabels.filter((label) => assignedSet.has(label.id));
+  const chatGroupSectionLines = [
+    "",
+    "### Grup / Label Chat Tersedia (Database)",
+    ...(allLabels.length > 0
+      ? allLabels.map((label) => `- \`${label.slug}\` (${label.name})`)
+      : ["- Belum ada grup/label chat di database."]),
+    "",
+    "### Grup Chat Saat Ini",
+    ...(assignedLabels.length > 0
+      ? assignedLabels.map((label) => `- ${label.name} (\`${label.slug}\`)`)
+      : ["- Belum masuk grup mana pun."]),
+  ];
+
   let customer: typeof customers.$inferSelect | null = null;
   if (conv.customerId) {
     const [matched] = await db
@@ -194,6 +228,7 @@ export async function buildCustomerLiveOrdersMarkdown(
       "",
       "### Daftar Pesanan Milik Nomor Ini",
       "- Belum ada pesanan tercatat untuk nomor WhatsApp ini.",
+      ...chatGroupSectionLines,
     ].join("\n");
   }
 
@@ -229,6 +264,7 @@ export async function buildCustomerLiveOrdersMarkdown(
 
   if (orderRows.length === 0) {
     profileLines.push("- Belum ada pesanan tercatat untuk nomor WhatsApp ini.");
+    profileLines.push(...chatGroupSectionLines);
     return profileLines.join("\n");
   }
 
@@ -254,5 +290,6 @@ export async function buildCustomerLiveOrdersMarkdown(
     );
   }
 
+  profileLines.push(...chatGroupSectionLines);
   return profileLines.join("\n");
 }
