@@ -61,3 +61,16 @@ export function isAdminHandoffRequest(messageText: string): boolean {
   const cleaned = messageText.trim().toLowerCase().replace(/[!?.]+$/g, "");
   return ADMIN_HANDOFF_KEYWORDS.has(cleaned);
 }
+
+export function formatTextForWhatsApp(rawText: string): string {
+  return rawText
+    .replace(/\r\n/g, "\n")
+    .replace(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g, "$1")
+    .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
+    .replace(/\*\*([^*\n]+)\*\*/g, "*$1*")
+    .replace(/__([^_\n]+)__/g, "*$1*")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/[ \t]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

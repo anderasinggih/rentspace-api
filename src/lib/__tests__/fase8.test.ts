@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatTextForWhatsApp,
   isAdminHandoffRequest,
   normalizePhoneTo08,
   phone08ToWaJid,
@@ -45,5 +46,16 @@ describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => 
     expect(isAdminHandoffRequest("admin")).toBe(true);
     expect(isAdminHandoffRequest("Hubungi Admin!")).toBe(true);
     expect(isAdminHandoffRequest("Halo kak mau sewa iPhone")).toBe(false);
+  });
+
+  it("mengonversi markdown double asterisk dan backtick menjadi format WhatsApp satu bintang", () => {
+    const raw =
+      "### Ringkasan Order\n- **Kode Booking:** `RP-20261207-B842`\n- __Total:__ **Rp125.000**\n\n\nSilakan bayar ya Kak.";
+    const formatted = formatTextForWhatsApp(raw);
+    expect(formatted).not.toContain("**");
+    expect(formatted).not.toContain("`");
+    expect(formatted).toContain("*Ringkasan Order*");
+    expect(formatted).toContain("*Kode Booking:* RP-20261207-B842");
+    expect(formatted).toContain("*Total:* *Rp125.000*");
   });
 });

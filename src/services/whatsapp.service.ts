@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import {
+  formatTextForWhatsApp,
   isAdminHandoffRequest,
   normalizePhoneTo08,
 } from "@/lib/whatsapp-format";
@@ -575,22 +576,16 @@ export async function handleInboundWaWebhook(input: {
     prompt: body,
     history,
     conversationId: conv.id,
+    senderPhone: conv.phone,
     includeLiveContext: true,
     enableTools: true,
   });
 
-  const attachments: Array<{ imageDataUrl: string; caption: string }> = [];
-  for (const createdOrderId of aiReply.createdOrderIds) {
-    const invoice = await getOrderInvoiceData(createdOrderId);
-    const qrisOption =
-      invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ?? null;
-    if (qrisOption) {
-      attachments.push({
-        imageDataUrl: qrisOption.dataUrl,
-        caption: `QRIS Dinamis ${invoice.order.bookingCode} (${qrisOption.label}) — Rp${qrisOption.amount.toLocaleString("id-ID")} · ${qrisOption.merchantName}`,
-      });
-    }
-  }
+  const formattedReply = formatTextForWhatsApp(aiReply.replyText);
+  const attachments = aiReply.qrisAttachments.map((att) => ({
+    imageDataUrl: att.imageDataUrl,
+    caption: att.caption,
+  }));
 
   const replyNow = new Date();
   await Promise.all([
@@ -600,7 +595,7 @@ export async function handleInboundWaWebhook(input: {
       direction: "outbound",
       senderType: "ai",
       messageType: "text",
-      body: aiReply.replyText,
+      body: formattedReply,
       mediaUrl: null,
       deliveryStatus: "sent",
       errorMessage: null,
@@ -632,7 +627,7 @@ export async function handleInboundWaWebhook(input: {
   return {
     conversationId: conv.id,
     shouldReply: true,
-    replyText: aiReply.replyText,
+    replyText: formattedReply,
     attachments,
     mode: "ai_auto",
   };

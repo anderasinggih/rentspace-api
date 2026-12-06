@@ -1,10 +1,11 @@
 import "server-only";
 import type { FunctionDeclaration } from "@google/genai";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   branches,
   customers,
+  orders,
   promos,
   promoScopes,
   units,
@@ -141,7 +142,34 @@ export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
       ],
     },
   },
+  {
+    name: "send_order_qris",
+    description:
+      "Menghasilkan dan mengirim gambar QRIS Dinamis sesuai nominal tagihan order (DP minimal atau lunas) ke WhatsApp pelanggan. Wajib dipanggil setiap kali pelanggan ingin membayar via QRIS atau meminta kode QRIS.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        bookingCode: {
+          type: "string",
+          description:
+            "Opsional kode booking/invoice (misal RP-20261207-B842). Jika kosong, sistem otomatis mengambil order terbaru milik pelanggan di chat ini.",
+        },
+        paymentMode: {
+          type: "string",
+          enum: ["dp", "full"],
+          description:
+            "Pilih 'dp' jika pelanggan minta bayar DP minimal, atau 'full' untuk bayar lunas / sisa tagihan.",
+        },
+      },
+    },
+  },
 ];
+
+export interface QrisAttachment {
+  orderId: number;
+  imageDataUrl: string;
+  caption: string;
+}
 
 async function findActiveBranch(branchQuery: string) {
   const cleaned = assertNonEmpty(branchQuery, "Cabang").toLowerCase();
@@ -184,6 +212,7 @@ export async function executeRentalAiTool(input: {
   args: Record<string, unknown>;
   conversationId?: number | null;
   onOrderCreated?: (orderId: number) => void;
+  onQrisAttachment?: (attachment: QrisAttachment) => void;
 }): Promise<Record<string, unknown>> {
   try {
     if (input.name === "check_unit_availability") {
@@ -423,6 +452,16 @@ export async function executeRentalAiTool(input: {
       }
 
       const invoice = await getOrderInvoiceData(created.id);
+      const defaultQris =
+        invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ?? null;
+
+      if (defaultQris && input.onQrisAttachment) {
+        input.onQrisAttachment({
+          orderId: created.id,
+          imageDataUrl: defaultQris.dataUrl,
+          caption: `QRIS Dinamis ${invoice.order.bookingCode} (${defaultQris.label}) - ${formatRupiah(defaultQris.amount)} (${defaultQris.merchantName})`,
+        });
+      }
 
       return {
         ok: true,
@@ -430,8 +469,117 @@ export async function executeRentalAiTool(input: {
         bookingCode: created.bookingCode,
         totalAmount: invoice.order.totalAmount,
         totalFormatted: formatRupiah(invoice.order.totalAmount),
-        hasDynamicQris: invoice.qrisOptions.length > 0,
+        hasDynamicQris: Boolean(defaultQris),
+        qrisStatusMessage: defaultQris
+          ? "Gambar QRIS Dinamis otomatis ikut terkirim setelah balasan ini."
+          : (invoice.qrisError ?? "QRIS Statis belum diupload admin."),
+        activePaymentMethods: invoice.activePaymentMethods.map(
+          (m) => `${m.name}: ${m.accountInfo}`
+        ),
         waInvoiceText: invoice.waInvoiceText,
+      };
+    }
+
+    if (input.name === "send_order_qris") {
+      const rawCode =
+        typeof input.args.bookingCode === "string"
+          ? input.args.bookingCode.trim().toUpperCase()
+          : "";
+      const paymentMode = input.args.paymentMode === "dp" ? "dp" : "full";
+
+      let targetOrderId: number | null = null;
+
+      if (rawCode) {
+        const [matched] = await db
+          .select({ id: orders.id })
+          .from(orders)
+          .where(eq(orders.bookingCode, rawCode))
+          .limit(1);
+        targetOrderId = matched?.id ?? null;
+      } else if (input.conversationId) {
+        const [conv] = await db
+          .select({
+            customerId: waConversations.customerId,
+            phone: waConversations.phone,
+          })
+          .from(waConversations)
+          .where(eq(waConversations.id, input.conversationId))
+          .limit(1);
+
+        let customerId = conv?.customerId ?? null;
+        if (!customerId && conv?.phone) {
+          const [matchedCustomer] = await db
+            .select({ id: customers.id })
+            .from(customers)
+            .where(eq(customers.phone, conv.phone))
+            .limit(1);
+          customerId = matchedCustomer?.id ?? null;
+        }
+
+        if (customerId) {
+          const [latestOrder] = await db
+            .select({ id: orders.id })
+            .from(orders)
+            .where(eq(orders.customerId, customerId))
+            .orderBy(desc(orders.id))
+            .limit(1);
+          targetOrderId = latestOrder?.id ?? null;
+        }
+      }
+
+      if (!targetOrderId) {
+        return {
+          ok: false,
+          error:
+            "Order belum ditemukan untuk pelanggan ini. Pastikan booking sudah dibuat atau sebutkan kode booking.",
+        };
+      }
+
+      const invoice = await getOrderInvoiceData(targetOrderId);
+      if (invoice.order.remainingAmount <= 0) {
+        return {
+          ok: true,
+          bookingCode: invoice.order.bookingCode,
+          alreadyPaid: true,
+          message: `Order ${invoice.order.bookingCode} sudah lunas.`,
+        };
+      }
+
+      const selectedQris =
+        paymentMode === "dp"
+          ? invoice.qrisOptions[0] ?? null
+          : invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ??
+            null;
+
+      if (!selectedQris) {
+        return {
+          ok: false,
+          bookingCode: invoice.order.bookingCode,
+          remainingFormatted: formatRupiah(invoice.order.remainingAmount),
+          error:
+            invoice.qrisError ??
+            "QRIS Statis belum diupload admin di Pengaturan Pembayaran.",
+          activePaymentMethods: invoice.activePaymentMethods.map(
+            (m) => `${m.name}: ${m.accountInfo}`
+          ),
+        };
+      }
+
+      if (input.onQrisAttachment) {
+        input.onQrisAttachment({
+          orderId: targetOrderId,
+          imageDataUrl: selectedQris.dataUrl,
+          caption: `QRIS Dinamis ${invoice.order.bookingCode} (${selectedQris.label}) - ${formatRupiah(selectedQris.amount)} (${selectedQris.merchantName})`,
+        });
+      }
+
+      return {
+        ok: true,
+        bookingCode: invoice.order.bookingCode,
+        paymentLabel: selectedQris.label,
+        amountFormatted: formatRupiah(selectedQris.amount),
+        merchantName: selectedQris.merchantName,
+        qrisSent: true,
       };
     }
 

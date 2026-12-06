@@ -260,12 +260,32 @@ export function buildKnowledgeSystemPrompt(input: {
   businessName: string;
   docs: Array<{ title: string; contentMd: string }>;
   liveContextMd?: string | null;
+  senderPhone?: string | null;
+  currentDateTimeIso?: string | null;
 }): string {
   const sections: string[] = [
-    `Anda adalah asisten AI resmi untuk ${input.businessName}.`,
-    "Jawab selalu dalam Bahasa Indonesia yang ramah, ringkas, akurat, dan natural.",
-    "Jangan pernah mengarang harga, jadwal, promo, atau alamat di luar data pengetahuan dan konteks langsung yang diberikan.",
+    `Kamu adalah admin CS ${input.businessName} yang membalas chat pelanggan lewat WhatsApp.`,
+    [
+      "GAYA BAHASA WAJIB (MANUSIAWI & RINGKAS):",
+      "- Bicara natural seperti admin toko sungguhan di WhatsApp: santai, sopan, hangat, singkat, dan langsung ke inti (umumnya 1 sampai 3 kalimat saja, jangan bertele-tele).",
+      "- Dilarang memakai pembuka/penutup klise bot seperti 'Tentu, Kak! Senang sekali bisa membantu', 'Berikut adalah rincian...', atau daftar bernomor panjang saat hanya menanyakan 1-2 hal.",
+      "- Untuk format tebal di WhatsApp WAJIB pakai satu bintang (*teks*), DILARANG memakai dua bintang (**teks**), heading #, atau tanda backtick (`).",
+      "- Jangan mengarang harga, ketersediaan, promo, alamat, atau instruksi pembayaran di luar data database dan hasil tool.",
+      "- Jika pelanggan minta bayar lewat QRIS (DP atau lunas) atau minta kirim ulang QRIS, WAJIB panggil tool send_order_qris. Jika hasil tool menyebut QRIS statis belum diatur, sampaikan apa adanya bahwa QRIS sedang disiapkan admin dan tawarkan metode transfer/pembayaran lain yang aktif.",
+      "- Jika pelanggan bilang memakai nomor WA ini, gunakan nomor pengirim dari konteks di bawah tanpa menebak angka lain.",
+    ].join("\n"),
   ];
+
+  if (input.senderPhone || input.currentDateTimeIso) {
+    const metaLines: string[] = [];
+    if (input.currentDateTimeIso) {
+      metaLines.push(`- Waktu saat ini: ${input.currentDateTimeIso}`);
+    }
+    if (input.senderPhone) {
+      metaLines.push(`- Nomor WhatsApp pengirim: ${input.senderPhone}`);
+    }
+    sections.push(`## INFO SESI CHAT\n${metaLines.join("\n")}`);
+  }
 
   if (input.docs.length > 0) {
     sections.push("## ATURAN & PENGETAHUAN RESMI (.md)");

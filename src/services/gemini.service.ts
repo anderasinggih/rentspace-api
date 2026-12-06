@@ -13,6 +13,7 @@ import { buildLiveRentalContextMarkdown } from "./ai-context.service";
 import {
   executeRentalAiTool,
   RENTAL_AI_FUNCTION_DECLARATIONS,
+  type QrisAttachment,
 } from "./ai-tools.service";
 
 export interface GeminiChatMessage {
@@ -49,6 +50,7 @@ export interface GenerateAiReplyResult {
   failoverCount: number;
   attempts: number;
   createdOrderIds: number[];
+  qrisAttachments: QrisAttachment[];
   toolsUsed: string[];
 }
 
@@ -127,6 +129,7 @@ export async function generateRentalAiReply(input: {
   prompt: string;
   history?: GeminiChatMessage[];
   conversationId?: number | null;
+  senderPhone?: string | null;
   includeLiveContext?: boolean;
   enableTools?: boolean;
 }): Promise<GenerateAiReplyResult> {
@@ -164,6 +167,8 @@ export async function generateRentalAiReply(input: {
     businessName: liveContext.businessName,
     docs: activeDocs,
     liveContextMd: liveContext.contextMd,
+    senderPhone: input.senderPhone ?? null,
+    currentDateTimeIso: new Date().toISOString(),
   });
 
   const historyContents: Content[] = (input.history ?? [])
@@ -183,6 +188,7 @@ export async function generateRentalAiReply(input: {
 
   const modelName = config.modelName;
   const createdOrderIds: number[] = [];
+  const qrisAttachments: QrisAttachment[] = [];
   const toolsUsed: string[] = [];
 
   const execution = await executeWithKeyFailover({
@@ -231,6 +237,16 @@ export async function generateRentalAiReply(input: {
               conversationId: input.conversationId,
               onOrderCreated: (orderId) => {
                 createdOrderIds.push(orderId);
+              },
+              onQrisAttachment: (attachment) => {
+                const exists = qrisAttachments.some(
+                  (item) =>
+                    item.orderId === attachment.orderId &&
+                    item.caption === attachment.caption
+                );
+                if (!exists) {
+                  qrisAttachments.push(attachment);
+                }
               },
             });
             responseParts.push({
@@ -332,6 +348,7 @@ export async function generateRentalAiReply(input: {
     failoverCount: execution.failoverCount,
     attempts: execution.attempts,
     createdOrderIds,
+    qrisAttachments,
     toolsUsed,
   };
 }
