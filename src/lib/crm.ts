@@ -88,7 +88,6 @@ export async function getCustomersOverviewData() {
       address: customer.address,
       email: customer.email,
       phone: customer.phone,
-      nik: customer.nik,
       notes: customer.notes,
       status: customer.status,
       createdAt: customer.createdAt.toISOString(),

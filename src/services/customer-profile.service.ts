@@ -57,7 +57,6 @@ export interface CustomerFullProfileView {
     phone: string;
     email: string;
     address: string;
-    nik: string | null;
     notes: string | null;
     status: "active" | "vip" | "blacklisted";
     createdAt: string;
@@ -297,7 +296,6 @@ export async function getCustomerFullProfile(input: {
           phone: customerRow.phone,
           email: customerRow.email,
           address: customerRow.address,
-          nik: customerRow.nik,
           notes: customerRow.notes,
           status: customerRow.status,
           createdAt: customerRow.createdAt.toISOString(),

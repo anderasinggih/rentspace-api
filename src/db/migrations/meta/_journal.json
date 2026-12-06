@@ -50,6 +50,13 @@
       "when": 1796587659146,
       "tag": "0006_amazing_red_skull",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1796589906346,
+      "tag": "0007_abandoned_starfox",
+      "breakpoints": true
     }
   ]
 }

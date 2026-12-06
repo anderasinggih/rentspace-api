@@ -126,7 +126,6 @@ export function CustomerProfilePage({
   const [crmAddress, setCrmAddress] = useState(
     initialProfile.customer?.address ?? ""
   );
-  const [crmNik, setCrmNik] = useState(initialProfile.customer?.nik ?? "");
   const [crmStatus, setCrmStatus] = useState<"active" | "vip" | "blacklisted">(
     initialProfile.customer?.status ?? "active"
   );
@@ -163,7 +162,6 @@ export function CustomerProfilePage({
         setCrmPhone(payload.profile.customer.phone);
         setCrmEmail(payload.profile.customer.email);
         setCrmAddress(payload.profile.customer.address);
-        setCrmNik(payload.profile.customer.nik ?? "");
         setCrmStatus(payload.profile.customer.status);
         setCrmNotes(payload.profile.customer.notes ?? "");
       }
@@ -301,7 +299,6 @@ export function CustomerProfilePage({
           phone: crmPhone,
           email: crmEmail,
           address: crmAddress,
-          nik: crmNik,
           notes: crmNotes,
           status: crmStatus,
         }),
@@ -639,28 +636,19 @@ export function CustomerProfilePage({
                   placeholder="Alamat lengkap sesuai KTP"
                   className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
                 />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <input
-                    type="text"
-                    value={crmNik}
-                    onChange={(event) => setCrmNik(event.target.value)}
-                    placeholder="NIK (Opsional)"
-                    className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 font-mono text-xs dark:border-zinc-700 dark:bg-black"
-                  />
-                  <select
-                    value={crmStatus}
-                    onChange={(event) =>
-                      setCrmStatus(
-                        event.target.value as "active" | "vip" | "blacklisted"
-                      )
-                    }
-                    className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
-                  >
-                    <option value="active">Aktif</option>
-                    <option value="vip">VIP</option>
-                    <option value="blacklisted">Blacklist</option>
-                  </select>
-                </div>
+                <select
+                  value={crmStatus}
+                  onChange={(event) =>
+                    setCrmStatus(
+                      event.target.value as "active" | "vip" | "blacklisted"
+                    )
+                  }
+                  className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+                >
+                  <option value="active">Aktif</option>
+                  <option value="vip">VIP</option>
+                  <option value="blacklisted">Blacklist</option>
+                </select>
                 <textarea
                   rows={2}
                   value={crmNotes}
@@ -701,13 +689,7 @@ export function CustomerProfilePage({
                   <dt className="text-[10px] text-zinc-500">Email</dt>
                   <dd className="mt-0.5 break-all">{profile.customer.email}</dd>
                 </div>
-                <div>
-                  <dt className="text-[10px] text-zinc-500">NIK</dt>
-                  <dd className="mt-0.5 font-mono">
-                    {profile.customer.nik ?? "-"}
-                  </dd>
-                </div>
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-3">
                   <dt className="text-[10px] text-zinc-500">Alamat Lengkap</dt>
                   <dd className="mt-0.5">{profile.customer.address}</dd>
                 </div>

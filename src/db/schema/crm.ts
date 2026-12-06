@@ -16,7 +16,6 @@ export const customers = mysqlTable("customers", {
   address: text("address").notNull(),
   email: varchar("email", { length: 160 }).notNull(),
   phone: varchar("phone", { length: 20 }).notNull().unique(),
-  nik: varchar("nik", { length: 32 }),
   notes: text("notes"),
   status: mysqlEnum("status", ["active", "vip", "blacklisted"])
     .notNull()

@@ -28,7 +28,6 @@ export interface CustomerRowDto {
   address: string;
   email: string;
   phone: string;
-  nik: string | null;
   notes: string | null;
   status: "active" | "vip" | "blacklisted";
   createdAt: string;
@@ -91,7 +90,6 @@ export function CustomersWorkspace({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
-  const [nik, setNik] = useState("");
   const [notes, setNotes] = useState("");
   const [status, setStatus] = useState<CustomerRowDto["status"]>("active");
   const [saving, setSaving] = useState(false);
@@ -124,7 +122,6 @@ export function CustomersWorkspace({
         item.phone.includes(q) ||
         item.email.toLowerCase().includes(q) ||
         item.address.toLowerCase().includes(q) ||
-        (item.nik ?? "").toLowerCase().includes(q) ||
         (item.notes ?? "").toLowerCase().includes(q) ||
         (item.chatNotes ?? "").toLowerCase().includes(q) ||
         (item.lastOrder?.bookingCode ?? "").toLowerCase().includes(q) ||
@@ -151,7 +148,6 @@ export function CustomersWorkspace({
     setPhone("");
     setEmail("");
     setAddress("");
-    setNik("");
     setNotes("");
     setStatus("active");
     setSheetOpen(true);
@@ -163,7 +159,6 @@ export function CustomersWorkspace({
     setPhone(customer.phone);
     setEmail(customer.email);
     setAddress(customer.address);
-    setNik(customer.nik ?? "");
     setNotes(customer.notes ?? "");
     setStatus(customer.status);
     setSheetOpen(true);
@@ -192,7 +187,6 @@ export function CustomersWorkspace({
           phone,
           email,
           address,
-          nik,
           notes,
           status,
         }),
@@ -600,35 +594,21 @@ export function CustomersWorkspace({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs text-zinc-500 dark:text-zinc-400">
-                NIK (Opsional)
-              </label>
-              <input
-                type="text"
-                value={nik}
-                onChange={(event) => setNik(event.target.value)}
-                placeholder="3302..."
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs text-zinc-500 dark:text-zinc-400">
-                Status CRM
-              </label>
-              <select
-                value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as CustomerRowDto["status"])
-                }
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
-              >
-                <option value="active">Aktif</option>
-                <option value="vip">VIP</option>
-                <option value="blacklisted">Blacklist</option>
-              </select>
-            </div>
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              Status CRM
+            </label>
+            <select
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as CustomerRowDto["status"])
+              }
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            >
+              <option value="active">Aktif</option>
+              <option value="vip">VIP</option>
+              <option value="blacklisted">Blacklist</option>
+            </select>
           </div>
 
           <div className="space-y-1">
