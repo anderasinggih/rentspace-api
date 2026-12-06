@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { customers } from "@/db/schema";
+import { customers, waConversations } from "@/db/schema";
 import { getMysqlErrorMessage, requireApiAdmin } from "@/lib/api-auth";
 import { getCustomersOverviewData } from "@/lib/crm";
 import {
@@ -68,6 +68,14 @@ export async function POST(request: NextRequest) {
         updatedAt: now,
       })
       .$returningId();
+
+    if (body.conversationId) {
+      const convId = assertPositiveInt(body.conversationId, "ID percakapan");
+      await db
+        .update(waConversations)
+        .set({ customerId: inserted.id, updatedAt: now })
+        .where(eq(waConversations.id, convId));
+    }
 
     return NextResponse.json({ ok: true, id: inserted.id }, { status: 201 });
   } catch (error) {

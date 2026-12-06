@@ -119,7 +119,7 @@ export function AppShell({
             ? hideMobileNav
               ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden pb-0 md:pb-[4.5rem] print:pb-0"
               : "flex min-h-0 w-full flex-1 flex-col overflow-hidden pb-16 sm:pb-[4.5rem] print:pb-0"
-            : "mx-auto w-full max-w-6xl flex-1 px-3 pt-4 pb-24 sm:px-5 sm:pt-5 sm:pb-28 lg:px-6 print:px-0 print:pt-0 print:pb-0"
+            : "w-full flex-1 px-3 pt-4 pb-24 sm:px-5 sm:pt-5 sm:pb-28 lg:px-8 print:px-0 print:pt-0 print:pb-0"
         }
       >
         {!fullViewport && (

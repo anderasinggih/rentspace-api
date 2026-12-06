@@ -13,6 +13,9 @@ export const adminUsers = mysqlTable("admin_users", {
   username: varchar("username", { length: 64 }).notNull().unique(),
   displayName: varchar("display_name", { length: 120 }).notNull(),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
+  chatFontSize: mysqlEnum("chat_font_size", ["xs", "sm", "md", "lg"])
+    .notNull()
+    .default("sm"),
   createdAt: datetime("created_at").notNull(),
   updatedAt: datetime("updated_at").notNull(),
 });

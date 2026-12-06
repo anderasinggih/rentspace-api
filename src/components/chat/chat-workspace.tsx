@@ -21,7 +21,9 @@ import {
   StickyNote,
   Tag,
   Trash2,
+  Type,
   UserCheck,
+  UserRound,
   Video,
   Wifi,
   WifiOff,
@@ -45,8 +47,10 @@ import {
   Popover,
   Separator,
 } from "react-aria-components";
+import { CustomerProfileSheet } from "@/components/shared/customer-profile-sheet";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import type { ChatFontSize } from "@/services/admin-preference.service";
 import type { WaBotStatusView } from "@/services/wa-gateway.service";
 import type {
   WaConversationDetailView,
@@ -57,7 +61,6 @@ import type {
 import { getLabelDotClass, getLabelToneClass } from "./chat-label-utils";
 import { ChatLabelsSheet } from "./chat-labels-sheet";
 import { ChatImageLightbox, ChatMediaContent } from "./chat-media-content";
-import { ChatNotesSheet } from "./chat-notes-sheet";
 import { WaConnectionSheet } from "./wa-connection-sheet";
 import { WaFormattedText } from "./wa-formatted-text";
 
@@ -66,7 +69,41 @@ interface ChatWorkspaceProps {
   initialConversations: WaConversationSummaryView[];
   initialDetail: WaConversationDetailView | null;
   initialLabels: WaLabelView[];
+  initialChatFontSize: ChatFontSize;
+  initialOpenThread?: boolean;
 }
+
+const CHAT_FONT_SIZE_OPTIONS: Array<{
+  id: ChatFontSize;
+  label: string;
+  bubbleClass: string;
+  inputClass: string;
+}> = [
+  {
+    id: "xs",
+    label: "Kecil",
+    bubbleClass: "text-[11px] leading-relaxed",
+    inputClass: "text-xs",
+  },
+  {
+    id: "sm",
+    label: "Standar",
+    bubbleClass: "text-[13px] leading-relaxed",
+    inputClass: "text-xs sm:text-sm",
+  },
+  {
+    id: "md",
+    label: "Besar",
+    bubbleClass: "text-[15px] leading-relaxed",
+    inputClass: "text-sm sm:text-base",
+  },
+  {
+    id: "lg",
+    label: "Ekstra",
+    bubbleClass: "text-[17px] leading-relaxed",
+    inputClass: "text-base",
+  },
+];
 
 const SENDER_BADGE: Record<string, string> = {
   ai: "Gemini AI",
@@ -132,14 +169,18 @@ export function ChatWorkspace({
   initialConversations,
   initialDetail,
   initialLabels,
+  initialChatFontSize,
+  initialOpenThread = false,
 }: ChatWorkspaceProps) {
   const [botStatus, setBotStatus] = useState(initialBotStatus);
   const [conversations, setConversations] = useState(initialConversations);
   const [labels, setLabels] = useState(initialLabels);
+  const [chatFontSize, setChatFontSize] =
+    useState<ChatFontSize>(initialChatFontSize);
   const [selectedId, setSelectedId] = useState<number | null>(
     initialDetail?.conversation.id ?? initialConversations[0]?.id ?? null
   );
-  const [mobileShowThread, setMobileShowThread] = useState(false);
+  const [mobileShowThread, setMobileShowThread] = useState(initialOpenThread);
   const [detail, setDetail] = useState<WaConversationDetailView | null>(
     initialDetail
   );
@@ -166,7 +207,7 @@ export function ChatWorkspace({
   const [connectionSheetOpen, setConnectionSheetOpen] = useState(false);
   const [invoiceSheetOpen, setInvoiceSheetOpen] = useState(false);
   const [labelsSheetOpen, setLabelsSheetOpen] = useState(false);
-  const [notesSheetOpen, setNotesSheetOpen] = useState(false);
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string>(
     initialDetail?.customerOrders[0]
       ? String(initialDetail.customerOrders[0].id)
@@ -385,6 +426,63 @@ export function ChatWorkspace({
       return true;
     } finally {
       setTogglingMode(false);
+    }
+  }
+
+  async function handleChangeChatFontSize(nextSize: ChatFontSize) {
+    setChatFontSize(nextSize);
+    const response = await fetch("/api/admin/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chatFontSize: nextSize }),
+    });
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      setNotice({
+        type: "error",
+        text: payload.error ?? "Gagal menyimpan ukuran chat.",
+      });
+      return;
+    }
+    const label =
+      CHAT_FONT_SIZE_OPTIONS.find((item) => item.id === nextSize)?.label ??
+      nextSize;
+    setNotice({
+      type: "ok",
+      text: `Ukuran teks chat diatur ke ${label} (tersimpan untuk akun ini).`,
+    });
+  }
+
+  async function refreshCurrentData() {
+    const listRes = await fetch("/api/whatsapp/conversations", {
+      cache: "no-store",
+    });
+    if (listRes.ok) {
+      const listData = (await listRes.json()) as {
+        conversations?: WaConversationSummaryView[];
+        labels?: WaLabelView[];
+      };
+      if (listData.conversations) {
+        setConversations(listData.conversations);
+      }
+      if (listData.labels) {
+        setLabels(listData.labels);
+      }
+    }
+    if (selectedId) {
+      const detailRes = await fetch(
+        `/api/whatsapp/conversations/${selectedId}`,
+        { cache: "no-store" }
+      );
+      if (detailRes.ok) {
+        const detailData =
+          (await detailRes.json()) as WaConversationDetailView;
+        if ("conversation" in detailData) {
+          setDetail(detailData);
+        }
+      }
     }
   }
 
@@ -735,6 +833,10 @@ export function ChatWorkspace({
     ? detail.messages.filter((msg) => msg.isStarred).length
     : 0;
 
+  const activeFontPreset =
+    CHAT_FONT_SIZE_OPTIONS.find((item) => item.id === chatFontSize) ??
+    CHAT_FONT_SIZE_OPTIONS[1];
+
   const canSendCurrent = Boolean(pendingFile || draftText.trim());
 
   return (
@@ -787,6 +889,47 @@ export function ChatWorkspace({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              <MenuTrigger>
+                <Button
+                  aria-label="Atur ukuran teks chat"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-zinc-200 text-zinc-700 hover:bg-zinc-100 focus:outline-none dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                >
+                  <Type className="h-3.5 w-3.5" />
+                </Button>
+                <Popover
+                  placement="bottom end"
+                  offset={8}
+                  className="z-50 w-44 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e]"
+                >
+                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                    Ukuran Chat (Akun Ini)
+                  </p>
+                  <Menu
+                    onAction={(key) => {
+                      void handleChangeChatFontSize(String(key) as ChatFontSize);
+                    }}
+                    className="outline-none"
+                  >
+                    {CHAT_FONT_SIZE_OPTIONS.map((opt) => (
+                      <MenuItem
+                        key={opt.id}
+                        id={opt.id}
+                        className={
+                          chatFontSize === opt.id
+                            ? "flex cursor-pointer items-center justify-between rounded-xl bg-zinc-100 px-3 py-2 text-xs font-semibold text-[#007aff] outline-none dark:bg-zinc-800 dark:text-[#0a84ff]"
+                            : "flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                        }
+                      >
+                        <span>{opt.label}</span>
+                        {chatFontSize === opt.id && (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        )}
+                      </MenuItem>
+                    ))}
+                  </Menu>
+                </Popover>
+              </MenuTrigger>
+
               <Button
                 type="button"
                 onPress={() => setLabelsSheetOpen(true)}
@@ -990,8 +1133,8 @@ export function ChatWorkspace({
                   </Button>
                   <button
                     type="button"
-                    onClick={() => setNotesSheetOpen(true)}
-                    className="flex min-w-0 cursor-pointer items-center gap-2.5 text-left"
+                    onClick={() => setProfileSheetOpen(true)}
+                    className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
                   >
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-200">
                       {getInitial(activeName)}
@@ -1023,6 +1166,33 @@ export function ChatWorkspace({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    type="button"
+                    isDisabled={togglingMode}
+                    onPress={() => {
+                      const nextPin = !detail.conversation.isPinned;
+                      void patchConversation(
+                        detail.conversation.id,
+                        { isPinned: nextPin },
+                        nextPin ? "Chat disematkan." : "Pin dilepas."
+                      );
+                    }}
+                    aria-label={
+                      detail.conversation.isPinned ? "Lepas pin chat" : "Pin chat"
+                    }
+                    className={
+                      detail.conversation.isPinned
+                        ? "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-[#007aff]/40 bg-[#007aff]/10 text-[#007aff] dark:border-[#0a84ff]/40 dark:bg-[#0a84ff]/15 dark:text-[#0a84ff]"
+                        : "hidden h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 sm:inline-flex"
+                    }
+                  >
+                    {detail.conversation.isPinned ? (
+                      <PinOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Pin className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+
                   {detail.conversation.mode === "ai_auto" ? (
                     <Button
                       type="button"
@@ -1082,7 +1252,7 @@ export function ChatWorkspace({
                           } else if (action === "labels") {
                             setLabelsSheetOpen(true);
                           } else if (action === "notes") {
-                            setNotesSheetOpen(true);
+                            setProfileSheetOpen(true);
                           } else if (action === "starred") {
                             setShowStarredOnly((prev) => !prev);
                           } else if (action === "invoice") {
@@ -1105,6 +1275,10 @@ export function ChatWorkspace({
                                 setMobileShowThread(false);
                               }
                             });
+                          } else if (action.startsWith("font:")) {
+                            void handleChangeChatFontSize(
+                              action.slice(5) as ChatFontSize
+                            );
                           }
                         }}
                         className="outline-none"
@@ -1137,8 +1311,8 @@ export function ChatWorkspace({
                           id="notes"
                           className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
                         >
-                          <StickyNote className="h-3.5 w-3.5 shrink-0" />
-                          <span>Catatan & Info CRM</span>
+                          <UserRound className="h-3.5 w-3.5 shrink-0" />
+                          <span>Profil, Media & CRM</span>
                         </MenuItem>
 
                         <MenuItem
@@ -1180,6 +1354,27 @@ export function ChatWorkspace({
                           <MailWarning className="h-3.5 w-3.5 shrink-0" />
                           <span>Tandai Belum Dibaca</span>
                         </MenuItem>
+
+                        <Separator className="my-1 h-px bg-zinc-200 dark:bg-zinc-800" />
+                        {CHAT_FONT_SIZE_OPTIONS.map((opt) => (
+                          <MenuItem
+                            key={`font:${opt.id}`}
+                            id={`font:${opt.id}`}
+                            className={
+                              chatFontSize === opt.id
+                                ? "flex cursor-pointer items-center justify-between rounded-xl bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-[#007aff] outline-none dark:bg-zinc-800 dark:text-[#0a84ff]"
+                                : "flex cursor-pointer items-center justify-between rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-700 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-300 dark:data-[focused]:bg-zinc-800"
+                            }
+                          >
+                            <span className="inline-flex items-center gap-2">
+                              <Type className="h-3 w-3 shrink-0" />
+                              <span>Teks {opt.label}</span>
+                            </span>
+                            {chatFontSize === opt.id && (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
+                          </MenuItem>
+                        ))}
                       </Menu>
                     </Popover>
                   </MenuTrigger>
@@ -1189,7 +1384,7 @@ export function ChatWorkspace({
               {detail.conversation.adminNotes && (
                 <button
                   type="button"
-                  onClick={() => setNotesSheetOpen(true)}
+                  onClick={() => setProfileSheetOpen(true)}
                   className="flex w-full cursor-pointer items-center gap-2 border-b border-zinc-200 bg-amber-500/8 px-3.5 py-1.5 text-left text-[11px] text-amber-800 transition-colors hover:bg-amber-500/12 dark:border-zinc-800/80 dark:bg-[#1c1c1e] dark:text-amber-300 sm:px-5"
                 >
                   <StickyNote className="h-3.5 w-3.5 shrink-0" />
@@ -1282,8 +1477,8 @@ export function ChatWorkspace({
                           <div
                             className={
                               isOutbound
-                                ? "max-w-[82%] rounded-2xl rounded-br-sm bg-[#007aff] px-3.5 py-2 text-[13px] text-white dark:bg-[#0a84ff] sm:max-w-lg"
-                                : "max-w-[82%] rounded-2xl rounded-bl-sm border border-zinc-200 bg-white px-3.5 py-2 text-[13px] text-zinc-900 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100 sm:max-w-lg"
+                                ? `max-w-[82%] rounded-2xl rounded-br-sm bg-[#007aff] px-3.5 py-2 text-white dark:bg-[#0a84ff] sm:max-w-xl ${activeFontPreset.bubbleClass}`
+                                : `max-w-[82%] rounded-2xl rounded-bl-sm border border-zinc-200 bg-white px-3.5 py-2 text-zinc-900 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100 sm:max-w-xl ${activeFontPreset.bubbleClass}`
                             }
                           >
                             {isOutbound && SENDER_BADGE[msg.senderType] && (
@@ -1568,7 +1763,7 @@ export function ChatWorkspace({
                           ? "Tambah keterangan (opsional)..."
                           : "Tulis pesan, paste gambar, atau /validate..."
                       }
-                      className="flex-1 rounded-full border border-zinc-300 bg-[#f5f5f7] px-4 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:text-sm"
+                      className={`flex-1 rounded-full border border-zinc-300 bg-[#f5f5f7] px-4 py-2 focus:border-[#007aff] focus:outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] ${activeFontPreset.inputClass}`}
                     />
 
                     {canSendCurrent ? (
@@ -1645,15 +1840,19 @@ export function ChatWorkspace({
         onNotify={(type, text) => setNotice({ type, text })}
       />
 
-      <ChatNotesSheet
-        isOpen={notesSheetOpen}
-        onOpenChange={setNotesSheetOpen}
-        detail={detail}
-        onSaved={(nextDetail, nextConversations) => {
-          setDetail(nextDetail);
-          setConversations(nextConversations);
+      <CustomerProfileSheet
+        isOpen={profileSheetOpen}
+        onOpenChange={setProfileSheetOpen}
+        conversationId={detail?.conversation.id ?? null}
+        context="chat"
+        onJumpToMessage={(messageId) => {
+          setShowStarredOnly(false);
+          setTimeout(() => scrollToMessage(messageId), 80);
         }}
-        onNotify={(type, text) => setNotice({ type, text })}
+        onOpenLabelsManager={() => setLabelsSheetOpen(true)}
+        onDataChanged={() => {
+          void refreshCurrentData();
+        }}
       />
 
       <FormSheet

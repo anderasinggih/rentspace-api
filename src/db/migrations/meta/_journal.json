@@ -29,6 +29,13 @@
       "when": 1796583168334,
       "tag": "0003_zippy_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1796583632064,
+      "tag": "0004_right_moon_knight",
+      "breakpoints": true
     }
   ]
 }

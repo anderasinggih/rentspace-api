@@ -1,8 +1,9 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, UserRound } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
+import { CustomerProfileSheet } from "@/components/shared/customer-profile-sheet";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatRupiah } from "@/lib/format";
 
@@ -37,6 +38,9 @@ export function CustomersWorkspace({
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [profileCustomerId, setProfileCustomerId] = useState<number | null>(
+    null
+  );
   const [editingId, setEditingId] = useState<number | null>(null);
   const [fullNameKtp, setFullNameKtp] = useState("");
   const [phone, setPhone] = useState("");
@@ -209,9 +213,13 @@ export function CustomersWorkspace({
               key={customer.id}
               className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="min-w-0 space-y-0.5">
+              <button
+                type="button"
+                onClick={() => setProfileCustomerId(customer.id)}
+                className="min-w-0 flex-1 cursor-pointer space-y-0.5 text-left"
+              >
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold">
+                  <p className="text-sm font-semibold hover:text-[#007aff] dark:hover:text-[#0a84ff]">
                     {customer.fullNameKtp}
                   </p>
                   <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
@@ -229,9 +237,17 @@ export function CustomersWorkspace({
                   {formatRupiah(customer.totalSpent)}
                   {customer.notes ? ` · ${customer.notes}` : ""}
                 </p>
-              </div>
+              </button>
 
               <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  onPress={() => setProfileCustomerId(customer.id)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  <UserRound className="h-3.5 w-3.5" />
+                  <span>Profil</span>
+                </Button>
                 <Button
                   type="button"
                   onPress={() => openEdit(customer)}
@@ -256,6 +272,20 @@ export function CustomersWorkspace({
           )}
         </div>
       </div>
+
+      <CustomerProfileSheet
+        isOpen={profileCustomerId !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setProfileCustomerId(null);
+          }
+        }}
+        customerId={profileCustomerId}
+        context="crm"
+        onDataChanged={() => {
+          void refresh();
+        }}
+      />
 
       <FormSheet
         isOpen={sheetOpen}

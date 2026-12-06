@@ -1,0 +1,1 @@
+ALTER TABLE `admin_users` ADD `chat_font_size` enum('xs','sm','md','lg') DEFAULT 'sm' NOT NULL;

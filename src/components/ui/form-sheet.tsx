@@ -15,6 +15,7 @@ interface FormSheetProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   subtitle?: string;
+  size?: "md" | "lg";
   children: ReactNode;
 }
 
@@ -23,8 +24,11 @@ export function FormSheet({
   onOpenChange,
   title,
   subtitle,
+  size = "md",
   children,
 }: FormSheetProps) {
+  const widthClass = size === "lg" ? "max-w-2xl" : "max-w-lg";
+
   return (
     <ModalOverlay
       isOpen={isOpen}
@@ -32,7 +36,9 @@ export function FormSheet({
       isDismissable
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
-      <Modal className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-4 shadow-2xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-5">
+      <Modal
+        className={`w-full ${widthClass} max-h-[90vh] overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-4 shadow-2xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-5`}
+      >
         <Dialog className="outline-none space-y-4">
           {({ close }) => (
             <>
