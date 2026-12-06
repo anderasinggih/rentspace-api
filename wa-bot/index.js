@@ -295,6 +295,43 @@ app.post("/logout", async (_req, res) => {
   }
 });
 
+function scheduleReconnect(delayMs = 3000) {
+  if (reconnectTimer) {
+    return;
+  }
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    void startSocket().catch((error) => {
+      connectionStatus = "close";
+      console.error(
+        "[RentalPlus WA Bot] Gagal reconnect WhatsApp:",
+        error instanceof Error ? error.message : String(error)
+      );
+      scheduleReconnect(5000);
+    });
+  }, delayMs);
+}
+
+process.on("unhandledRejection", (reason) => {
+  console.error(
+    "[RentalPlus WA Bot] Unhandled rejection:",
+    reason instanceof Error ? reason.message : String(reason)
+  );
+  if (connectionStatus === "close") {
+    scheduleReconnect(3000);
+  }
+});
+
+process.on("uncaughtException", (error) => {
+  console.error(
+    "[RentalPlus WA Bot] Uncaught exception:",
+    error instanceof Error ? error.message : String(error)
+  );
+  if (connectionStatus === "close") {
+    scheduleReconnect(3000);
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`[RentalPlus WA Bot] HTTP gateway aktif di port ${PORT}`);
   void startSocket().catch((error) => {
@@ -303,5 +340,6 @@ app.listen(PORT, () => {
       "[RentalPlus WA Bot] Gagal memulai koneksi WhatsApp:",
       error instanceof Error ? error.message : String(error)
     );
+    scheduleReconnect(5000);
   });
 });
