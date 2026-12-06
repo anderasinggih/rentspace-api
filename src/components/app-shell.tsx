@@ -49,7 +49,7 @@ const SECONDARY_ITEMS = [
   { href: "/promos", label: "Promo", icon: Tag },
   { href: "/finance", label: "Keuangan", icon: Wallet },
   { href: "/ai", label: "AI & Rules .md", icon: Bot },
-  { href: "/settings", label: "Pengaturan", icon: Settings },
+  { href: "/settings/general", label: "Pengaturan", icon: Settings },
 ] as const;
 
 export function AppShell({
@@ -63,9 +63,10 @@ export function AppShell({
   const router = useRouter();
   const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
 
-  const isSecondaryActive = SECONDARY_ITEMS.some((item) =>
-    pathname.startsWith(item.href)
-  );
+  const isSecondaryActive = SECONDARY_ITEMS.some((item) => {
+    const base = item.href.startsWith("/settings") ? "/settings" : item.href;
+    return pathname.startsWith(base);
+  });
 
   async function handleToggleTheme() {
     const nextTheme = theme === "dark" ? "light" : "dark";
@@ -159,7 +160,10 @@ export function AppShell({
               >
                 {SECONDARY_ITEMS.map((item) => {
                   const Icon = item.icon;
-                  const active = pathname.startsWith(item.href);
+                  const base = item.href.startsWith("/settings")
+                    ? "/settings"
+                    : item.href;
+                  const active = pathname.startsWith(base);
                   return (
                     <MenuItem
                       key={item.href}

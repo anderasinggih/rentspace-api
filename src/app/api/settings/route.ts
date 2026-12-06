@@ -7,6 +7,51 @@ import {
 } from "@/lib/settings";
 import { assertNonEmpty, assertPhone08 } from "@/lib/validation";
 
+async function saveOneSetting(
+  settingKey: string,
+  rawValue: string
+): Promise<void> {
+  const catalogMatch = SETTING_CATALOG.find(
+    (entry) => entry.settingKey === settingKey
+  );
+  if (!catalogMatch) {
+    throw new Error(`Pengaturan "${settingKey}" tidak dikenali.`);
+  }
+
+  if (settingKey === "business_phone") {
+    assertPhone08(rawValue, "Nomor WhatsApp Admin");
+  }
+  if (
+    settingKey === "default_theme" &&
+    rawValue !== "dark" &&
+    rawValue !== "light"
+  ) {
+    throw new Error("Tema default harus bernilai 'dark' atau 'light'.");
+  }
+  if (
+    catalogMatch.valueType === "number" &&
+    (!Number.isFinite(Number(rawValue)) || Number(rawValue) < 0)
+  ) {
+    throw new Error(`${catalogMatch.label} harus berupa angka >= 0.`);
+  }
+  if (
+    catalogMatch.valueType === "boolean" &&
+    rawValue !== "1" &&
+    rawValue !== "0"
+  ) {
+    throw new Error(`${catalogMatch.label} tidak valid.`);
+  }
+
+  await upsertSetting({
+    settingKey: catalogMatch.settingKey,
+    settingGroup: catalogMatch.settingGroup,
+    label: catalogMatch.label,
+    value: rawValue,
+    valueType: catalogMatch.valueType,
+    isEncrypted: catalogMatch.isEncrypted,
+  });
+}
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) {
@@ -30,56 +75,18 @@ export async function PUT(request: NextRequest) {
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const settingKey = assertNonEmpty(body.settingKey, "Kunci pengaturan");
-    const rawValue = assertNonEmpty(body.value, "Nilai pengaturan");
 
-    if (settingKey === "business_phone") {
-      assertPhone08(rawValue, "Nomor WhatsApp Admin");
-    }
-
-    if (settingKey === "default_theme" && rawValue !== "dark" && rawValue !== "light") {
-      return NextResponse.json(
-        { error: "Tema default harus bernilai 'dark' atau 'light'." },
-        { status: 400 }
-      );
-    }
-
-    const catalogMatch = SETTING_CATALOG.find(
-      (entry) => entry.settingKey === settingKey
-    );
-
-    if (catalogMatch) {
-      await upsertSetting({
-        settingKey: catalogMatch.settingKey,
-        settingGroup: catalogMatch.settingGroup,
-        label: catalogMatch.label,
-        value: rawValue,
-        valueType: catalogMatch.valueType,
-        isEncrypted: catalogMatch.isEncrypted,
-      });
-    } else {
-      const settingGroup = assertNonEmpty(body.settingGroup, "Grup pengaturan");
-      const label = assertNonEmpty(body.label, "Label pengaturan");
-      const valueType = assertNonEmpty(body.valueType, "Tipe nilai") as
-        | "string"
-        | "number"
-        | "boolean"
-        | "json"
-        | "secret";
-      if (!["string", "number", "boolean", "json", "secret"].includes(valueType)) {
-        return NextResponse.json(
-          { error: "Tipe nilai pengaturan tidak valid." },
-          { status: 400 }
-        );
+    if (Array.isArray(body.entries)) {
+      for (const entry of body.entries) {
+        const record = entry as Record<string, unknown>;
+        const key = assertNonEmpty(record.settingKey, "Kunci pengaturan");
+        const val = assertNonEmpty(record.value, "Nilai pengaturan");
+        await saveOneSetting(key, val);
       }
-      await upsertSetting({
-        settingKey,
-        settingGroup,
-        label,
-        value: rawValue,
-        valueType,
-        isEncrypted: Boolean(body.isEncrypted) || valueType === "secret",
-      });
+    } else {
+      const settingKey = assertNonEmpty(body.settingKey, "Kunci pengaturan");
+      const rawValue = assertNonEmpty(body.value, "Nilai pengaturan");
+      await saveOneSetting(settingKey, rawValue);
     }
 
     const items = await listSettingsWithCatalog();

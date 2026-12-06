@@ -2,16 +2,13 @@ import { asc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { paymentMethods } from "@/db/schema";
-import { getAdminSession } from "@/lib/auth";
+import { getMysqlErrorMessage, requireApiAdmin } from "@/lib/api-auth";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 
 export async function GET() {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Sesi admin tidak valid." },
-      { status: 401 }
-    );
+  const { errorResponse } = await requireApiAdmin();
+  if (errorResponse) {
+    return errorResponse;
   }
 
   const methods = await db
@@ -22,28 +19,71 @@ export async function GET() {
   return NextResponse.json({ methods });
 }
 
-export async function PATCH(request: NextRequest) {
-  const session = await getAdminSession();
-  if (!session) {
+export async function POST(request: NextRequest) {
+  const { errorResponse } = await requireApiAdmin();
+  if (errorResponse) {
+    return errorResponse;
+  }
+
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const name = assertNonEmpty(body.name, "Nama metode pembayaran");
+    const accountInfo = assertNonEmpty(body.accountInfo, "Informasi rekening/instruksi");
+    const code = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+    if (!code) {
+      return NextResponse.json(
+        { error: "Nama metode tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await db.select().from(paymentMethods);
+    await db.insert(paymentMethods).values({
+      code,
+      name,
+      accountInfo,
+      isActive: body.isActive !== false,
+      sortOrder: existing.length + 1,
+    });
+
+    const methods = await db
+      .select()
+      .from(paymentMethods)
+      .orderBy(asc(paymentMethods.sortOrder));
+
+    return NextResponse.json({ ok: true, methods }, { status: 201 });
+  } catch (error) {
     return NextResponse.json(
-      { error: "Sesi admin tidak valid." },
-      { status: 401 }
+      { error: getMysqlErrorMessage(error, "Gagal menambah metode pembayaran.") },
+      { status: 400 }
     );
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { errorResponse } = await requireApiAdmin();
+  if (errorResponse) {
+    return errorResponse;
   }
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const id = assertPositiveInt(body.id, "ID metode pembayaran");
     const name = assertNonEmpty(body.name, "Nama metode");
-    const accountInfo = assertNonEmpty(body.accountInfo, "Informasi rekening/instruksi");
-    const isActive = Boolean(body.isActive);
+    const accountInfo = assertNonEmpty(
+      body.accountInfo,
+      "Informasi rekening/instruksi"
+    );
 
     await db
       .update(paymentMethods)
       .set({
         name,
         accountInfo,
-        isActive,
+        isActive: Boolean(body.isActive),
       })
       .where(eq(paymentMethods.id, id));
 
@@ -54,8 +94,9 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ ok: true, methods });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Gagal memperbarui metode pembayaran.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: getMysqlErrorMessage(error, "Gagal memperbarui metode pembayaran.") },
+      { status: 400 }
+    );
   }
 }
