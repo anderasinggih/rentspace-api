@@ -1,0 +1,158 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getMysqlErrorMessage, requireApiAdmin } from "@/lib/api-auth";
+import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import {
+  createOrder,
+  listOrdersWithRelations,
+  updateOrder,
+} from "@/services/order.service";
+
+function parseDate(value: unknown, label: string): Date {
+  const raw = assertNonEmpty(value, label);
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`${label} tidak valid.`);
+  }
+  return date;
+}
+
+function parseUnitIds(value: unknown): number[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error("Minimal 1 unit wajib dipilih.");
+  }
+  return value.map((id) => assertPositiveInt(id, "Unit"));
+}
+
+function parseNonNegativeInt(value: unknown, label: string): number {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    return 0;
+  }
+  const parsed = Number.parseInt(String(value), 10);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`${label} harus berupa bilangan bulat >= 0.`);
+  }
+  return parsed;
+}
+
+export async function GET() {
+  const { errorResponse } = await requireApiAdmin();
+  if (errorResponse) {
+    return errorResponse;
+  }
+
+  const data = await listOrdersWithRelations();
+  return NextResponse.json(data);
+}
+
+export async function POST(request: NextRequest) {
+  const { session, errorResponse } = await requireApiAdmin();
+  if (errorResponse) {
+    return errorResponse;
+  }
+
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const customerId = assertPositiveInt(body.customerId, "Penyewa");
+    const branchId = assertPositiveInt(body.branchId, "Cabang");
+    const unitIds = parseUnitIds(body.unitIds);
+    const startAt = parseDate(body.startAt, "Waktu mulai");
+    const endAt = parseDate(body.endAt, "Waktu selesai");
+    const extraFeeAmount = parseNonNegativeInt(
+      body.extraFeeAmount,
+      "Biaya tambahan"
+    );
+    const promoCode =
+      typeof body.promoCode === "string" && body.promoCode.trim().length > 0
+        ? body.promoCode.trim()
+        : null;
+    const notes =
+      typeof body.notes === "string" && body.notes.trim().length > 0
+        ? body.notes.trim()
+        : null;
+
+    const created = await createOrder({
+      customerId,
+      branchId,
+      unitIds,
+      startAt,
+      endAt,
+      source: "admin",
+      promoCode,
+      extraFeeAmount,
+      notes,
+      actorType: "admin",
+      actorName: session.displayName,
+    });
+
+    return NextResponse.json({ ok: true, ...created }, { status: 201 });
+  } catch (error) {
+    return NextResponse.json(
+      { error: getMysqlErrorMessage(error, "Gagal membuat transaksi.") },
+      { status: 400 }
+    );
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { session, errorResponse } = await requireApiAdmin();
+  if (errorResponse) {
+    return errorResponse;
+  }
+
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const orderId = assertPositiveInt(body.id, "ID transaksi");
+    const customerId = assertPositiveInt(body.customerId, "Penyewa");
+    const branchId = assertPositiveInt(body.branchId, "Cabang");
+    const unitIds = parseUnitIds(body.unitIds);
+    const startAt = parseDate(body.startAt, "Waktu mulai");
+    const endAt = parseDate(body.endAt, "Waktu selesai");
+    const extraFeeAmount = parseNonNegativeInt(
+      body.extraFeeAmount,
+      "Biaya tambahan"
+    );
+    const penaltyAmount = parseNonNegativeInt(body.penaltyAmount, "Denda");
+    const promoAction = (body.promoAction ?? "keep") as
+      | "keep"
+      | "apply"
+      | "remove";
+
+    if (!["keep", "apply", "remove"].includes(promoAction)) {
+      return NextResponse.json(
+        { error: "Aksi promo tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const promoCode =
+      typeof body.promoCode === "string" && body.promoCode.trim().length > 0
+        ? body.promoCode.trim()
+        : null;
+    const notes =
+      typeof body.notes === "string" && body.notes.trim().length > 0
+        ? body.notes.trim()
+        : null;
+
+    await updateOrder({
+      orderId,
+      customerId,
+      branchId,
+      unitIds,
+      startAt,
+      endAt,
+      promoAction,
+      promoCode,
+      extraFeeAmount,
+      penaltyAmount,
+      notes,
+      actorName: session.displayName,
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return NextResponse.json(
+      { error: getMysqlErrorMessage(error, "Gagal mengedit transaksi.") },
+      { status: 400 }
+    );
+  }
+}
