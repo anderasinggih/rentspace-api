@@ -141,6 +141,11 @@ export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
           type: "string",
           description: "Opsional kode voucher promo bila pelanggan memakainya.",
         },
+        payOnPickup: {
+          type: "boolean",
+          description:
+            "Set true jika penyewa memilih bayar saat pengambilan unit / di tempat, agar bot tidak mengirim QRIS terlebih dahulu.",
+        },
         notes: {
           type: "string",
           description: "Opsional catatan tambahan dari pelanggan.",
@@ -627,6 +632,15 @@ export async function executeRentalAiTool(input: {
           ? input.args.promoCode.trim().toUpperCase()
           : null;
 
+      const payOnPickup = input.args.payOnPickup === true;
+      const rawNotes =
+        typeof input.args.notes === "string" ? input.args.notes.trim() : "";
+      const finalNotes = payOnPickup
+        ? rawNotes
+          ? `${rawNotes} · Bayar saat pengambilan unit`
+          : "Bayar saat pengambilan unit"
+        : rawNotes || null;
+
       const created = await createOrder({
         customerId: customer.id,
         branchId: branch.id,
@@ -635,8 +649,7 @@ export async function executeRentalAiTool(input: {
         endAt,
         source: "whatsapp",
         promoCode,
-        notes:
-          typeof input.args.notes === "string" ? input.args.notes.trim() : null,
+        notes: finalNotes,
         actorType: "ai",
         actorName: "Gemini AI WhatsApp",
       });
@@ -649,8 +662,10 @@ export async function executeRentalAiTool(input: {
         created.id,
         input.requestOrigin
       );
-      const defaultQris =
-        invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ?? null;
+      const defaultQris = payOnPickup
+        ? null
+        : (invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ??
+          null);
 
       if (defaultQris && input.onQrisAttachment) {
         input.onQrisAttachment({
@@ -666,10 +681,13 @@ export async function executeRentalAiTool(input: {
         bookingCode: created.bookingCode,
         totalAmount: invoice.order.totalAmount,
         totalFormatted: formatRupiah(invoice.order.totalAmount),
+        payOnPickup,
         hasDynamicQris: Boolean(defaultQris),
-        qrisStatusMessage: defaultQris
-          ? "Gambar QRIS Dinamis sudah otomatis ikut terkirim setelah balasan ini. JANGAN memanggil send_order_qris lagi kecuali pelanggan secara khusus meminta nominal DP saja."
-          : (invoice.qrisError ?? "QRIS Statis belum diupload admin."),
+        qrisStatusMessage: payOnPickup
+          ? "Penyewa memilih bayar saat pengambilan unit. QRIS tidak dikirim otomatis; jangan panggil send_order_qris kecuali penyewa minta."
+          : defaultQris
+            ? "Gambar QRIS Dinamis sudah otomatis ikut terkirim setelah balasan ini. JANGAN memanggil send_order_qris lagi kecuali pelanggan secara khusus meminta nominal DP saja."
+            : (invoice.qrisError ?? "QRIS Statis belum diupload admin."),
         activePaymentMethods: invoice.activePaymentMethods.map(
           (m) => `${m.name}: ${m.accountInfo}`
         ),

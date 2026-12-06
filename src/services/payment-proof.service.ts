@@ -265,36 +265,28 @@ export async function processIncomingPaymentProofOcr(input: {
   const groupLines: string[] = [];
   if (heldByFraudRisk) {
     groupLines.push(
-      `🚨 *SUSPECT EDIT — Tahan Validasi (Skor ${fraudResult.score}/100)*`,
-      `\`${input.order.bookingCode}\` · ${input.order.customer.fullNameKtp} (${input.order.customer.phone})`,
-      "",
-      `💰 Terbaca *${parsed.amount !== null ? formatRupiah(parsed.amount) : "-"}* / Sisa *${formatRupiah(remainingAmount)}*`,
-      `🔖 ID: \`${parsed.referenceId ?? "-"}\` · 🕒 ${parsed.timestampRaw ?? "-"}`,
-      `🏪 Tujuan: ${detectedMerchantLabel}`,
-      "",
-      ...fraudResult.flags.map((flag) => `• ${flag.reason} (+${flag.weight})`),
-      "",
-      `_Jangan langsung percaya SS — cek mutasi rekening lalu balas /validate jika uang benar masuk_`
+      `🚨 *Suspect Edit — Tahan Validasi* — \`${input.order.bookingCode}\``,
+      `${input.order.customer.fullNameKtp} (${input.order.customer.phone})`,
+      `Terbaca *${parsed.amount !== null ? formatRupiah(parsed.amount) : "-"}* / Sisa *${formatRupiah(remainingAmount)}* · Risk ${fraudResult.score}/100`,
+      `Ref: \`${parsed.referenceId ?? "-"}\` · ${parsed.timestampRaw ?? "-"} · ${detectedMerchantLabel}`,
+      ...fraudResult.flags.map((flag) => `- ${flag.reason} (+${flag.weight})`),
+      `_Cek mutasi rekening dulu, balas /validate jika dana benar masuk_`
     );
   } else if (heldByMaxAmount) {
     groupLines.push(
-      `🛡️ *Nominal Di Atas Batas Auto (${formatRupiah(maxAutoAmount)})*`,
-      `\`${input.order.bookingCode}\` · ${input.order.customer.fullNameKtp} (${input.order.customer.phone})`,
-      "",
-      `💰 Terbaca *${parsed.amount !== null ? formatRupiah(parsed.amount) : "-"}* / Sisa *${formatRupiah(remainingAmount)}*`,
-      `🔖 ID: \`${parsed.referenceId ?? "-"}\` · 🕒 ${parsed.timestampRaw ?? "-"}`,
-      `🏪 Tujuan: ${detectedMerchantLabel} · 🛡️ Risk: ${fraudResult.score}/100`,
+      `🛡️ *Perlu Cek Manual (> ${formatRupiah(maxAutoAmount)})* — \`${input.order.bookingCode}\``,
+      `${input.order.customer.fullNameKtp} (${input.order.customer.phone})`,
+      `Terbaca *${parsed.amount !== null ? formatRupiah(parsed.amount) : "-"}* / Sisa *${formatRupiah(remainingAmount)}* · Risk ${fraudResult.score}/100`,
+      `Ref: \`${parsed.referenceId ?? "-"}\` · ${parsed.timestampRaw ?? "-"} · ${detectedMerchantLabel}`,
       `_Cek mutasi lalu balas /validate di chat pelanggan_`
     );
   } else {
     const headerIcon = autoValidated ? "✅" : evaluation.isValid ? "🧾" : "⚠️";
     groupLines.push(
-      `${headerIcon} *OCR Bukti Transfer — ${verdictLabelId(evaluation.verdict)}*`,
-      `\`${input.order.bookingCode}\` · ${input.order.customer.fullNameKtp} (${input.order.customer.phone})`,
-      "",
-      `💰 Terbaca *${parsed.amount !== null ? formatRupiah(parsed.amount) : "-"}* / Sisa *${formatRupiah(remainingAmount)}*`,
-      `🔖 ID: \`${parsed.referenceId ?? "-"}\` · 🕒 ${parsed.timestampRaw ?? "-"}`,
-      `🏪 Tujuan: ${detectedMerchantLabel} · 🛡️ Risk: ${fraudResult.score}/100`,
+      `${headerIcon} *Bukti Transfer (${verdictLabelId(evaluation.verdict)})* — \`${input.order.bookingCode}\``,
+      `${input.order.customer.fullNameKtp} (${input.order.customer.phone})`,
+      `Terbaca *${parsed.amount !== null ? formatRupiah(parsed.amount) : "-"}* / Sisa *${formatRupiah(remainingAmount)}* · Risk ${fraudResult.score}/100`,
+      `Ref: \`${parsed.referenceId ?? "-"}\` · ${parsed.timestampRaw ?? "-"} · ${detectedMerchantLabel}`,
       autoValidated
         ? `_Otomatis tervalidasi oleh OCR_`
         : evaluation.isValid

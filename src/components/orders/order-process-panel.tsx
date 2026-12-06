@@ -289,7 +289,7 @@ export function OrderProcessPanel({
             </Button>
           </form>
 
-          {statusCode === "paid" && (
+          {(statusCode === "paid" || statusCode === "pending") && (
             <div className="rounded-xl border border-zinc-200 p-3.5 space-y-2.5 dark:border-zinc-800">
               <p className="text-xs font-semibold">
                 2. Serah Terima Unit ke Penyewa

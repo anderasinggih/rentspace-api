@@ -198,9 +198,9 @@ export async function handoverUnitProcess(input: {
     if (!order) {
       throw new Error("Transaksi tidak ditemukan.");
     }
-    if (order.status.code !== "paid") {
+    if (order.status.code !== "paid" && order.status.code !== "pending") {
       throw new Error(
-        `Serah terima unit hanya dapat dilakukan saat status 'paid' (saat ini: ${order.status.code}).`
+        `Serah terima unit hanya dapat dilakukan saat status 'pending' atau 'paid' (saat ini: ${order.status.code}).`
       );
     }
 

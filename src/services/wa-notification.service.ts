@@ -79,28 +79,31 @@ export async function notifyOrderLifecycleEvent(input: {
     if (input.event === "order_created") {
       title =
         order.source === "whatsapp"
-          ? "🆕 *Pesanan Baru (WA AI)*"
+          ? "🆕 *Pesanan Baru (WA)*"
           : "🆕 *Pesanan Baru (Admin)*";
       detailLines.push(
-        `📅 ${formatDateTimeId(order.startAt)} – ${formatDateTimeId(order.endAt)}`,
-        `💰 Total *${formatRupiah(order.totalAmount)}*`
+        `Jadwal: ${formatDateTimeId(order.startAt)} - ${formatDateTimeId(order.endAt)}`,
+        `Total: *${formatRupiah(order.totalAmount)}* · ${order.status.label}`
       );
+      if (order.notes?.trim()) {
+        detailLines.push(`Catatan: ${order.notes.trim()}`);
+      }
     } else if (input.event === "order_rescheduled") {
       title = "🗓️ *Jadwal Diubah*";
       detailLines.push(
-        `📅 Baru: ${formatDateTimeId(order.startAt)} – ${formatDateTimeId(order.endAt)}`,
-        `💰 Total *${formatRupiah(order.totalAmount)}*`
+        `Jadwal baru: ${formatDateTimeId(order.startAt)} - ${formatDateTimeId(order.endAt)}`,
+        `Total: *${formatRupiah(order.totalAmount)}*`
       );
     } else if (input.event === "order_reopened") {
-      title = "🔄 *Pesanan Diaktifkan Lagi*";
+      title = "🔄 *Pesanan Aktif Lagi*";
       detailLines.push(
-        `📅 ${formatDateTimeId(order.startAt)} – ${formatDateTimeId(order.endAt)}`,
-        `💰 Total *${formatRupiah(order.totalAmount)}*`
+        `Jadwal: ${formatDateTimeId(order.startAt)} - ${formatDateTimeId(order.endAt)}`,
+        `Total: *${formatRupiah(order.totalAmount)}*`
       );
     } else if (input.event === "payment_claim") {
       title = "💳 *Klaim Bayar Masuk*";
       detailLines.push(
-        `💰 Sisa *${formatRupiah(remaining)}*`,
+        `Sisa tagihan: *${formatRupiah(remaining)}*`,
         `_Cek mutasi lalu balas /validate di chat pelanggan_`
       );
     } else if (input.event === "payment_validated") {
@@ -110,10 +113,12 @@ export async function notifyOrderLifecycleEvent(input: {
         input.amount !== undefined
           ? `Masuk *${formatRupiah(input.amount)}*${input.methodName ? ` (${input.methodName})` : ""} · `
           : "";
-      detailLines.push(`💰 ${masukPart}Sisa *${formatRupiah(remaining)}*`);
+      detailLines.push(`${masukPart}Sisa *${formatRupiah(remaining)}*`);
     } else if (input.event === "unit_handed_over") {
-      title = "📲 *Unit Diambil (Disewa)*";
-      detailLines.push(`⏰ Kembali: ${formatDateTimeId(order.endAt)}`);
+      title = "📲 *Unit Diambil*";
+      detailLines.push(
+        `Kembali: ${formatDateTimeId(order.endAt)} · Sisa *${formatRupiah(remaining)}*`
+      );
     } else if (input.event === "order_completed") {
       title = "🏁 *Sewa Selesai*";
       const dendaPart =
@@ -121,21 +126,19 @@ export async function notifyOrderLifecycleEvent(input: {
           ? ` · Denda *${formatRupiah(input.penaltyAmount)}*`
           : "";
       detailLines.push(
-        `💰 Total Akhir *${formatRupiah(order.totalAmount)}*${dendaPart}`
+        `Total akhir: *${formatRupiah(order.totalAmount)}*${dendaPart}`
       );
     } else if (input.event === "order_cancelled") {
       title = "❌ *Pesanan Dibatalkan*";
       if (input.reason) {
-        detailLines.push(`📝 Alasan: ${input.reason}`);
+        detailLines.push(`Alasan: ${input.reason}`);
       }
     }
 
     const lines = [
-      title,
-      `\`${order.bookingCode}\` · *${order.status.label}*`,
-      "",
-      `👤 ${order.customer.fullNameKtp} (${order.customer.phone})`,
-      `📱 ${unitSummary} · ${order.branch.name}`,
+      `${title} — \`${order.bookingCode}\``,
+      `${order.customer.fullNameKtp} (${order.customer.phone})`,
+      `${unitSummary} · ${order.branch.name}`,
       ...detailLines,
     ];
 
