@@ -25,11 +25,18 @@ function getGatewayConfig(): { baseUrl: string; secret: string } {
 
 async function callGateway<T>(
   path: string,
-  options: { method: "GET" | "POST"; body?: Record<string, unknown> }
+  options: {
+    method: "GET" | "POST";
+    body?: Record<string, unknown>;
+    timeoutMs?: number;
+  }
 ): Promise<T> {
   const { baseUrl, secret } = getGatewayConfig();
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    options.timeoutMs ?? 15_000
+  );
 
   try {
     const response = await fetch(`${baseUrl}${path}`, {
@@ -126,6 +133,44 @@ export async function sendWaImageMessage(input: {
         imageDataUrl: input.imageDataUrl,
         caption: input.caption ?? "",
       },
+    }
+  );
+  return { externalId: data.externalId ?? null };
+}
+
+export async function sendWaMediaMessage(input: {
+  target: string;
+  mediaType: "image" | "video" | "audio" | "document";
+  buffer: Buffer;
+  mimeType?: string | null;
+  fileName?: string | null;
+  caption?: string;
+  ptt?: boolean;
+  quoted?: {
+    externalId: string;
+    fromMe: boolean;
+    body: string;
+  } | null;
+}): Promise<{ externalId: string | null }> {
+  const jid = phone08ToWaJid(input.target);
+  const body: Record<string, unknown> = {
+    jid,
+    mediaType: input.mediaType,
+    base64: input.buffer.toString("base64"),
+    mimeType: input.mimeType ?? null,
+    fileName: input.fileName ?? null,
+    caption: input.caption ?? "",
+    ptt: Boolean(input.ptt),
+  };
+  if (input.quoted?.externalId) {
+    body.quoted = input.quoted;
+  }
+  const data = await callGateway<{ externalId?: string | null }>(
+    "/send-media",
+    {
+      method: "POST",
+      body,
+      timeoutMs: 45_000,
     }
   );
   return { externalId: data.externalId ?? null };

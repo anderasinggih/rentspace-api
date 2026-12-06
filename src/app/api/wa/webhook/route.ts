@@ -32,6 +32,12 @@ export async function POST(request: NextRequest) {
       externalId?: unknown;
       quotedExternalId?: unknown;
       fromMe?: unknown;
+      media?: {
+        type?: unknown;
+        mimeType?: unknown;
+        fileName?: unknown;
+        base64?: unknown;
+      } | null;
     };
 
     const forwardedProto = request.headers.get("x-forwarded-proto");
@@ -40,6 +46,24 @@ export async function POST(request: NextRequest) {
       forwardedProto && forwardedHost
         ? `${forwardedProto}://${forwardedHost}`
         : request.nextUrl.origin;
+
+    const rawMedia = payload.media;
+    const validMediaTypes = new Set(["image", "video", "audio", "document"]);
+    const parsedMedia =
+      rawMedia &&
+      typeof rawMedia.type === "string" &&
+      validMediaTypes.has(rawMedia.type) &&
+      typeof rawMedia.base64 === "string" &&
+      rawMedia.base64.length > 0
+        ? {
+            type: rawMedia.type as "image" | "video" | "audio" | "document",
+            mimeType:
+              typeof rawMedia.mimeType === "string" ? rawMedia.mimeType : null,
+            fileName:
+              typeof rawMedia.fileName === "string" ? rawMedia.fileName : null,
+            base64: rawMedia.base64,
+          }
+        : null;
 
     const result = await handleInboundWaWebhook({
       waJid: String(payload.waJid ?? ""),
@@ -53,6 +77,7 @@ export async function POST(request: NextRequest) {
           ? payload.quotedExternalId
           : null,
       fromMe: Boolean(payload.fromMe),
+      media: parsedMedia,
       requestOrigin,
     });
 

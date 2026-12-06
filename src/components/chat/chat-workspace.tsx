@@ -8,7 +8,9 @@ import {
   ImageIcon,
   MailWarning,
   MessageCircle,
+  Mic,
   MoreVertical,
+  Paperclip,
   Pin,
   PinOff,
   QrCode,
@@ -18,12 +20,17 @@ import {
   Star,
   StickyNote,
   Tag,
+  Trash2,
   UserCheck,
+  Video,
   Wifi,
   WifiOff,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import {
+  ChangeEvent,
+  ClipboardEvent,
   FormEvent,
   useEffect,
   useLayoutEffect,
@@ -49,6 +56,7 @@ import type {
 } from "@/services/whatsapp.service";
 import { getLabelDotClass, getLabelToneClass } from "./chat-label-utils";
 import { ChatLabelsSheet } from "./chat-labels-sheet";
+import { ChatImageLightbox, ChatMediaContent } from "./chat-media-content";
 import { ChatNotesSheet } from "./chat-notes-sheet";
 import { WaConnectionSheet } from "./wa-connection-sheet";
 import { WaFormattedText } from "./wa-formatted-text";
@@ -85,6 +93,40 @@ function getSenderDisplayName(
   return SENDER_BADGE[senderType] ?? "Admin";
 }
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatDurationSeconds(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function pickAudioRecorderMime(): string {
+  if (typeof MediaRecorder === "undefined") {
+    return "";
+  }
+  const candidates = [
+    "audio/ogg;codecs=opus",
+    "audio/mp4",
+    "audio/webm;codecs=opus",
+    "audio/webm",
+  ];
+  for (const mime of candidates) {
+    if (MediaRecorder.isTypeSupported(mime)) {
+      return mime;
+    }
+  }
+  return "";
+}
+
 export function ChatWorkspace({
   initialBotStatus,
   initialConversations,
@@ -107,6 +149,18 @@ export function ChatWorkspace({
   const [showStarredOnly, setShowStarredOnly] = useState(false);
   const [draftText, setDraftText] = useState("");
   const [replyTarget, setReplyTarget] = useState<WaMessageView | null>(null);
+  const [pendingAttachment, setPendingAttachmentState] = useState<{
+    file: File;
+    previewUrl: string | null;
+  } | null>(null);
+  const pendingFile = pendingAttachment?.file ?? null;
+  const pendingPreviewUrl = pendingAttachment?.previewUrl ?? null;
+  const [isRecordingVn, setIsRecordingVn] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [lightboxMedia, setLightboxMedia] = useState<{
+    url: string;
+    caption: string;
+  } | null>(null);
   const [sending, setSending] = useState(false);
   const [togglingMode, setTogglingMode] = useState(false);
   const [connectionSheetOpen, setConnectionSheetOpen] = useState(false);
@@ -126,8 +180,32 @@ export function ChatWorkspace({
 
   const threadScrollRef = useRef<HTMLDivElement | null>(null);
   const composerInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaFileInputRef = useRef<HTMLInputElement | null>(null);
+  const docFileInputRef = useRef<HTMLInputElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recorderStreamRef = useRef<MediaStream | null>(null);
+  const recorderChunksRef = useRef<Blob[]>([]);
+  const recorderShouldSendRef = useRef(false);
   const prevViewKeyRef = useRef<string>("");
   const prevMsgCountRef = useRef<number>(0);
+
+  const pendingPreviewRef = useRef<string | null>(null);
+
+  function setPendingFile(file: File | null) {
+    if (pendingPreviewRef.current) {
+      URL.revokeObjectURL(pendingPreviewRef.current);
+      pendingPreviewRef.current = null;
+    }
+    if (!file) {
+      setPendingAttachmentState(null);
+      return;
+    }
+    const nextUrl = file.type.startsWith("image/")
+      ? URL.createObjectURL(file)
+      : null;
+    pendingPreviewRef.current = nextUrl;
+    setPendingAttachmentState({ file, previewUrl: nextUrl });
+  }
 
   useEffect(() => {
     window.dispatchEvent(
@@ -139,6 +217,30 @@ export function ChatWorkspace({
       );
     };
   }, [mobileShowThread]);
+
+  useEffect(() => {
+    if (!isRecordingVn) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setRecordingSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isRecordingVn]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewRef.current) {
+        URL.revokeObjectURL(pendingPreviewRef.current);
+        pendingPreviewRef.current = null;
+      }
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        recorderShouldSendRef.current = false;
+        recorderRef.current.stop();
+      }
+      recorderStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const container = threadScrollRef.current;
@@ -169,6 +271,7 @@ export function ChatWorkspace({
     setSelectedId(conversationId);
     setMobileShowThread(true);
     setReplyTarget(null);
+    setPendingFile(null);
     setShowStarredOnly(false);
 
     if (isDifferent) {
@@ -305,9 +408,72 @@ export function ChatWorkspace({
     setDetail(payload.detail);
   }
 
+  async function uploadMediaMessage(input: {
+    file: File;
+    caption: string;
+    ptt: boolean;
+  }) {
+    if (!detail) {
+      return;
+    }
+    setSending(true);
+    setNotice(null);
+    try {
+      const formData = new FormData();
+      formData.append("conversationId", String(detail.conversation.id));
+      formData.append("file", input.file);
+      formData.append("caption", input.caption);
+      if (input.ptt) {
+        formData.append("ptt", "1");
+      }
+      if (replyTarget) {
+        formData.append("replyToMessageId", String(replyTarget.id));
+      }
+
+      const response = await fetch("/api/whatsapp/messages", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        detail?: WaConversationDetailView;
+        conversations?: WaConversationSummaryView[];
+      };
+      if (!response.ok || !payload.detail) {
+        setNotice({
+          type: "error",
+          text: payload.error ?? "Gagal mengirim media WhatsApp.",
+        });
+        return;
+      }
+      setDraftText("");
+      setPendingFile(null);
+      setReplyTarget(null);
+      setDetail(payload.detail);
+      if (payload.conversations) {
+        setConversations(payload.conversations);
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function handleSendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!detail || !draftText.trim()) {
+    if (!detail) {
+      return;
+    }
+
+    if (pendingFile) {
+      await uploadMediaMessage({
+        file: pendingFile,
+        caption: draftText.trim(),
+        ptt: false,
+      });
+      return;
+    }
+
+    if (!draftText.trim()) {
       return;
     }
 
@@ -344,6 +510,121 @@ export function ChatWorkspace({
       }
     } finally {
       setSending(false);
+    }
+  }
+
+  function handleFilePicked(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setNotice({
+        type: "error",
+        text: "Ukuran file melebihi batas maksimal 25 MB.",
+      });
+      return;
+    }
+    setPendingFile(file);
+    composerInputRef.current?.focus();
+  }
+
+  function handleComposerPaste(event: ClipboardEvent<HTMLInputElement>) {
+    const items = event.clipboardData?.items;
+    if (!items) {
+      return;
+    }
+    for (const item of Array.from(items)) {
+      if (item.kind === "file") {
+        const pastedFile = item.getAsFile();
+        if (pastedFile) {
+          event.preventDefault();
+          setPendingFile(pastedFile);
+          return;
+        }
+      }
+    }
+  }
+
+  async function handleStartVoiceNote() {
+    if (!detail || sending || isRecordingVn) {
+      return;
+    }
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setNotice({
+        type: "error",
+        text: "Browser ini belum mendukung perekaman voice note.",
+      });
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = pickAudioRecorderMime();
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recorderStreamRef.current = stream;
+      recorderRef.current = recorder;
+      recorderChunksRef.current = [];
+      recorderShouldSendRef.current = false;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recorderChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const shouldSend = recorderShouldSendRef.current;
+        const chunks = recorderChunksRef.current;
+        const resolvedMime =
+          recorder.mimeType || mimeType || "audio/webm";
+        recorderStreamRef.current?.getTracks().forEach((track) => track.stop());
+        recorderStreamRef.current = null;
+        recorderRef.current = null;
+        setIsRecordingVn(false);
+        setRecordingSeconds(0);
+
+        if (shouldSend && chunks.length > 0) {
+          const ext = resolvedMime.includes("ogg")
+            ? "ogg"
+            : resolvedMime.includes("mp4")
+              ? "m4a"
+              : "webm";
+          const blob = new Blob(chunks, { type: resolvedMime });
+          const vnFile = new File([blob], `voice-note-${Date.now()}.${ext}`, {
+            type: resolvedMime,
+          });
+          void uploadMediaMessage({ file: vnFile, caption: "", ptt: true });
+        }
+      };
+
+      recorder.start();
+      setRecordingSeconds(0);
+      setIsRecordingVn(true);
+    } catch {
+      setNotice({
+        type: "error",
+        text: "Izin mikrofon ditolak atau perangkat audio tidak tersedia.",
+      });
+    }
+  }
+
+  function handleStopVoiceNote(shouldSend: boolean) {
+    recorderShouldSendRef.current = shouldSend;
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    } else {
+      recorderStreamRef.current?.getTracks().forEach((track) => track.stop());
+      setIsRecordingVn(false);
+      setRecordingSeconds(0);
     }
   }
 
@@ -402,7 +683,11 @@ export function ChatWorkspace({
   }
 
   const filteredConversations = conversations.filter((conv) => {
-    if (activeFilter === "unread" && conv.unreadCount === 0 && !conv.isMarkedUnread) {
+    if (
+      activeFilter === "unread" &&
+      conv.unreadCount === 0 &&
+      !conv.isMarkedUnread
+    ) {
       return false;
     }
     if (activeFilter === "pinned" && !conv.isPinned) {
@@ -449,6 +734,8 @@ export function ChatWorkspace({
   const starredCount = detail
     ? detail.messages.filter((msg) => msg.isStarred).length
     : 0;
+
+  const canSendCurrent = Boolean(pendingFile || draftText.trim());
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f5f5f7] dark:bg-black">
@@ -1027,17 +1314,18 @@ export function ChatWorkspace({
                               </button>
                             )}
 
-                            {msg.messageType === "image" && (
-                              <div className="mb-1.5 inline-flex items-center gap-1 rounded-md bg-black/15 px-2 py-0.5 text-[10px] font-medium">
-                                <ImageIcon className="h-3 w-3" />
-                                <span>Gambar QRIS / Media</span>
-                              </div>
-                            )}
-
-                            <WaFormattedText
-                              text={msg.body}
+                            <ChatMediaContent
+                              msg={msg}
                               isOutbound={isOutbound}
+                              onPreviewImage={setLightboxMedia}
                             />
+
+                            {msg.body.trim().length > 0 && (
+                              <WaFormattedText
+                                text={msg.body}
+                                isOutbound={isOutbound}
+                              />
+                            )}
 
                             <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] opacity-75">
                               {msg.isStarred && (
@@ -1096,8 +1384,22 @@ export function ChatWorkspace({
 
               <form
                 onSubmit={handleSendMessage}
-                className="border-t border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800/80 dark:bg-black sm:px-5 sm:py-2.5"
+                className="border-t border-zinc-200 bg-white px-2.5 py-2 dark:border-zinc-800/80 dark:bg-black sm:px-5 sm:py-2.5"
               >
+                <input
+                  ref={mediaFileInputRef}
+                  type="file"
+                  accept="image/*,video/*"
+                  onChange={handleFilePicked}
+                  className="hidden"
+                />
+                <input
+                  ref={docFileInputRef}
+                  type="file"
+                  onChange={handleFilePicked}
+                  className="hidden"
+                />
+
                 {replyTarget && (
                   <div className="mx-auto mb-2 flex max-w-4xl items-center justify-between gap-2 rounded-xl border-l-2 border-[#007aff] bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-[#0a84ff] dark:bg-[#1c1c1e]">
                     <div className="min-w-0">
@@ -1109,7 +1411,9 @@ export function ChatWorkspace({
                         )}
                       </p>
                       <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {stripPreviewMarkup(replyTarget.body)}
+                        {replyTarget.body.trim()
+                          ? stripPreviewMarkup(replyTarget.body)
+                          : replyTarget.mediaFileName ?? replyTarget.messageType}
                       </p>
                     </div>
                     <button
@@ -1123,27 +1427,176 @@ export function ChatWorkspace({
                   </div>
                 )}
 
-                <div className="mx-auto flex max-w-4xl items-center gap-2">
-                  <input
-                    ref={composerInputRef}
-                    type="text"
-                    required
-                    value={draftText}
-                    onChange={(event) => setDraftText(event.target.value)}
-                    placeholder="Tulis pesan atau /validate..."
-                    className="flex-1 rounded-full border border-zinc-300 bg-[#f5f5f7] px-4 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:text-sm"
-                  />
-                  <Button
-                    type="submit"
-                    isDisabled={sending}
-                    className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#007aff] px-4 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">
-                      {sending ? "..." : "Kirim"}
-                    </span>
-                  </Button>
-                </div>
+                {pendingFile && (
+                  <div className="mx-auto mb-2 flex max-w-4xl items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-[#f5f5f7] p-2 text-xs dark:border-zinc-800 dark:bg-[#1c1c1e]">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {pendingPreviewUrl ? (
+                        <Image
+                          src={pendingPreviewUrl}
+                          alt={pendingFile.name}
+                          width={44}
+                          height={44}
+                          unoptimized
+                          className="h-11 w-11 shrink-0 rounded-lg object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-200 text-zinc-700 dark:bg-black dark:text-zinc-200">
+                          {pendingFile.type.startsWith("video/") ? (
+                            <Video className="h-4 w-4" />
+                          ) : pendingFile.type.startsWith("audio/") ? (
+                            <Mic className="h-4 w-4" />
+                          ) : (
+                            <FileText className="h-4 w-4" />
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium">
+                          {pendingFile.name}
+                        </p>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          {formatFileSize(pendingFile.size)}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPendingFile(null)}
+                      aria-label="Hapus lampiran"
+                      className="shrink-0 cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+
+                {isRecordingVn ? (
+                  <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleStopVoiceNote(false)}
+                      aria-label="Batal rekam voice note"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-red-500 hover:bg-red-500/15"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                    <div className="flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400">
+                      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+                      <span>Merekam VN</span>
+                      <span className="font-mono">
+                        {formatDurationSeconds(recordingSeconds)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleStopVoiceNote(true)}
+                      aria-label="Kirim voice note"
+                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[#007aff] px-3.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Kirim VN</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mx-auto flex max-w-4xl items-center gap-1.5 sm:gap-2">
+                    <MenuTrigger>
+                      <Button
+                        aria-label="Lampirkan foto, video, atau dokumen"
+                        isDisabled={sending}
+                        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 focus:outline-none dark:text-zinc-300 dark:hover:bg-zinc-900"
+                      >
+                        <Paperclip className="h-4 w-4" />
+                      </Button>
+                      <Popover
+                        placement="top start"
+                        offset={10}
+                        className="z-50 w-52 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e]"
+                      >
+                        <Menu
+                          onAction={(key) => {
+                            const action = String(key);
+                            if (action === "media") {
+                              mediaFileInputRef.current?.click();
+                            } else if (action === "document") {
+                              docFileInputRef.current?.click();
+                            } else if (action === "invoice") {
+                              if (detail.customerOrders[0]) {
+                                setSelectedOrderId(
+                                  String(detail.customerOrders[0].id)
+                                );
+                              }
+                              setInvoiceSheetOpen(true);
+                            }
+                          }}
+                          className="outline-none"
+                        >
+                          <MenuItem
+                            id="media"
+                            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                          >
+                            <ImageIcon className="h-4 w-4 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
+                            <span>Foto & Video</span>
+                          </MenuItem>
+                          <MenuItem
+                            id="document"
+                            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                          >
+                            <FileText className="h-4 w-4 shrink-0 text-amber-500" />
+                            <span>Dokumen / File</span>
+                          </MenuItem>
+                          {detail.customerOrders.length > 0 && (
+                            <MenuItem
+                              id="invoice"
+                              className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                            >
+                              <QrCode className="h-4 w-4 shrink-0 text-emerald-500" />
+                              <span>Kirim Invoice & QRIS</span>
+                            </MenuItem>
+                          )}
+                        </Menu>
+                      </Popover>
+                    </MenuTrigger>
+
+                    <input
+                      ref={composerInputRef}
+                      type="text"
+                      value={draftText}
+                      onChange={(event) => setDraftText(event.target.value)}
+                      onPaste={handleComposerPaste}
+                      placeholder={
+                        pendingFile
+                          ? "Tambah keterangan (opsional)..."
+                          : "Tulis pesan, paste gambar, atau /validate..."
+                      }
+                      className="flex-1 rounded-full border border-zinc-300 bg-[#f5f5f7] px-4 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:text-sm"
+                    />
+
+                    {canSendCurrent ? (
+                      <Button
+                        type="submit"
+                        isDisabled={sending}
+                        className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#007aff] px-4 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">
+                          {sending ? "..." : "Kirim"}
+                        </span>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        isDisabled={sending}
+                        onPress={() => {
+                          void handleStartVoiceNote();
+                        }}
+                        aria-label="Rekam voice note"
+                        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007aff] text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                      >
+                        <Mic className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                )}
               </form>
             </>
           ) : (
@@ -1156,6 +1609,11 @@ export function ChatWorkspace({
           )}
         </section>
       </div>
+
+      <ChatImageLightbox
+        media={lightboxMedia}
+        onClose={() => setLightboxMedia(null)}
+      />
 
       <WaConnectionSheet
         isOpen={connectionSheetOpen}

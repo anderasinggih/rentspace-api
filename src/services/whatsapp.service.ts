@@ -12,6 +12,11 @@ import {
   waMessages,
 } from "@/db/schema";
 import { formatRupiah } from "@/lib/format";
+import {
+  inferMessageMediaType,
+  saveChatMediaBuffer,
+  saveDataUrlAsChatMedia,
+} from "@/lib/media-storage";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import {
   detectQrisPaymentRequest,
@@ -31,6 +36,7 @@ import { validatePaymentProcess } from "./order-process.service";
 import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 import {
   sendWaImageMessage,
+  sendWaMediaMessage,
   sendWaTextMessage,
 } from "./wa-gateway.service";
 
@@ -73,13 +79,46 @@ export interface WaMessageView {
   replyTo: WaMessageReplyView | null;
   direction: "inbound" | "outbound";
   senderType: "customer" | "ai" | "admin" | "system";
-  messageType: "text" | "image" | "document";
+  messageType: "text" | "image" | "video" | "audio" | "document";
   body: string;
   mediaUrl: string | null;
+  mediaMimeType: string | null;
+  mediaFileName: string | null;
   isStarred: boolean;
   deliveryStatus: "queued" | "sent" | "delivered" | "failed";
   errorMessage: string | null;
   createdAt: string;
+}
+
+function formatMessagePreview(
+  msg:
+    | {
+        body: string;
+        messageType: "text" | "image" | "video" | "audio" | "document";
+        mediaFileName: string | null;
+      }
+    | undefined
+): string | null {
+  if (!msg) {
+    return null;
+  }
+  const cleanBody = msg.body.trim();
+  if (cleanBody) {
+    return cleanBody;
+  }
+  if (msg.messageType === "image") {
+    return "Foto";
+  }
+  if (msg.messageType === "video") {
+    return "Video";
+  }
+  if (msg.messageType === "audio") {
+    return "Voice Note";
+  }
+  if (msg.messageType === "document") {
+    return msg.mediaFileName ? `File: ${msg.mediaFileName}` : "Dokumen";
+  }
+  return null;
 }
 
 export interface WaConversationDetailView {
@@ -236,7 +275,7 @@ export async function listWaConversations(): Promise<
     })),
     lastMessageAt: row.lastMessageAt.toISOString(),
     unreadCount: row.unreadCount,
-    lastMessagePreview: row.messages[0]?.body ?? null,
+    lastMessagePreview: formatMessagePreview(row.messages[0]),
   }));
 }
 
@@ -304,8 +343,9 @@ export async function getWaConversationDetail(
       })),
       lastMessageAt: row.lastMessageAt.toISOString(),
       unreadCount: markAsRead ? 0 : row.unreadCount,
-      lastMessagePreview:
-        row.messages[row.messages.length - 1]?.body ?? null,
+      lastMessagePreview: formatMessagePreview(
+        row.messages[row.messages.length - 1]
+      ),
     },
     messages: row.messages.map((msg) => {
       const parent = msg.replyToMessageId
@@ -320,7 +360,7 @@ export async function getWaConversationDetail(
           ? {
               id: parent.id,
               senderType: parent.senderType,
-              body: parent.body,
+              body: formatMessagePreview(parent) ?? "",
             }
           : null,
         direction: msg.direction,
@@ -328,6 +368,8 @@ export async function getWaConversationDetail(
         messageType: msg.messageType,
         body: msg.body,
         mediaUrl: msg.mediaUrl,
+        mediaMimeType: msg.mediaMimeType ?? null,
+        mediaFileName: msg.mediaFileName ?? null,
         isStarred: msg.isStarred,
         deliveryStatus: msg.deliveryStatus,
         errorMessage: msg.errorMessage,
@@ -788,6 +830,8 @@ export async function sendAdminChatMessage(input: {
       messageType: "text",
       body: outgoingText,
       mediaUrl: null,
+      mediaMimeType: null,
+      mediaFileName: null,
       isStarred: false,
       deliveryStatus: "sent",
       errorMessage: null,
@@ -796,6 +840,170 @@ export async function sendAdminChatMessage(input: {
   } catch (error) {
     const errMessage =
       error instanceof Error ? error.message : "Gagal mengirim pesan WhatsApp.";
+    await db
+      .update(waMessages)
+      .set({
+        deliveryStatus: "failed",
+        errorMessage: errMessage,
+      })
+      .where(eq(waMessages.id, inserted.id));
+    throw new Error(errMessage);
+  }
+}
+
+export async function sendAdminMediaMessage(input: {
+  conversationId: number;
+  buffer: Buffer;
+  mimeType?: string | null;
+  fileName?: string | null;
+  caption?: string;
+  ptt?: boolean;
+  replyToMessageId?: number | null;
+}): Promise<WaMessageView> {
+  const conversationId = assertPositiveInt(
+    input.conversationId,
+    "ID percakapan"
+  );
+
+  const [conv] = await db
+    .select()
+    .from(waConversations)
+    .where(eq(waConversations.id, conversationId))
+    .limit(1);
+
+  if (!conv) {
+    throw new Error("Percakapan WhatsApp tidak ditemukan.");
+  }
+
+  let replyTarget: {
+    id: number;
+    externalId: string | null;
+    direction: "inbound" | "outbound";
+    senderType: "customer" | "ai" | "admin" | "system";
+    body: string;
+  } | null = null;
+
+  if (input.replyToMessageId) {
+    const targetId = assertPositiveInt(input.replyToMessageId, "ID pesan kutipan");
+    const [found] = await db
+      .select({
+        id: waMessages.id,
+        externalId: waMessages.externalId,
+        direction: waMessages.direction,
+        senderType: waMessages.senderType,
+        body: waMessages.body,
+      })
+      .from(waMessages)
+      .where(
+        and(
+          eq(waMessages.id, targetId),
+          eq(waMessages.conversationId, conversationId)
+        )
+      )
+      .limit(1);
+    if (!found) {
+      throw new Error("Pesan yang akan dibalas tidak ditemukan.");
+    }
+    replyTarget = found;
+  }
+
+  const saved = await saveChatMediaBuffer({
+    buffer: input.buffer,
+    mimeType: input.mimeType,
+    originalName: input.fileName,
+  });
+  const mediaType = input.ptt
+    ? "audio"
+    : inferMessageMediaType(saved.mimeType);
+  const caption = (input.caption ?? "").trim();
+  const now = new Date();
+
+  const [inserted] = await db
+    .insert(waMessages)
+    .values({
+      conversationId,
+      externalId: null,
+      replyToMessageId: replyTarget?.id ?? null,
+      direction: "outbound",
+      senderType: "admin",
+      messageType: mediaType,
+      body: caption,
+      mediaUrl: saved.mediaUrl,
+      mediaMimeType: saved.mimeType,
+      mediaFileName: saved.displayFileName,
+      deliveryStatus: "queued",
+      errorMessage: null,
+      createdAt: now,
+    })
+    .$returningId();
+
+  try {
+    const sent = await sendWaMediaMessage({
+      target: conv.waJid,
+      mediaType,
+      buffer: input.buffer,
+      mimeType: saved.mimeType,
+      fileName: saved.displayFileName,
+      caption,
+      ptt: Boolean(input.ptt),
+      quoted: replyTarget?.externalId
+        ? {
+            externalId: replyTarget.externalId,
+            fromMe: replyTarget.direction === "outbound",
+            body: replyTarget.body,
+          }
+        : null,
+    });
+
+    await Promise.all([
+      db
+        .update(waMessages)
+        .set({
+          externalId: sent.externalId,
+          deliveryStatus: "sent",
+          errorMessage: null,
+        })
+        .where(eq(waMessages.id, inserted.id)),
+      db
+        .update(waConversations)
+        .set({
+          mode: "human_takeover",
+          humanTakeoverUntil: null,
+          isMarkedUnread: false,
+          lastMessageAt: now,
+          unreadCount: 0,
+          updatedAt: now,
+        })
+        .where(eq(waConversations.id, conversationId)),
+    ]);
+
+    return {
+      id: inserted.id,
+      conversationId,
+      externalId: sent.externalId,
+      replyToMessageId: replyTarget?.id ?? null,
+      replyTo: replyTarget
+        ? {
+            id: replyTarget.id,
+            senderType: replyTarget.senderType,
+            body: replyTarget.body,
+          }
+        : null,
+      direction: "outbound",
+      senderType: "admin",
+      messageType: mediaType,
+      body: caption,
+      mediaUrl: saved.mediaUrl,
+      mediaMimeType: saved.mimeType,
+      mediaFileName: saved.displayFileName,
+      isStarred: false,
+      deliveryStatus: "sent",
+      errorMessage: null,
+      createdAt: now.toISOString(),
+    };
+  } catch (error) {
+    const errMessage =
+      error instanceof Error ? error.message : "Gagal mengirim media WhatsApp.";
     await db
       .update(waMessages)
       .set({
@@ -845,6 +1053,10 @@ export async function sendOrderInvoiceToChat(input: {
   }
 
   const caption = `QRIS Dinamis ${invoice.order.bookingCode} (${qrisOption.label}) — Rp${qrisOption.amount.toLocaleString("id-ID")} · ${qrisOption.merchantName}`;
+  const savedQris = await saveDataUrlAsChatMedia(
+    qrisOption.dataUrl,
+    `qris-${invoice.order.bookingCode}.png`
+  );
   const now = new Date();
   const [imgMsg] = await db
     .insert(waMessages)
@@ -855,7 +1067,9 @@ export async function sendOrderInvoiceToChat(input: {
       senderType: "admin",
       messageType: "image",
       body: caption,
-      mediaUrl: `/orders/${orderId}/invoice`,
+      mediaUrl: savedQris.mediaUrl,
+      mediaMimeType: savedQris.mimeType,
+      mediaFileName: savedQris.displayFileName,
       deliveryStatus: "queued",
       errorMessage: null,
       createdAt: now,
@@ -927,6 +1141,12 @@ export async function handleInboundWaWebhook(input: {
   externalId?: string | null;
   quotedExternalId?: string | null;
   fromMe?: boolean;
+  media?: {
+    type: "image" | "video" | "audio" | "document";
+    mimeType?: string | null;
+    fileName?: string | null;
+    base64: string;
+  } | null;
   requestOrigin?: string | null;
 }): Promise<{
   conversationId: number;
@@ -937,7 +1157,33 @@ export async function handleInboundWaWebhook(input: {
   mode: "ai_auto" | "human_takeover";
 }> {
   const waJid = assertNonEmpty(input.waJid, "WhatsApp JID");
-  const body = assertNonEmpty(input.body, "Isi pesan masuk");
+  const body = (input.body ?? "").trim();
+  if (!body && !input.media) {
+    throw new Error("Isi pesan masuk wajib diisi.");
+  }
+
+  let savedMedia: {
+    mediaUrl: string;
+    mimeType: string;
+    displayFileName: string;
+    messageType: "image" | "video" | "audio" | "document";
+  } | null = null;
+
+  if (input.media?.base64) {
+    const buffer = Buffer.from(input.media.base64, "base64");
+    const stored = await saveChatMediaBuffer({
+      buffer,
+      mimeType: input.media.mimeType,
+      originalName: input.media.fileName,
+    });
+    savedMedia = {
+      mediaUrl: stored.mediaUrl,
+      mimeType: stored.mimeType,
+      displayFileName: stored.displayFileName,
+      messageType: input.media.type,
+    };
+  }
+
   const phone08 =
     normalizePhoneTo08(waJid) ?? waJid.split("@")[0]?.slice(0, 24) ?? "unknown";
   const now = new Date();
@@ -1051,9 +1297,11 @@ export async function handleInboundWaWebhook(input: {
         replyToMessageId: resolvedReplyToId,
         direction: "outbound",
         senderType: "admin",
-        messageType: "text",
+        messageType: savedMedia?.messageType ?? "text",
         body,
-        mediaUrl: null,
+        mediaUrl: savedMedia?.mediaUrl ?? null,
+        mediaMimeType: savedMedia?.mimeType ?? null,
+        mediaFileName: savedMedia?.displayFileName ?? null,
         deliveryStatus: "sent",
         errorMessage: null,
         createdAt: now,
@@ -1086,9 +1334,11 @@ export async function handleInboundWaWebhook(input: {
       replyToMessageId: resolvedReplyToId,
       direction: "inbound",
       senderType: "customer",
-      messageType: "text",
+      messageType: savedMedia?.messageType ?? "text",
       body,
-      mediaUrl: null,
+      mediaUrl: savedMedia?.mediaUrl ?? null,
+      mediaMimeType: savedMedia?.mimeType ?? null,
+      mediaFileName: savedMedia?.displayFileName ?? null,
       deliveryStatus: "delivered",
       errorMessage: null,
       createdAt: now,
@@ -1168,6 +1418,58 @@ export async function handleInboundWaWebhook(input: {
       replyBubbles: [],
       attachments: [],
       mode: "human_takeover",
+    };
+  }
+
+  if (savedMedia && !body) {
+    const unpaidOrder = await findLatestUnpaidOrderForConversation(conv);
+    const firstName = unpaidOrder
+      ? extractFirstName(unpaidOrder.customer.fullNameKtp)
+      : extractFirstName(conv.displayName);
+    const sapaan = firstName ? `kak ${firstName}` : "kak";
+
+    if (savedMedia.messageType === "image" && unpaidOrder) {
+      const reply = `Sip ${sapaan}, fotonya sudah masuk ya. Aku infoin ke admin buat cek bukti pembayaran *${unpaidOrder.bookingCode}* dulu.`;
+      await recordOutboundBubbles({
+        conversationId: conv.id,
+        senderType: "ai",
+        bubbles: [reply],
+      });
+      void notifyOrderLifecycleEvent({
+        orderId: unpaidOrder.id,
+        event: "payment_claim",
+      });
+      return {
+        conversationId: conv.id,
+        shouldReply: true,
+        replyText: reply,
+        replyBubbles: [reply],
+        attachments: [],
+        mode: "ai_auto",
+      };
+    }
+
+    const mediaWord =
+      savedMedia.messageType === "audio"
+        ? "voice note-nya"
+        : savedMedia.messageType === "video"
+          ? "videonya"
+          : savedMedia.messageType === "document"
+            ? "filenya"
+            : "fotonya";
+    const ackReply = `Sip ${sapaan}, ${mediaWord} sudah masuk ya. Sebentar aku infoin ke admin biar dicek langsung.`;
+    await recordOutboundBubbles({
+      conversationId: conv.id,
+      senderType: "ai",
+      bubbles: [ackReply],
+    });
+    return {
+      conversationId: conv.id,
+      shouldReply: true,
+      replyText: ackReply,
+      replyBubbles: [ackReply],
+      attachments: [],
+      mode: "ai_auto",
     };
   }
 
@@ -1270,6 +1572,11 @@ export async function handleInboundWaWebhook(input: {
           baseTime: replyNow,
         });
 
+        const savedQris = await saveDataUrlAsChatMedia(
+          selectedQris.dataUrl,
+          `qris-${invoice.order.bookingCode}.png`
+        );
+
         await db.insert(waMessages).values({
           conversationId: conv.id,
           externalId: null,
@@ -1277,7 +1584,9 @@ export async function handleInboundWaWebhook(input: {
           senderType: "ai",
           messageType: "image",
           body: caption,
-          mediaUrl: `/orders/${unpaidOrder.id}/invoice`,
+          mediaUrl: savedQris.mediaUrl,
+          mediaMimeType: savedQris.mimeType,
+          mediaFileName: savedQris.displayFileName,
           deliveryStatus: "sent",
           errorMessage: null,
           createdAt: new Date(replyNow.getTime() + bubbles.length + 1),
@@ -1351,6 +1660,10 @@ export async function handleInboundWaWebhook(input: {
   });
 
   for (let i = 0; i < attachments.length; i += 1) {
+    const savedAtt = await saveDataUrlAsChatMedia(
+      attachments[i].imageDataUrl,
+      `qris-ai-${i + 1}.png`
+    );
     await db.insert(waMessages).values({
       conversationId: conv.id,
       externalId: null,
@@ -1358,7 +1671,9 @@ export async function handleInboundWaWebhook(input: {
       senderType: "ai",
       messageType: "image",
       body: attachments[i].caption,
-      mediaUrl: null,
+      mediaUrl: savedAtt.mediaUrl,
+      mediaMimeType: savedAtt.mimeType,
+      mediaFileName: savedAtt.displayFileName,
       deliveryStatus: "sent",
       errorMessage: null,
       createdAt: new Date(replyNow.getTime() + replyBubbles.length + i + 1),

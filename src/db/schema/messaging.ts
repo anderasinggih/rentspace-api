@@ -48,11 +48,19 @@ export const waMessages = mysqlTable("wa_messages", {
     "admin",
     "system",
   ]).notNull(),
-  messageType: mysqlEnum("message_type", ["text", "image", "document"])
+  messageType: mysqlEnum("message_type", [
+    "text",
+    "image",
+    "video",
+    "audio",
+    "document",
+  ])
     .notNull()
     .default("text"),
   body: longtext("body").notNull(),
   mediaUrl: text("media_url"),
+  mediaMimeType: varchar("media_mime_type", { length: 120 }),
+  mediaFileName: varchar("media_file_name", { length: 255 }),
   isStarred: boolean("is_starred").notNull().default(false),
   deliveryStatus: mysqlEnum("delivery_status", [
     "queued",

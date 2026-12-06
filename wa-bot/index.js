@@ -4,6 +4,7 @@ const path = require("node:path");
 const {
   default: makeWASocket,
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestWaWebVersion,
   useMultiFileAuthState,
 } = require("@whiskeysockets/baileys");
@@ -75,8 +76,48 @@ function extractMessageText(message) {
     message.extendedTextMessage?.text ||
     message.imageMessage?.caption ||
     message.videoMessage?.caption ||
+    message.documentMessage?.caption ||
+    message.documentWithCaptionMessage?.message?.documentMessage?.caption ||
     ""
   ).trim();
+}
+
+function extractMediaDescriptor(message) {
+  if (!message) {
+    return null;
+  }
+  if (message.imageMessage) {
+    return {
+      type: "image",
+      mimeType: message.imageMessage.mimetype || "image/jpeg",
+      fileName: null,
+    };
+  }
+  if (message.videoMessage) {
+    return {
+      type: "video",
+      mimeType: message.videoMessage.mimetype || "video/mp4",
+      fileName: null,
+    };
+  }
+  if (message.audioMessage) {
+    return {
+      type: "audio",
+      mimeType: message.audioMessage.mimetype || "audio/ogg",
+      fileName: null,
+    };
+  }
+  const doc =
+    message.documentMessage ||
+    message.documentWithCaptionMessage?.message?.documentMessage;
+  if (doc) {
+    return {
+      type: "document",
+      mimeType: doc.mimetype || "application/octet-stream",
+      fileName: doc.fileName || "dokumen",
+    };
+  }
+  return null;
 }
 
 function extractQuotedExternalId(message) {
@@ -87,6 +128,8 @@ function extractQuotedExternalId(message) {
     message.extendedTextMessage?.contextInfo?.stanzaId ||
     message.imageMessage?.contextInfo?.stanzaId ||
     message.videoMessage?.contextInfo?.stanzaId ||
+    message.audioMessage?.contextInfo?.stanzaId ||
+    message.documentMessage?.contextInfo?.stanzaId ||
     null
   );
 }
@@ -161,7 +204,8 @@ async function startSocket() {
       }
 
       const body = extractMessageText(msg.message);
-      if (!body) {
+      const mediaDesc = extractMediaDescriptor(msg.message);
+      if (!body && !mediaDesc) {
         continue;
       }
 
@@ -194,6 +238,42 @@ async function startSocket() {
 
       void enqueueChat(waJid, async () => {
         try {
+          let mediaPayload = null;
+          if (mediaDesc && sock) {
+            try {
+              const downloaded = await downloadMediaMessage(
+                msg,
+                "buffer",
+                {},
+                {
+                  logger,
+                  reuploadRequest: sock.updateMediaMessage,
+                }
+              );
+              if (
+                Buffer.isBuffer(downloaded) &&
+                downloaded.length > 0 &&
+                downloaded.length <= 25 * 1024 * 1024
+              ) {
+                mediaPayload = {
+                  type: mediaDesc.type,
+                  mimeType: mediaDesc.mimeType,
+                  fileName: mediaDesc.fileName,
+                  base64: downloaded.toString("base64"),
+                };
+              }
+            } catch (mediaErr) {
+              console.error(
+                "[RentalPlus WA Bot] Gagal mengunduh media masuk:",
+                mediaErr instanceof Error ? mediaErr.message : String(mediaErr)
+              );
+            }
+          }
+
+          if (!body && !mediaPayload) {
+            return;
+          }
+
           const response = await forwardToNextWebhook({
             webhookUrl: NEXT_WEBHOOK_URL,
             secret: WA_BOT_SECRET,
@@ -204,6 +284,7 @@ async function startSocket() {
               externalId,
               quotedExternalId,
               fromMe,
+              media: mediaPayload,
             },
           });
 
@@ -267,7 +348,7 @@ async function startSocket() {
 }
 
 const app = express();
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({ limit: "35mb" }));
 
 app.use((req, res, next) => {
   if (!isAuthorized(req)) {
@@ -357,6 +438,79 @@ app.post("/send-image", async (req, res) => {
     res.status(500).json({
       error:
         error instanceof Error ? error.message : "Gagal mengirim gambar WA.",
+    });
+  }
+});
+
+app.post("/send-media", async (req, res) => {
+  try {
+    if (!sock || connectionStatus !== "open") {
+      res.status(503).json({ error: "WhatsApp Bot belum terhubung." });
+      return;
+    }
+    const { jid, mediaType, base64, mimeType, fileName, caption, ptt, quoted } =
+      req.body || {};
+    if (!jid || !mediaType || !base64) {
+      res.status(400).json({
+        error: "Parameter jid, mediaType, dan base64 wajib diisi.",
+      });
+      return;
+    }
+
+    const buffer = Buffer.from(String(base64), "base64");
+    const cleanCaption = caption ? String(caption) : "";
+    const cleanMime = mimeType ? String(mimeType) : undefined;
+    const sendOptions =
+      quoted && quoted.externalId
+        ? {
+            quoted: {
+              key: {
+                remoteJid: String(jid),
+                fromMe: Boolean(quoted.fromMe),
+                id: String(quoted.externalId),
+              },
+              message: {
+                conversation: String(quoted.body || ""),
+              },
+            },
+          }
+        : undefined;
+
+    let content;
+    if (mediaType === "image") {
+      content = {
+        image: buffer,
+        caption: cleanCaption,
+        mimetype: cleanMime,
+      };
+    } else if (mediaType === "video") {
+      content = {
+        video: buffer,
+        caption: cleanCaption,
+        mimetype: cleanMime,
+      };
+    } else if (mediaType === "audio") {
+      content = {
+        audio: buffer,
+        mimetype: cleanMime || "audio/mp4",
+        ptt: Boolean(ptt),
+      };
+    } else {
+      content = {
+        document: buffer,
+        mimetype: cleanMime || "application/octet-stream",
+        fileName: fileName ? String(fileName) : "dokumen",
+        caption: cleanCaption,
+      };
+    }
+
+    const sent = await sock.sendMessage(String(jid), content, sendOptions);
+    recordBotSentId(sent);
+    res.json({ ok: true, externalId: sent?.key?.id || null });
+  } catch (error) {
+    res.status(500).json({
+      error:
+        error instanceof Error ? error.message : "Gagal mengirim media WA.",
     });
   }
 });

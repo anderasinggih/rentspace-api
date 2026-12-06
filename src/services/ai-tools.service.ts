@@ -21,7 +21,10 @@ import {
 } from "@/lib/validation";
 import { findBusyUnitIds } from "./availability.service";
 import { getOrderInvoiceData } from "./invoice.service";
-import { cancelOrderProcess } from "./order-process.service";
+import {
+  cancelOrderProcess,
+  reopenOrderProcess,
+} from "./order-process.service";
 import {
   calculateTierPriceForHours,
   createOrder,
@@ -222,6 +225,25 @@ export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
         },
       },
       required: ["reason", "confirmedByCustomer"],
+    },
+  },
+  {
+    name: "reopen_my_booking",
+    description:
+      "Mengaktifkan kembali pesanan yang sebelumnya berstatus Dibatalkan (cancel) milik pelanggan ini agar bisa dilanjutkan tanpa membuat pesanan duplikat baru. WAJIB dipanggil jika pelanggan bilang gajadi batal / jadi sewa lagi untuk pesanan sebelumnya.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        bookingCode: {
+          type: "string",
+          description:
+            "Opsional kode booking yang sebelumnya dibatalkan. Jika kosong, otomatis mengambil pesanan Dibatalkan terbaru milik nomor WA ini.",
+        },
+        reason: {
+          type: "string",
+          description: "Catatan singkat, misal pelanggan tidak jadi batal.",
+        },
+      },
     },
   },
 ];
@@ -889,6 +911,111 @@ export async function executeRentalAiTool(input: {
         statusLabel: "Dibatalkan",
         reason,
         publicInvoiceUrl: invoice.publicUrl,
+      };
+    }
+
+    if (input.name === "reopen_my_booking") {
+      const conversationCustomerId = await resolveConversationCustomerId(
+        input.conversationId
+      );
+      const rawCode =
+        typeof input.args.bookingCode === "string"
+          ? input.args.bookingCode.trim().toUpperCase()
+          : "";
+
+      let targetOrder:
+        | (typeof orders.$inferSelect & {
+            status: { code: string; label: string };
+          })
+        | null = null;
+
+      if (rawCode) {
+        const matched = await db.query.orders.findFirst({
+          where: eq(orders.bookingCode, rawCode),
+          with: { status: true },
+        });
+        if (
+          matched &&
+          input.conversationId &&
+          matched.customerId !== conversationCustomerId
+        ) {
+          return {
+            ok: false,
+            error:
+              "Pesanan tersebut bukan milik nomor WhatsApp ini. Setiap nomor hanya dapat mengakses pesanannya sendiri.",
+          };
+        }
+        targetOrder = matched ?? null;
+      } else if (conversationCustomerId) {
+        const recentOrders = await db.query.orders.findMany({
+          where: eq(orders.customerId, conversationCustomerId),
+          with: { status: true },
+          orderBy: [desc(orders.id)],
+          limit: 5,
+        });
+        targetOrder =
+          recentOrders.find((ord) => ord.status.code === "cancel") ?? null;
+      }
+
+      if (!targetOrder) {
+        return {
+          ok: false,
+          error:
+            "Tidak ditemukan pesanan yang dibatalkan atas nomor WhatsApp ini.",
+        };
+      }
+
+      if (targetOrder.status.code !== "cancel") {
+        const invoice = await getOrderInvoiceData(
+          targetOrder.id,
+          input.requestOrigin
+        );
+        return {
+          ok: true,
+          alreadyActive: true,
+          bookingCode: targetOrder.bookingCode,
+          statusLabel: targetOrder.status.label,
+          totalFormatted: formatRupiah(invoice.order.totalAmount),
+          remainingFormatted: formatRupiah(invoice.order.remainingAmount),
+          publicInvoiceUrl: invoice.publicUrl,
+        };
+      }
+
+      const reopened = await reopenOrderProcess({
+        orderId: targetOrder.id,
+        reason:
+          typeof input.args.reason === "string" ? input.args.reason : null,
+        actorName: "Gemini AI WhatsApp",
+      });
+
+      const invoice = await getOrderInvoiceData(
+        targetOrder.id,
+        input.requestOrigin
+      );
+      const defaultQris =
+        invoice.order.remainingAmount > 0
+          ? invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ??
+            null
+          : null;
+
+      if (defaultQris && input.onQrisAttachment) {
+        input.onQrisAttachment({
+          orderId: targetOrder.id,
+          imageDataUrl: defaultQris.dataUrl,
+          caption: `QRIS Dinamis ${invoice.order.bookingCode} (${defaultQris.label}) - ${formatRupiah(defaultQris.amount)} (${defaultQris.merchantName})`,
+        });
+      }
+
+      return {
+        ok: true,
+        reopened: true,
+        bookingCode: invoice.order.bookingCode,
+        statusLabel: reopened.newStatusLabel,
+        totalFormatted: formatRupiah(invoice.order.totalAmount),
+        remainingFormatted: formatRupiah(invoice.order.remainingAmount),
+        hasDynamicQris: Boolean(defaultQris),
+        publicInvoiceUrl: invoice.publicUrl,
+        waInvoiceText: invoice.waInvoiceText,
       };
     }
 

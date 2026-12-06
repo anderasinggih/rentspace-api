@@ -13,7 +13,7 @@ import {
   promoUsages,
 } from "@/db/schema";
 import { computeLatePenalty } from "@/lib/penalty";
-import type { DbExecutor } from "./availability.service";
+import { findBusyUnitIds, type DbExecutor } from "./availability.service";
 import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 
 async function getRequiredNumberSetting(
@@ -401,4 +401,99 @@ export async function cancelOrderProcess(input: {
     reason: input.reason,
     actorName: input.actorName,
   });
+}
+
+export async function reopenOrderProcess(input: {
+  orderId: number;
+  reason?: string | null;
+  actorName: string;
+}): Promise<{ newStatusCode: string; newStatusLabel: string }> {
+  const result = await db.transaction(async (tx) => {
+    const order = await tx.query.orders.findFirst({
+      where: eq(orders.id, input.orderId),
+      with: { status: true, items: true },
+    });
+
+    if (!order) {
+      throw new Error("Transaksi tidak ditemukan.");
+    }
+    if (order.status.code !== "cancel") {
+      throw new Error(
+        `Transaksi ${order.bookingCode} sudah berstatus '${order.status.label}', tidak perlu diaktifkan kembali.`
+      );
+    }
+
+    const unitIds = order.items.map((item) => item.unitId);
+    if (unitIds.length > 0) {
+      const busyIds = await findBusyUnitIds(tx, {
+        unitIds,
+        startAt: order.startAt,
+        endAt: order.endAt,
+      });
+      if (busyIds.size > 0) {
+        throw new Error(
+          `Unit pada pesanan ${order.bookingCode} sudah terisi di jadwal tersebut. Silakan pilih jadwal atau unit lain.`
+        );
+      }
+    }
+
+    const nextCode =
+      order.paidAmount > 0 && order.paidAmount >= order.totalAmount
+        ? "paid"
+        : "pending";
+    const nextStatus = await getStatusByCode(tx, nextCode);
+    const now = new Date();
+
+    const [usage] = await tx
+      .select()
+      .from(promoUsages)
+      .where(eq(promoUsages.orderId, order.id))
+      .limit(1);
+
+    if (usage) {
+      await tx
+        .update(promos)
+        .set({ usageCount: sql`${promos.usageCount} + 1` })
+        .where(eq(promos.id, usage.promoId));
+    }
+
+    const noteLine = input.reason?.trim()
+      ? `Diaktifkan kembali: ${input.reason.trim()}`
+      : "Diaktifkan kembali (batal cancel)";
+
+    await tx
+      .update(orders)
+      .set({
+        statusId: nextStatus.id,
+        notes: order.notes ? `${order.notes}\n${noteLine}` : noteLine,
+        updatedAt: now,
+      })
+      .where(eq(orders.id, order.id));
+
+    await tx.insert(orderHistories).values({
+      orderId: order.id,
+      actorType: "admin",
+      actorName: input.actorName,
+      action: "reopen_order",
+      diffJson: JSON.stringify({
+        previousStatus: order.status.code,
+        nextStatus: nextStatus.code,
+        reason: input.reason ?? null,
+      }),
+      createdAt: now,
+    });
+
+    return {
+      newStatusCode: nextStatus.code,
+      newStatusLabel: nextStatus.label,
+    };
+  });
+
+  void notifyOrderLifecycleEvent({
+    orderId: input.orderId,
+    event: "order_reopened",
+    actorName: input.actorName,
+  });
+
+  return result;
 }

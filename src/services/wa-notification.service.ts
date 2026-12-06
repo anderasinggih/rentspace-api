@@ -39,6 +39,7 @@ export async function notifyOrderLifecycleEvent(input: {
   event:
     | "order_created"
     | "order_rescheduled"
+    | "order_reopened"
     | "payment_claim"
     | "payment_validated"
     | "unit_handed_over"
@@ -88,6 +89,12 @@ export async function notifyOrderLifecycleEvent(input: {
       title = "*JADWAL PESANAN DIUBAH*";
       extraLines.push(
         `Jadwal Baru: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)}`,
+        `Total: *${formatRupiah(order.totalAmount)}*`
+      );
+    } else if (input.event === "order_reopened") {
+      title = "*PESANAN DIAKTIFKAN KEMBALI*";
+      extraLines.push(
+        `Jadwal: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)}`,
         `Total: *${formatRupiah(order.totalAmount)}*`
       );
     } else if (input.event === "payment_claim") {

@@ -43,3 +43,4 @@ next-env.d.ts
 wa-bot/node_modules/
 wa-bot/auth_info/
 wa-bot/.env
+storage/
