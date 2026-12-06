@@ -221,6 +221,7 @@ export function ChatWorkspace({
   const threadScrollRef = useRef<HTMLDivElement | null>(null);
   const composerInputRef = useRef<HTMLInputElement | null>(null);
   const mediaFileInputRef = useRef<HTMLInputElement | null>(null);
+  const audioFileInputRef = useRef<HTMLInputElement | null>(null);
   const docFileInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recorderStreamRef = useRef<MediaStream | null>(null);
@@ -549,7 +550,7 @@ export function ChatWorkspace({
       await uploadMediaMessage({
         file: pendingFile,
         caption: draftText.trim(),
-        ptt: false,
+        ptt: pendingFile.type.startsWith("audio/"),
       });
       return;
     }
@@ -632,6 +633,13 @@ export function ChatWorkspace({
     if (!detail || sending || isRecordingVn) {
       return;
     }
+    if (typeof window !== "undefined" && !window.isSecureContext) {
+      setNotice({
+        type: "error",
+        text: "Rekam mic langsung hanya diizinkan browser lewat HTTPS/localhost. Untuk IP Wi-Fi lokal, kirim VN lewat tombol lampiran (📎 → Audio / VN).",
+      });
+      return;
+    }
     if (
       typeof navigator === "undefined" ||
       !navigator.mediaDevices?.getUserMedia ||
@@ -639,7 +647,7 @@ export function ChatWorkspace({
     ) {
       setNotice({
         type: "error",
-        text: "Browser ini belum mendukung perekaman voice note.",
+        text: "Browser ini belum mendukung perekaman langsung. Kirim lewat tombol lampiran (📎 → Audio / VN).",
       });
       return;
     }
@@ -1576,6 +1584,13 @@ export function ChatWorkspace({
                   className="hidden"
                 />
                 <input
+                  ref={audioFileInputRef}
+                  type="file"
+                  accept="audio/*"
+                  onChange={handleFilePicked}
+                  className="hidden"
+                />
+                <input
                   ref={docFileInputRef}
                   type="file"
                   onChange={handleFilePicked}
@@ -1699,6 +1714,8 @@ export function ChatWorkspace({
                             const action = String(key);
                             if (action === "media") {
                               mediaFileInputRef.current?.click();
+                            } else if (action === "audio") {
+                              audioFileInputRef.current?.click();
                             } else if (action === "document") {
                               docFileInputRef.current?.click();
                             } else if (action === "invoice") {
@@ -1718,6 +1735,13 @@ export function ChatWorkspace({
                           >
                             <ImageIcon className="h-4 w-4 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
                             <span>Foto & Video</span>
+                          </MenuItem>
+                          <MenuItem
+                            id="audio"
+                            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                          >
+                            <Mic className="h-4 w-4 shrink-0 text-emerald-500" />
+                            <span>Audio / Voice Note</span>
                           </MenuItem>
                           <MenuItem
                             id="document"

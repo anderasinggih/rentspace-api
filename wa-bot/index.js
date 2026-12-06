@@ -6,6 +6,7 @@ const {
   DisconnectReason,
   downloadMediaMessage,
   fetchLatestWaWebVersion,
+  makeCacheableSignalKeyStore,
   useMultiFileAuthState,
 } = require("@whiskeysockets/baileys");
 const express = require("express");
@@ -14,6 +15,7 @@ const QRCode = require("qrcode");
 const qrcodeTerminal = require("qrcode-terminal");
 require("dotenv").config();
 
+const { transcodeToWhatsappOpus } = require("./lib/audio");
 const {
   createSequentialQueue,
   sendHumanizedBubbles,
@@ -41,6 +43,7 @@ if (!NEXT_WEBHOOK_URL) {
 const logger = pino({ level: "warn" });
 const enqueueChat = createSequentialQueue();
 const botSentMessageIds = new Set();
+const sentMessageStore = new Map();
 const avatarFetchCache = new Map();
 const pendingInboundBatches = new Map();
 
@@ -238,6 +241,15 @@ function recordBotSentId(sent) {
       botSentMessageIds.delete(oldest);
     }
   }
+  if (sent?.message) {
+    sentMessageStore.set(id, sent.message);
+    if (sentMessageStore.size > 1000) {
+      const oldestKey = sentMessageStore.keys().next().value;
+      if (oldestKey) {
+        sentMessageStore.delete(oldestKey);
+      }
+    }
+  }
 }
 
 let sock = null;
@@ -336,10 +348,21 @@ async function startSocket() {
 
   sock = makeWASocket({
     version,
-    auth: state,
+    auth: {
+      creds: state.creds,
+      keys: makeCacheableSignalKeyStore(state.keys, logger),
+    },
     logger,
     printQRInTerminal: false,
     browser: ["RentalPlus", "Chrome", "1.0.0"],
+    syncFullHistory: false,
+    markOnlineOnConnect: false,
+    getMessage: async (key) => {
+      if (!key?.id) {
+        return undefined;
+      }
+      return sentMessageStore.get(key.id) || undefined;
+    },
   });
 
   sock.ev.on("creds.update", saveCreds);
@@ -744,9 +767,10 @@ app.post("/send-media", async (req, res) => {
         mimetype: cleanMime,
       };
     } else if (mediaType === "audio") {
+      const opusBuffer = await transcodeToWhatsappOpus(buffer);
       content = {
-        audio: buffer,
-        mimetype: cleanMime || "audio/mp4",
+        audio: opusBuffer,
+        mimetype: "audio/ogg; codecs=opus",
         ptt: Boolean(ptt),
       };
     } else {
