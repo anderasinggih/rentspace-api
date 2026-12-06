@@ -1,19 +1,30 @@
-import { ModuleStage } from "@/components/module-stage";
+import { AppShell } from "@/components/app-shell";
+import { PromosWorkspace } from "@/components/promos/promos-workspace";
+import { requireAdminSession } from "@/lib/auth";
+import { getPromosOverviewData } from "@/lib/crm";
+import { resolveInitialTheme } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
-export default function PromosPage() {
+export default async function PromosPage() {
+  const [session, initialTheme, data] = await Promise.all([
+    requireAdminSession(),
+    resolveInitialTheme(),
+    getPromosOverviewData(),
+  ]);
+
   return (
-    <ModuleStage
-      title="Setting Promo"
-      subtitle="Atur kode promo, syarat durasi, kuota, dan cakupan cabang/model."
-      phaseLabel="Disiapkan untuk Fase 4"
-      summary="Pengaturan aturan diskon dan kode promo yang berlaku otomatis di WhatsApp order maupun saat edit transaksi oleh admin."
-      highlights={[
-        "Mendukung potongan persentase atau nominal rupiah tetap.",
-        "Pembatasan minimum nominal, minimum durasi sewa, periode aktif, dan kuota pemakaian.",
-        "Cakupan promo fleksibel untuk semua cabang atau cabang/model tertentu.",
-      ]}
-    />
+    <AppShell
+      title="Promo & Voucher"
+      subtitle="Aturan voucher relasional dengan penguncian snapshot per transaksi."
+      adminName={session.displayName}
+      initialTheme={initialTheme}
+    >
+      <PromosWorkspace
+        initialPromos={data.promos}
+        branches={data.branches}
+        models={data.models}
+      />
+    </AppShell>
   );
 }

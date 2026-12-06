@@ -43,7 +43,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
-      router.replace("/monitoring");
+      router.replace("/dashboard");
       router.refresh();
     } catch {
       setError("Koneksi ke server gagal.");

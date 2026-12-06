@@ -43,7 +43,7 @@ export const orders = mysqlTable("orders", {
     .notNull()
     .references(() => orderStatuses.id, { onDelete: "restrict" }),
   promoId: int("promo_id").references(() => promos.id, {
-    onDelete: "set null",
+    onDelete: "restrict",
   }),
   source: mysqlEnum("source", ["whatsapp", "admin"]).notNull(),
   startAt: datetime("start_at").notNull(),
@@ -97,13 +97,20 @@ export const promoUsages = mysqlTable("promo_usages", {
   id: int("id").primaryKey().autoincrement(),
   promoId: int("promo_id")
     .notNull()
-    .references(() => promos.id, { onDelete: "cascade" }),
+    .references(() => promos.id, { onDelete: "restrict" }),
   customerId: int("customer_id")
     .notNull()
     .references(() => customers.id, { onDelete: "cascade" }),
   orderId: int("order_id")
     .notNull()
     .references(() => orders.id, { onDelete: "cascade" }),
+  promoCodeSnapshot: varchar("promo_code_snapshot", { length: 64 }).notNull(),
+  promoNameSnapshot: varchar("promo_name_snapshot", { length: 140 }).notNull(),
+  discountTypeSnapshot: mysqlEnum("discount_type_snapshot", [
+    "percent",
+    "fixed",
+  ]).notNull(),
+  discountValueSnapshot: int("discount_value_snapshot").notNull(),
   discountAmount: int("discount_amount").notNull(),
   usedAt: datetime("used_at").notNull(),
 });

@@ -1,19 +1,26 @@
-import { ModuleStage } from "@/components/module-stage";
+import { AppShell } from "@/components/app-shell";
+import { CustomersWorkspace } from "@/components/customers/customers-workspace";
+import { requireAdminSession } from "@/lib/auth";
+import { getCustomersOverviewData } from "@/lib/crm";
+import { resolveInitialTheme } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
-export default function CustomersPage() {
+export default async function CustomersPage() {
+  const [session, initialTheme, initialCustomers] = await Promise.all([
+    requireAdminSession(),
+    resolveInitialTheme(),
+    getCustomersOverviewData(),
+  ]);
+
   return (
-    <ModuleStage
+    <AppShell
       title="CRM Penyewa"
-      subtitle="Data identitas penyewa terverifikasi dan riwayat penyewaan."
-      phaseLabel="Disiapkan untuk Fase 4"
-      summary="Database pelanggan terpusat yang terhubung ke transaksi dan percakapan WhatsApp."
-      highlights={[
-        "Validasi ketat: Nama lengkap sesuai KTP, Alamat lengkap, Email valid, dan No HP wajib 08...",
-        "Penandaan status penyewa aktif, VIP, atau daftar hitam.",
-        "Menampilkan riwayat seluruh transaksi dan penggunaan promo per penyewa.",
-      ]}
-    />
+      subtitle="Data penyewa wajib KTP, alamat, email, dan nomor telepon 08..."
+      adminName={session.displayName}
+      initialTheme={initialTheme}
+    >
+      <CustomersWorkspace initialCustomers={initialCustomers} />
+    </AppShell>
   );
 }
