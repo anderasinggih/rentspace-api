@@ -1108,8 +1108,8 @@ export function ChatWorkspace({
         <section
           className={
             mobileShowThread
-              ? "flex h-full min-w-0 flex-1 flex-col bg-[#f5f5f7] dark:bg-black"
-              : "hidden h-full min-w-0 flex-1 flex-col bg-[#f5f5f7] dark:bg-black md:flex"
+              ? "relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f5f7] dark:bg-black"
+              : "relative hidden h-full min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f5f7] dark:bg-black md:flex"
           }
         >
           {detail ? (
@@ -1407,7 +1407,7 @@ export function ChatWorkspace({
 
               <div
                 ref={threadScrollRef}
-                className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-5 sm:py-4"
+                className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-24 sm:px-5 sm:pt-4 sm:pb-24"
               >
                 {loadingThread ? (
                   <div className="flex h-full items-center justify-center text-xs text-zinc-500">
@@ -1574,7 +1574,7 @@ export function ChatWorkspace({
 
               <form
                 onSubmit={handleSendMessage}
-                className="rp-safe-chat-composer border-t border-zinc-200 bg-white px-2.5 pt-2 dark:border-zinc-800/80 dark:bg-black sm:px-5 sm:pt-2.5"
+                className="rp-safe-chat-composer pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pt-2 sm:px-5"
               >
                 <input
                   ref={mediaFileInputRef}
@@ -1598,7 +1598,7 @@ export function ChatWorkspace({
                 />
 
                 {replyTarget && (
-                  <div className="mb-2 flex w-full items-center justify-between gap-2 rounded-xl border-l-2 border-[#007aff] bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-[#0a84ff] dark:bg-[#1c1c1e]">
+                  <div className="pointer-events-auto rp-chrome-glass mb-2 flex w-full items-center justify-between gap-2 rounded-2xl border border-zinc-200/80 border-l-2 border-l-[#007aff] px-3.5 py-2 text-xs shadow-md dark:border-zinc-700/70 dark:border-l-[#0a84ff]">
                     <div className="min-w-0">
                       <p className="text-[11px] font-semibold text-[#007aff] dark:text-[#0a84ff]">
                         Membalas{" "}
@@ -1625,7 +1625,7 @@ export function ChatWorkspace({
                 )}
 
                 {pendingFile && (
-                  <div className="mb-2 flex w-full items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-[#f5f5f7] p-2 text-xs dark:border-zinc-800 dark:bg-[#1c1c1e]">
+                  <div className="pointer-events-auto rp-chrome-glass mb-2 flex w-full items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 p-2 text-xs shadow-md dark:border-zinc-700/70">
                     <div className="flex min-w-0 items-center gap-2.5">
                       {pendingPreviewUrl ? (
                         <Image
@@ -1634,10 +1634,10 @@ export function ChatWorkspace({
                           width={44}
                           height={44}
                           unoptimized
-                          className="h-11 w-11 shrink-0 rounded-lg object-cover"
+                          className="h-11 w-11 shrink-0 rounded-xl object-cover"
                         />
                       ) : (
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-200 text-zinc-700 dark:bg-black dark:text-zinc-200">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-200 text-zinc-700 dark:bg-black dark:text-zinc-200">
                           {pendingFile.type.startsWith("video/") ? (
                             <Video className="h-4 w-4" />
                           ) : pendingFile.type.startsWith("audio/") ? (
@@ -1668,7 +1668,7 @@ export function ChatWorkspace({
                 )}
 
                 {isRecordingVn ? (
-                  <div className="flex w-full items-center justify-between gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5">
+                  <div className="pointer-events-auto rp-chrome-glass flex w-full items-center justify-between gap-2 rounded-full border border-red-500/40 px-3 py-1.5 shadow-lg">
                     <button
                       type="button"
                       onClick={() => handleStopVoiceNote(false)}
@@ -1695,12 +1695,12 @@ export function ChatWorkspace({
                     </button>
                   </div>
                 ) : (
-                  <div className="flex w-full items-center gap-1.5 sm:gap-2">
+                  <div className="pointer-events-auto flex w-full items-center gap-2">
                     <MenuTrigger>
                       <Button
                         aria-label="Lampirkan foto, video, atau dokumen"
                         isDisabled={sending}
-                        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-600 hover:bg-zinc-100 focus:outline-none dark:text-zinc-300 dark:hover:bg-zinc-900"
+                        className="rp-chrome-glass inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-200/80 text-zinc-700 shadow-md hover:bg-zinc-100 focus:outline-none dark:border-zinc-700/70 dark:text-zinc-200 dark:hover:bg-zinc-800"
                       >
                         <Paperclip className="h-4 w-4" />
                       </Button>
@@ -1769,21 +1769,29 @@ export function ChatWorkspace({
                       value={draftText}
                       onChange={(event) => setDraftText(event.target.value)}
                       onPaste={handleComposerPaste}
+                      onFocus={() => {
+                        window.setTimeout(() => {
+                          const el = threadScrollRef.current;
+                          if (el) {
+                            el.scrollTop = el.scrollHeight;
+                          }
+                        }, 250);
+                      }}
                       placeholder={
                         pendingFile
                           ? "Tambah keterangan (opsional)..."
                           : "Tulis pesan, paste gambar, atau /validate..."
                       }
-                      className={`min-w-0 flex-1 rounded-full border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 focus:border-[#007aff] focus:outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4 ${activeFontPreset.inputClass}`}
+                      className={`rp-chrome-glass min-w-0 flex-1 rounded-full border border-zinc-200/80 px-4 py-2.5 shadow-md focus:border-[#007aff] focus:outline-none dark:border-zinc-700/70 dark:focus:border-[#0a84ff] ${activeFontPreset.inputClass}`}
                     />
 
                     {canSendCurrent ? (
                       <Button
                         type="submit"
                         isDisabled={sending}
-                        className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#007aff] px-4 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                        className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#007aff] px-4 text-xs font-medium text-white shadow-md data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
                       >
-                        <Send className="h-3.5 w-3.5" />
+                        <Send className="h-4 w-4" />
                         <span className="hidden sm:inline">
                           {sending ? "..." : "Kirim"}
                         </span>
@@ -1796,7 +1804,7 @@ export function ChatWorkspace({
                           void handleStartVoiceNote();
                         }}
                         aria-label="Rekam voice note"
-                        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007aff] text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                        className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007aff] text-white shadow-md data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
                       >
                         <Mic className="h-4 w-4" />
                       </Button>

@@ -109,7 +109,7 @@ export function AppShell({
     <div
       className={
         fullViewport
-          ? "h-dvh flex flex-col overflow-hidden bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:h-auto print:bg-white print:text-black"
+          ? "fixed inset-x-0 top-0 h-dvh flex flex-col overflow-hidden bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:static print:h-auto print:bg-white print:text-black"
           : "min-h-dvh flex flex-col overflow-x-clip bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black"
       }
     >
