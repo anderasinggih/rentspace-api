@@ -827,8 +827,8 @@ export function ChatWorkspace({
         <aside
           className={
             mobileShowThread
-              ? "hidden h-full w-full shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-black md:flex md:w-80 lg:w-96"
-              : "flex h-full w-full shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-black md:w-80 lg:w-96"
+              ? "hidden h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-black md:flex md:w-80 lg:w-96"
+              : "flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-black md:w-80 lg:w-96"
           }
         >
           <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3.5 py-2.5 dark:border-zinc-800/80">
@@ -940,7 +940,7 @@ export function ChatWorkspace({
             </div>
           </div>
 
-          <div className="rp-safe-chat-list min-h-0 flex-1 divide-y divide-zinc-200/70 overflow-y-auto overscroll-y-auto dark:divide-zinc-900">
+          <div className="rp-safe-chat-list min-h-0 flex-1 divide-y divide-zinc-200/70 overflow-y-auto overscroll-y-contain touch-pan-y dark:divide-zinc-900">
             {filteredConversations.map((conv) => {
               const active = conv.id === selectedId;
               const label = conv.customerName ?? conv.displayName ?? conv.phone;
@@ -1038,8 +1038,8 @@ export function ChatWorkspace({
         <section
           className={
             mobileShowThread
-              ? "relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f5f7] dark:bg-black"
-              : "relative hidden h-full min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f5f7] dark:bg-black md:flex"
+              ? "relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f5f7] dark:bg-black"
+              : "relative hidden h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#f5f5f7] dark:bg-black md:flex"
           }
         >
           {detail ? (
@@ -1312,7 +1312,7 @@ export function ChatWorkspace({
 
               <div
                 ref={threadScrollRef}
-                className="min-h-0 flex-1 overflow-y-auto overscroll-y-auto px-3 pt-3 pb-24 sm:px-5 sm:pt-4 sm:pb-24"
+                className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y px-3 pt-3 pb-24 sm:px-5 sm:pt-4 sm:pb-24"
               >
                 {loadingThread ? (
                   <div className="flex h-full items-center justify-center text-xs text-zinc-500">

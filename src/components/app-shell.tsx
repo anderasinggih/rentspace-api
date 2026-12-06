@@ -70,12 +70,15 @@ export function AppShell({
     if (!fullViewport) {
       return;
     }
+    document.documentElement.classList.add("rp-lock-viewport");
+    window.scrollTo(0, 0);
     function handleChatThread(event: Event) {
       const customEvent = event as CustomEvent<{ open?: boolean }>;
       setHideMobileNav(Boolean(customEvent.detail?.open));
     }
     window.addEventListener("rp:chat-thread", handleChatThread);
     return () => {
+      document.documentElement.classList.remove("rp-lock-viewport");
       window.removeEventListener("rp:chat-thread", handleChatThread);
       setHideMobileNav(false);
     };
@@ -106,37 +109,39 @@ export function AppShell({
   }
 
   return (
-    <div
-      className={
-        fullViewport
-          ? "fixed inset-0 flex flex-col overflow-hidden bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:static print:h-auto print:bg-white print:text-black"
-          : "min-h-dvh flex flex-col overflow-x-clip bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black"
-      }
-    >
-      <main
+    <>
+      <div
         className={
           fullViewport
-            ? "rp-safe-top flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pb-0 md:pb-[4.5rem] print:pb-0"
-            : "rp-safe-main mx-auto w-full min-w-0 max-w-[1400px] flex-1 overflow-x-clip px-3.5 sm:px-6 lg:px-10 xl:px-14 print:px-0 print:pt-0 print:pb-0"
+            ? "fixed inset-0 flex flex-col overflow-hidden bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:static print:h-auto print:bg-white print:text-black"
+            : "min-h-dvh flex flex-col overflow-x-clip bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black"
         }
       >
-        {!fullViewport && (
-          <div className="mb-4 flex items-end justify-between gap-2 sm:mb-5 print:hidden">
-            <div className="min-w-0">
-              <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
-                {title}
-              </h1>
-              <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400 sm:text-xs">
-                {subtitle}
-              </p>
+        <main
+          className={
+            fullViewport
+              ? "rp-safe-top flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pb-0 md:pb-[4.5rem] print:pb-0"
+              : "rp-safe-main mx-auto w-full min-w-0 max-w-[1400px] flex-1 overflow-x-clip px-3.5 sm:px-6 lg:px-10 xl:px-14 print:px-0 print:pt-0 print:pb-0"
+          }
+        >
+          {!fullViewport && (
+            <div className="mb-4 flex items-end justify-between gap-2 sm:mb-5 print:hidden">
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
+                  {title}
+                </h1>
+                <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400 sm:text-xs">
+                  {subtitle}
+                </p>
+              </div>
+              <span className="hidden shrink-0 font-mono text-[11px] text-zinc-500 sm:inline">
+                {adminName}
+              </span>
             </div>
-            <span className="hidden shrink-0 font-mono text-[11px] text-zinc-500 sm:inline">
-              {adminName}
-            </span>
-          </div>
-        )}
-        {children}
-      </main>
+          )}
+          {children}
+        </main>
+      </div>
 
       <div
         className={
@@ -245,6 +250,6 @@ export function AppShell({
           </MenuTrigger>
         </nav>
       </div>
-    </div>
+    </>
   );
 }
