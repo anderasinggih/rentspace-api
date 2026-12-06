@@ -1,0 +1,285 @@
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const {
+  default: makeWASocket,
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  useMultiFileAuthState,
+} = require("@whiskeysockets/baileys");
+const express = require("express");
+const pino = require("pino");
+const QRCode = require("qrcode");
+const qrcodeTerminal = require("qrcode-terminal");
+require("dotenv").config();
+
+const {
+  createSequentialQueue,
+  sendHumanizedText,
+} = require("./lib/humanizer");
+const { forwardToNextWebhook } = require("./lib/webhook");
+
+const PORT = Number.parseInt(process.env.PORT || "3001", 10);
+const WA_BOT_SECRET = (process.env.WA_BOT_SECRET || "").trim();
+const NEXT_WEBHOOK_URL = (process.env.NEXT_WEBHOOK_URL || "").trim();
+const AUTH_DIR = path.join(__dirname, "auth_info");
+
+if (!WA_BOT_SECRET) {
+  throw new Error("WA_BOT_SECRET wajib diisi pada wa-bot/.env.");
+}
+if (!NEXT_WEBHOOK_URL) {
+  throw new Error("NEXT_WEBHOOK_URL wajib diisi pada wa-bot/.env.");
+}
+
+const logger = pino({ level: "warn" });
+const enqueueChat = createSequentialQueue();
+
+let sock = null;
+let connectionStatus = "connecting";
+let qrDataUrl = null;
+let botUser = null;
+let reconnectTimer = null;
+
+function isAuthorized(req) {
+  const received = String(req.headers["x-bot-secret"] || "").trim();
+  const a = Buffer.from(received);
+  const b = Buffer.from(WA_BOT_SECRET);
+  if (a.length !== b.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(a, b);
+}
+
+function extractMessageText(message) {
+  if (!message) {
+    return "";
+  }
+  return (
+    message.conversation ||
+    message.extendedTextMessage?.text ||
+    message.imageMessage?.caption ||
+    message.videoMessage?.caption ||
+    ""
+  ).trim();
+}
+
+async function startSocket() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
+  connectionStatus = "connecting";
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  const { version } = await fetchLatestBaileysVersion();
+
+  sock = makeWASocket({
+    version,
+    auth: state,
+    logger,
+    printQRInTerminal: false,
+    browser: ["RentalPlus", "Chrome", "1.0.0"],
+  });
+
+  sock.ev.on("creds.update", saveCreds);
+
+  sock.ev.on("connection.update", async (update) => {
+    const { connection, lastDisconnect, qr } = update;
+
+    if (qr) {
+      connectionStatus = "connecting";
+      qrcodeTerminal.generate(qr, { small: true });
+      qrDataUrl = await QRCode.toDataURL(qr, { width: 300, margin: 2 });
+    }
+
+    if (connection === "open") {
+      connectionStatus = "open";
+      qrDataUrl = null;
+      botUser = sock.user || null;
+      console.log("[RentalPlus WA Bot] Terhubung:", botUser?.id || "unknown");
+    }
+
+    if (connection === "close") {
+      connectionStatus = "close";
+      botUser = null;
+      const statusCode = lastDisconnect?.error?.output?.statusCode;
+      const loggedOut = statusCode === DisconnectReason.loggedOut;
+
+      if (loggedOut) {
+        fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+        qrDataUrl = null;
+      }
+
+      reconnectTimer = setTimeout(() => {
+        void startSocket();
+      }, 3000);
+    }
+  });
+
+  sock.ev.on("messages.upsert", async ({ messages, type }) => {
+    if (type !== "notify") {
+      return;
+    }
+
+    for (const msg of messages) {
+      const waJid = msg.key?.remoteJid || "";
+      if (
+        !waJid ||
+        waJid === "status@broadcast" ||
+        waJid.endsWith("@g.us") ||
+        waJid.endsWith("@newsletter")
+      ) {
+        continue;
+      }
+
+      const body = extractMessageText(msg.message);
+      if (!body) {
+        continue;
+      }
+
+      const fromMe = Boolean(msg.key?.fromMe);
+      const externalId = msg.key?.id || null;
+      const pushName = msg.pushName || null;
+
+      void enqueueChat(waJid, async () => {
+        try {
+          const response = await forwardToNextWebhook({
+            webhookUrl: NEXT_WEBHOOK_URL,
+            secret: WA_BOT_SECRET,
+            payload: {
+              waJid,
+              body,
+              pushName,
+              externalId,
+              fromMe,
+            },
+          });
+
+          if (
+            !fromMe &&
+            response.shouldReply &&
+            response.replyText &&
+            sock &&
+            connectionStatus === "open"
+          ) {
+            await sendHumanizedText(sock, waJid, response.replyText);
+          }
+        } catch (error) {
+          console.error(
+            "[RentalPlus WA Bot] Gagal memproses pesan:",
+            error instanceof Error ? error.message : String(error)
+          );
+        }
+      });
+    }
+  });
+}
+
+const app = express();
+app.use(express.json({ limit: "10mb" }));
+
+app.use((req, res, next) => {
+  if (!isAuthorized(req)) {
+    res.status(401).json({ error: "Bot secret tidak valid." });
+    return;
+  }
+  next();
+});
+
+app.get("/status", (_req, res) => {
+  const rawId = botUser?.id ? String(botUser.id).split(":")[0].split("@")[0] : null;
+  res.json({
+    status: connectionStatus,
+    qrDataUrl,
+    phone: rawId,
+    pushName: botUser?.name || null,
+  });
+});
+
+app.post("/send-text", async (req, res) => {
+  try {
+    if (!sock || connectionStatus !== "open") {
+      res.status(503).json({ error: "WhatsApp Bot belum terhubung." });
+      return;
+    }
+    const { jid, text } = req.body || {};
+    if (!jid || !text) {
+      res.status(400).json({ error: "Parameter jid dan text wajib diisi." });
+      return;
+    }
+
+    const sent = await sock.sendMessage(String(jid), { text: String(text) });
+    res.json({ ok: true, externalId: sent?.key?.id || null });
+  } catch (error) {
+    res.status(500).json({
+      error: error instanceof Error ? error.message : "Gagal mengirim teks WA.",
+    });
+  }
+});
+
+app.post("/send-image", async (req, res) => {
+  try {
+    if (!sock || connectionStatus !== "open") {
+      res.status(503).json({ error: "WhatsApp Bot belum terhubung." });
+      return;
+    }
+    const { jid, imageDataUrl, caption } = req.body || {};
+    if (!jid || !imageDataUrl) {
+      res
+        .status(400)
+        .json({ error: "Parameter jid dan imageDataUrl wajib diisi." });
+      return;
+    }
+
+    const base64Part = String(imageDataUrl).includes(",")
+      ? String(imageDataUrl).split(",")[1]
+      : String(imageDataUrl);
+    const buffer = Buffer.from(base64Part, "base64");
+    const sent = await sock.sendMessage(String(jid), {
+      image: buffer,
+      caption: caption ? String(caption) : "",
+    });
+    res.json({ ok: true, externalId: sent?.key?.id || null });
+  } catch (error) {
+    res.status(500).json({
+      error:
+        error instanceof Error ? error.message : "Gagal mengirim gambar WA.",
+    });
+  }
+});
+
+app.post("/reconnect", async (_req, res) => {
+  try {
+    if (sock) {
+      sock.end(undefined);
+    }
+    await startSocket();
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({
+      error: error instanceof Error ? error.message : "Gagal reconnect bot.",
+    });
+  }
+});
+
+app.post("/logout", async (_req, res) => {
+  try {
+    if (sock) {
+      await sock.logout().catch(() => {});
+    }
+    fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+    qrDataUrl = null;
+    connectionStatus = "close";
+    await startSocket();
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({
+      error: error instanceof Error ? error.message : "Gagal logout bot.",
+    });
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`[RentalPlus WA Bot] HTTP gateway aktif di port ${PORT}`);
+  void startSocket();
+});

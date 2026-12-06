@@ -1,0 +1,605 @@
+import "server-only";
+import { asc, desc, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  customers,
+  orders,
+  waConversations,
+  waMessages,
+} from "@/db/schema";
+import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import {
+  isAdminHandoffRequest,
+  normalizePhoneTo08,
+} from "@/lib/whatsapp-format";
+import { generateRentalAiReply, getGeminiConfig } from "./gemini.service";
+import { getOrderInvoiceData } from "./invoice.service";
+import {
+  sendWaImageMessage,
+  sendWaTextMessage,
+} from "./wa-gateway.service";
+
+export interface WaConversationSummaryView {
+  id: number;
+  waJid: string;
+  phone: string;
+  displayName: string | null;
+  customerId: number | null;
+  customerName: string | null;
+  mode: "ai_auto" | "human_takeover";
+  humanTakeoverUntil: string | null;
+  lastMessageAt: string;
+  unreadCount: number;
+  lastMessagePreview: string | null;
+}
+
+export interface WaMessageView {
+  id: number;
+  conversationId: number;
+  direction: "inbound" | "outbound";
+  senderType: "customer" | "ai" | "admin" | "system";
+  messageType: "text" | "image" | "document";
+  body: string;
+  mediaUrl: string | null;
+  deliveryStatus: "queued" | "sent" | "delivered" | "failed";
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export interface WaConversationDetailView {
+  conversation: WaConversationSummaryView;
+  messages: WaMessageView[];
+  customerOrders: Array<{
+    id: number;
+    bookingCode: string;
+    statusLabel: string;
+    totalAmount: number;
+    paidAmount: number;
+  }>;
+}
+
+export async function listWaConversations(): Promise<
+  WaConversationSummaryView[]
+> {
+  const rows = await db.query.waConversations.findMany({
+    with: {
+      customer: true,
+      messages: {
+        orderBy: [desc(waMessages.id)],
+        limit: 1,
+      },
+    },
+    orderBy: [desc(waConversations.lastMessageAt), desc(waConversations.id)],
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    waJid: row.waJid,
+    phone: row.phone,
+    displayName: row.displayName,
+    customerId: row.customerId,
+    customerName: row.customer?.fullNameKtp ?? null,
+    mode: row.mode,
+    humanTakeoverUntil: row.humanTakeoverUntil
+      ? row.humanTakeoverUntil.toISOString()
+      : null,
+    lastMessageAt: row.lastMessageAt.toISOString(),
+    unreadCount: row.unreadCount,
+    lastMessagePreview: row.messages[0]?.body ?? null,
+  }));
+}
+
+export async function getWaConversationDetail(
+  conversationId: number,
+  markAsRead = true
+): Promise<WaConversationDetailView> {
+  const id = assertPositiveInt(conversationId, "ID percakapan");
+
+  const row = await db.query.waConversations.findFirst({
+    where: eq(waConversations.id, id),
+    with: {
+      customer: true,
+      messages: {
+        orderBy: [asc(waMessages.id)],
+      },
+    },
+  });
+
+  if (!row) {
+    throw new Error("Percakapan WhatsApp tidak ditemukan.");
+  }
+
+  if (markAsRead && row.unreadCount > 0) {
+    await db
+      .update(waConversations)
+      .set({ unreadCount: 0, updatedAt: new Date() })
+      .where(eq(waConversations.id, id));
+  }
+
+  const customerOrders = row.customerId
+    ? await db.query.orders.findMany({
+        where: eq(orders.customerId, row.customerId),
+        with: { status: true },
+        orderBy: [desc(orders.id)],
+        limit: 10,
+      })
+    : [];
+
+  return {
+    conversation: {
+      id: row.id,
+      waJid: row.waJid,
+      phone: row.phone,
+      displayName: row.displayName,
+      customerId: row.customerId,
+      customerName: row.customer?.fullNameKtp ?? null,
+      mode: row.mode,
+      humanTakeoverUntil: row.humanTakeoverUntil
+        ? row.humanTakeoverUntil.toISOString()
+        : null,
+      lastMessageAt: row.lastMessageAt.toISOString(),
+      unreadCount: markAsRead ? 0 : row.unreadCount,
+      lastMessagePreview:
+        row.messages[row.messages.length - 1]?.body ?? null,
+    },
+    messages: row.messages.map((msg) => ({
+      id: msg.id,
+      conversationId: msg.conversationId,
+      direction: msg.direction,
+      senderType: msg.senderType,
+      messageType: msg.messageType,
+      body: msg.body,
+      mediaUrl: msg.mediaUrl,
+      deliveryStatus: msg.deliveryStatus,
+      errorMessage: msg.errorMessage,
+      createdAt: msg.createdAt.toISOString(),
+    })),
+    customerOrders: customerOrders.map((order) => ({
+      id: order.id,
+      bookingCode: order.bookingCode,
+      statusLabel: order.status.label,
+      totalAmount: order.totalAmount,
+      paidAmount: order.paidAmount,
+    })),
+  };
+}
+
+export async function setConversationMode(
+  conversationId: number,
+  mode: "ai_auto" | "human_takeover"
+): Promise<void> {
+  const id = assertPositiveInt(conversationId, "ID percakapan");
+  const [existing] = await db
+    .select({ id: waConversations.id })
+    .from(waConversations)
+    .where(eq(waConversations.id, id))
+    .limit(1);
+
+  if (!existing) {
+    throw new Error("Percakapan WhatsApp tidak ditemukan.");
+  }
+
+  await db
+    .update(waConversations)
+    .set({
+      mode,
+      humanTakeoverUntil: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(waConversations.id, id));
+}
+
+export async function sendAdminChatMessage(input: {
+  conversationId: number;
+  text: string;
+}): Promise<WaMessageView> {
+  const conversationId = assertPositiveInt(
+    input.conversationId,
+    "ID percakapan"
+  );
+  const text = assertNonEmpty(input.text, "Isi pesan");
+
+  const [conv] = await db
+    .select()
+    .from(waConversations)
+    .where(eq(waConversations.id, conversationId))
+    .limit(1);
+
+  if (!conv) {
+    throw new Error("Percakapan WhatsApp tidak ditemukan.");
+  }
+
+  const now = new Date();
+  const [inserted] = await db
+    .insert(waMessages)
+    .values({
+      conversationId,
+      externalId: null,
+      direction: "outbound",
+      senderType: "admin",
+      messageType: "text",
+      body: text,
+      mediaUrl: null,
+      deliveryStatus: "queued",
+      errorMessage: null,
+      createdAt: now,
+    })
+    .$returningId();
+
+  try {
+    const sent = await sendWaTextMessage({ target: conv.waJid, text });
+    await Promise.all([
+      db
+        .update(waMessages)
+        .set({
+          externalId: sent.externalId,
+          deliveryStatus: "sent",
+          errorMessage: null,
+        })
+        .where(eq(waMessages.id, inserted.id)),
+      db
+        .update(waConversations)
+        .set({
+          mode: "human_takeover",
+          humanTakeoverUntil: null,
+          lastMessageAt: now,
+          unreadCount: 0,
+          updatedAt: now,
+        })
+        .where(eq(waConversations.id, conversationId)),
+    ]);
+
+    return {
+      id: inserted.id,
+      conversationId,
+      direction: "outbound",
+      senderType: "admin",
+      messageType: "text",
+      body: text,
+      mediaUrl: null,
+      deliveryStatus: "sent",
+      errorMessage: null,
+      createdAt: now.toISOString(),
+    };
+  } catch (error) {
+    const errMessage =
+      error instanceof Error ? error.message : "Gagal mengirim pesan WhatsApp.";
+    await db
+      .update(waMessages)
+      .set({
+        deliveryStatus: "failed",
+        errorMessage: errMessage,
+      })
+      .where(eq(waMessages.id, inserted.id));
+    throw new Error(errMessage);
+  }
+}
+
+export async function sendOrderInvoiceToChat(input: {
+  conversationId: number;
+  orderId: number;
+  qrisIndex?: number;
+}): Promise<{ sentQris: boolean }> {
+  const conversationId = assertPositiveInt(
+    input.conversationId,
+    "ID percakapan"
+  );
+  const orderId = assertPositiveInt(input.orderId, "ID transaksi");
+
+  const [conv] = await db
+    .select()
+    .from(waConversations)
+    .where(eq(waConversations.id, conversationId))
+    .limit(1);
+
+  if (!conv) {
+    throw new Error("Percakapan WhatsApp tidak ditemukan.");
+  }
+
+  const invoice = await getOrderInvoiceData(orderId);
+  await sendAdminChatMessage({
+    conversationId,
+    text: invoice.waInvoiceText,
+  });
+
+  const qrisOption =
+    invoice.qrisOptions[
+      input.qrisIndex ?? Math.max(0, invoice.qrisOptions.length - 1)
+    ] ?? null;
+
+  if (!qrisOption) {
+    return { sentQris: false };
+  }
+
+  const caption = `QRIS Dinamis ${invoice.order.bookingCode} (${qrisOption.label}) — Rp${qrisOption.amount.toLocaleString("id-ID")} · ${qrisOption.merchantName}`;
+  const now = new Date();
+  const [imgMsg] = await db
+    .insert(waMessages)
+    .values({
+      conversationId,
+      externalId: null,
+      direction: "outbound",
+      senderType: "admin",
+      messageType: "image",
+      body: caption,
+      mediaUrl: `/orders/${orderId}/invoice`,
+      deliveryStatus: "queued",
+      errorMessage: null,
+      createdAt: now,
+    })
+    .$returningId();
+
+  try {
+    const sentImg = await sendWaImageMessage({
+      target: conv.waJid,
+      imageDataUrl: qrisOption.dataUrl,
+      caption,
+    });
+    await db
+      .update(waMessages)
+      .set({
+        externalId: sentImg.externalId,
+        deliveryStatus: "sent",
+      })
+      .where(eq(waMessages.id, imgMsg.id));
+    return { sentQris: true };
+  } catch (error) {
+    const errMessage =
+      error instanceof Error ? error.message : "Gagal mengirim gambar QRIS.";
+    await db
+      .update(waMessages)
+      .set({
+        deliveryStatus: "failed",
+        errorMessage: errMessage,
+      })
+      .where(eq(waMessages.id, imgMsg.id));
+    throw new Error(errMessage);
+  }
+}
+
+export async function handleInboundWaWebhook(input: {
+  waJid: string;
+  body: string;
+  pushName?: string | null;
+  externalId?: string | null;
+  fromMe?: boolean;
+}): Promise<{
+  conversationId: number;
+  shouldReply: boolean;
+  replyText: string | null;
+  mode: "ai_auto" | "human_takeover";
+}> {
+  const waJid = assertNonEmpty(input.waJid, "WhatsApp JID");
+  const body = assertNonEmpty(input.body, "Isi pesan masuk");
+  const phone08 =
+    normalizePhoneTo08(waJid) ?? waJid.split("@")[0]?.slice(0, 24) ?? "unknown";
+  const now = new Date();
+
+  let [conv] = await db
+    .select()
+    .from(waConversations)
+    .where(eq(waConversations.waJid, waJid))
+    .limit(1);
+
+  if (!conv) {
+    const [matchedCustomer] = await db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.phone, phone08))
+      .limit(1);
+
+    const [created] = await db
+      .insert(waConversations)
+      .values({
+        customerId: matchedCustomer?.id ?? null,
+        waJid,
+        phone: phone08,
+        displayName: input.pushName?.trim() || null,
+        mode: input.fromMe ? "human_takeover" : "ai_auto",
+        humanTakeoverUntil: input.fromMe
+          ? new Date(now.getTime() + 30 * 60 * 1000)
+          : null,
+        lastMessageAt: now,
+        unreadCount: input.fromMe ? 0 : 1,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .$returningId();
+
+    const [loaded] = await db
+      .select()
+      .from(waConversations)
+      .where(eq(waConversations.id, created.id))
+      .limit(1);
+    if (!loaded) {
+      throw new Error("Gagal membuat percakapan WhatsApp.");
+    }
+    conv = loaded;
+  }
+
+  if (input.fromMe) {
+    const takeoverUntil = new Date(now.getTime() + 30 * 60 * 1000);
+    await Promise.all([
+      db.insert(waMessages).values({
+        conversationId: conv.id,
+        externalId: input.externalId ?? null,
+        direction: "outbound",
+        senderType: "admin",
+        messageType: "text",
+        body,
+        mediaUrl: null,
+        deliveryStatus: "sent",
+        errorMessage: null,
+        createdAt: now,
+      }),
+      db
+        .update(waConversations)
+        .set({
+          mode: "human_takeover",
+          humanTakeoverUntil: takeoverUntil,
+          lastMessageAt: now,
+          updatedAt: now,
+        })
+        .where(eq(waConversations.id, conv.id)),
+    ]);
+
+    return {
+      conversationId: conv.id,
+      shouldReply: false,
+      replyText: null,
+      mode: "human_takeover",
+    };
+  }
+
+  await Promise.all([
+    db.insert(waMessages).values({
+      conversationId: conv.id,
+      externalId: input.externalId ?? null,
+      direction: "inbound",
+      senderType: "customer",
+      messageType: "text",
+      body,
+      mediaUrl: null,
+      deliveryStatus: "delivered",
+      errorMessage: null,
+      createdAt: now,
+    }),
+    db
+      .update(waConversations)
+      .set({
+        displayName: input.pushName?.trim() || conv.displayName,
+        lastMessageAt: now,
+        unreadCount: sql`${waConversations.unreadCount} + 1`,
+        updatedAt: now,
+      })
+      .where(eq(waConversations.id, conv.id)),
+  ]);
+
+  if (isAdminHandoffRequest(body)) {
+    const handoffText =
+      "Baik Kak, percakapan ini langsung kami alihkan ke Admin ya. Mohon tunggu sebentar, Admin segera membalas.";
+    await Promise.all([
+      db
+        .update(waConversations)
+        .set({
+          mode: "human_takeover",
+          humanTakeoverUntil: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(waConversations.id, conv.id)),
+      db.insert(waMessages).values({
+        conversationId: conv.id,
+        externalId: null,
+        direction: "outbound",
+        senderType: "system",
+        messageType: "text",
+        body: handoffText,
+        mediaUrl: null,
+        deliveryStatus: "sent",
+        errorMessage: null,
+        createdAt: new Date(),
+      }),
+    ]);
+
+    return {
+      conversationId: conv.id,
+      shouldReply: true,
+      replyText: handoffText,
+      mode: "human_takeover",
+    };
+  }
+
+  const takeoverExpired =
+    conv.mode === "human_takeover" &&
+    conv.humanTakeoverUntil !== null &&
+    conv.humanTakeoverUntil.getTime() <= now.getTime();
+
+  const effectiveMode: "ai_auto" | "human_takeover" = takeoverExpired
+    ? "ai_auto"
+    : conv.mode;
+
+  if (takeoverExpired) {
+    await db
+      .update(waConversations)
+      .set({
+        mode: "ai_auto",
+        humanTakeoverUntil: null,
+        updatedAt: now,
+      })
+      .where(eq(waConversations.id, conv.id));
+  }
+
+  if (effectiveMode !== "ai_auto") {
+    return {
+      conversationId: conv.id,
+      shouldReply: false,
+      replyText: null,
+      mode: "human_takeover",
+    };
+  }
+
+  const aiConfig = await getGeminiConfig();
+  if (!aiConfig.autoReplyEnabled || !aiConfig.modelName) {
+    return {
+      conversationId: conv.id,
+      shouldReply: false,
+      replyText: null,
+      mode: "ai_auto",
+    };
+  }
+
+  const recentRows = await db
+    .select({
+      direction: waMessages.direction,
+      body: waMessages.body,
+    })
+    .from(waMessages)
+    .where(eq(waMessages.conversationId, conv.id))
+    .orderBy(desc(waMessages.id))
+    .limit(11);
+
+  const history = recentRows
+    .slice(1)
+    .reverse()
+    .map((msg) => ({
+      role: msg.direction === "inbound" ? ("user" as const) : ("model" as const),
+      text: msg.body,
+    }));
+
+  const aiReply = await generateRentalAiReply({
+    prompt: body,
+    history,
+    conversationId: conv.id,
+    includeLiveContext: true,
+  });
+
+  const replyNow = new Date();
+  await Promise.all([
+    db.insert(waMessages).values({
+      conversationId: conv.id,
+      externalId: null,
+      direction: "outbound",
+      senderType: "ai",
+      messageType: "text",
+      body: aiReply.replyText,
+      mediaUrl: null,
+      deliveryStatus: "sent",
+      errorMessage: null,
+      createdAt: replyNow,
+    }),
+    db
+      .update(waConversations)
+      .set({
+        lastMessageAt: replyNow,
+        updatedAt: replyNow,
+      })
+      .where(eq(waConversations.id, conv.id)),
+  ]);
+
+  return {
+    conversationId: conv.id,
+    shouldReply: true,
+    replyText: aiReply.replyText,
+    mode: "ai_auto",
+  };
+}

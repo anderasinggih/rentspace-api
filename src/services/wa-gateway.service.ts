@@ -1,0 +1,130 @@
+import "server-only";
+import { phone08ToWaJid } from "@/lib/whatsapp-format";
+
+export interface WaBotStatusView {
+  status: "open" | "connecting" | "close" | "offline";
+  qrDataUrl: string | null;
+  phone: string | null;
+  pushName: string | null;
+  error: string | null;
+}
+
+function getGatewayConfig(): { baseUrl: string; secret: string } {
+  const baseUrl = process.env.WA_BOT_URL?.trim().replace(/\/+$/, "") ?? "";
+  const secret = process.env.WA_BOT_SECRET?.trim() ?? "";
+
+  if (!baseUrl) {
+    throw new Error("Environment variable WA_BOT_URL belum dikonfigurasi.");
+  }
+  if (!secret) {
+    throw new Error("Environment variable WA_BOT_SECRET belum dikonfigurasi.");
+  }
+
+  return { baseUrl, secret };
+}
+
+async function callGateway<T>(
+  path: string,
+  options: { method: "GET" | "POST"; body?: Record<string, unknown> }
+): Promise<T> {
+  const { baseUrl, secret } = getGatewayConfig();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: options.method,
+      headers: {
+        "Content-Type": "application/json",
+        "x-bot-secret": secret,
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    const data = (await response.json().catch(() => ({}))) as T & {
+      error?: string;
+    };
+
+    if (!response.ok) {
+      throw new Error(
+        data.error ??
+          `WhatsApp Bot gateway merespons status HTTP ${response.status}.`
+      );
+    }
+
+    return data;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function getWaBotStatus(): Promise<WaBotStatusView> {
+  try {
+    const data = await callGateway<{
+      status?: "open" | "connecting" | "close";
+      qrDataUrl?: string | null;
+      phone?: string | null;
+      pushName?: string | null;
+    }>("/status", { method: "GET" });
+
+    return {
+      status: data.status ?? "close",
+      qrDataUrl: data.qrDataUrl ?? null,
+      phone: data.phone ?? null,
+      pushName: data.pushName ?? null,
+      error: null,
+    };
+  } catch (error) {
+    return {
+      status: "offline",
+      qrDataUrl: null,
+      phone: null,
+      pushName: null,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Service WhatsApp Bot belum aktif.",
+    };
+  }
+}
+
+export async function sendWaTextMessage(input: {
+  target: string;
+  text: string;
+}): Promise<{ externalId: string | null }> {
+  const jid = phone08ToWaJid(input.target);
+  const data = await callGateway<{ externalId?: string | null }>("/send-text", {
+    method: "POST",
+    body: { jid, text: input.text },
+  });
+  return { externalId: data.externalId ?? null };
+}
+
+export async function sendWaImageMessage(input: {
+  target: string;
+  imageDataUrl: string;
+  caption?: string;
+}): Promise<{ externalId: string | null }> {
+  const jid = phone08ToWaJid(input.target);
+  const data = await callGateway<{ externalId?: string | null }>(
+    "/send-image",
+    {
+      method: "POST",
+      body: {
+        jid,
+        imageDataUrl: input.imageDataUrl,
+        caption: input.caption ?? "",
+      },
+    }
+  );
+  return { externalId: data.externalId ?? null };
+}
+
+export async function triggerWaBotAction(
+  action: "reconnect" | "logout"
+): Promise<WaBotStatusView> {
+  await callGateway(`/${action}`, { method: "POST" });
+  return getWaBotStatus();
+}

@@ -8,6 +8,7 @@ const eslintConfig = defineConfig([
   globalIgnores([
     ".next/**",
     ".agents/**",
+    "wa-bot/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import {
+  isAdminHandoffRequest,
+  normalizePhoneTo08,
+  phone08ToWaJid,
+  renderReminderTemplate,
+} from "@/lib/whatsapp-format";
+
+describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => {
+  it("menormalisasi JID dan format 628/+628 ke standar 08...", () => {
+    expect(normalizePhoneTo08("6281234567890@s.whatsapp.net")).toBe(
+      "081234567890"
+    );
+    expect(normalizePhoneTo08("+62 812-3456-7890")).toBe("081234567890");
+    expect(normalizePhoneTo08("081234567890")).toBe("081234567890");
+    expect(normalizePhoneTo08("12345")).toBeNull();
+  });
+
+  it("mengonversi nomor 08... menjadi WhatsApp JID dan menolak nomor tidak valid", () => {
+    expect(phone08ToWaJid("081234567890")).toBe("6281234567890@s.whatsapp.net");
+    expect(phone08ToWaJid("6281234567890@s.whatsapp.net")).toBe(
+      "6281234567890@s.whatsapp.net"
+    );
+    expect(() => phone08ToWaJid("021999999")).toThrow("tidak valid");
+  });
+
+  it("merender template pengingat dengan seluruh variabel order", () => {
+    const rendered = renderReminderTemplate(
+      "Halo {nama}, unit {unit} ({kode}) di {cabang} berakhir pada {selesai}.",
+      {
+        nama: "Budi Santoso",
+        unit: "iPhone 15 Pro (PWT-01)",
+        kode: "RP-20261207-AB12",
+        cabang: "Cabang Purwokerto",
+        selesai: "08 Des 2026, 10.00",
+      }
+    );
+
+    expect(rendered).toBe(
+      "Halo Budi Santoso, unit iPhone 15 Pro (PWT-01) (RP-20261207-AB12) di Cabang Purwokerto berakhir pada 08 Des 2026, 10.00."
+    );
+  });
+
+  it("mendeteksi kata kunci permintaan ambil alih ke admin", () => {
+    expect(isAdminHandoffRequest("admin")).toBe(true);
+    expect(isAdminHandoffRequest("Hubungi Admin!")).toBe(true);
+    expect(isAdminHandoffRequest("Halo kak mau sewa iPhone")).toBe(false);
+  });
+});

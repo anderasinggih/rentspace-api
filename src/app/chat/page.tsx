@@ -1,19 +1,39 @@
-import { ModuleStage } from "@/components/module-stage";
+import { AppShell } from "@/components/app-shell";
+import { ChatWorkspace } from "@/components/chat/chat-workspace";
+import { requireAdminSession } from "@/lib/auth";
+import { resolveInitialTheme } from "@/lib/theme";
+import { getWaBotStatus } from "@/services/wa-gateway.service";
+import {
+  getWaConversationDetail,
+  listWaConversations,
+} from "@/services/whatsapp.service";
 
 export const dynamic = "force-dynamic";
 
-export default function ChatPage() {
+export default async function ChatPage() {
+  const [session, initialTheme, botStatus, conversations] = await Promise.all([
+    requireAdminSession(),
+    resolveInitialTheme(),
+    getWaBotStatus(),
+    listWaConversations(),
+  ]);
+
+  const initialDetail = conversations[0]
+    ? await getWaConversationDetail(conversations[0].id, false)
+    : null;
+
   return (
-    <ModuleStage
+    <AppShell
       title="Live Chat WhatsApp"
-      subtitle="Balas percakapan customer langsung dari web atau kelola mode AI."
-      phaseLabel="Disiapkan untuk Fase 8"
-      summary="Menu Live Chat dua arah seperti WhatsApp Web, terhubung ke service WhatsApp Bot self-hosted untuk pembalasan manual dan ambil alih dari AI."
-      highlights={[
-        "Menampilkan daftar percakapan masuk beserta mode AI Auto atau Ambil Alih Admin.",
-        "Admin dapat membalas teks dan mengirim ulang invoice langsung dari chat.",
-        "Dilengkapi status koneksi dan QR pairing WhatsApp Bot.",
-      ]}
-    />
+      subtitle="Balas pelanggan langsung dari web, kirim invoice + QRIS Dinamis, atau kelola mode Gemini AI."
+      adminName={session.displayName}
+      initialTheme={initialTheme}
+    >
+      <ChatWorkspace
+        initialBotStatus={botStatus}
+        initialConversations={conversations}
+        initialDetail={initialDetail}
+      />
+    </AppShell>
   );
 }

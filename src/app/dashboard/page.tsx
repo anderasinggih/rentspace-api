@@ -10,6 +10,7 @@ import {
   orders,
   promos,
   units,
+  waConversations,
 } from "@/db/schema";
 import { requireAdminSession } from "@/lib/auth";
 import { formatRupiah } from "@/lib/format";
@@ -30,6 +31,7 @@ export default async function DashboardPage() {
     [knowledgeCount],
     [incomeSum],
     [expenseSum],
+    [unreadWaSum],
     branchList,
     activePromos,
   ] = await Promise.all([
@@ -63,11 +65,17 @@ export default async function DashboardPage() {
       })
       .from(financialTransactions)
       .where(eq(financialTransactions.direction, "expense")),
+    db
+      .select({
+        total: sql<number>`coalesce(sum(${waConversations.unreadCount}), 0)`,
+      })
+      .from(waConversations),
     db.select().from(branches),
     db.select().from(promos).where(eq(promos.isActive, true)),
   ]);
 
   const netCash = Number(incomeSum?.total ?? 0) - Number(expenseSum?.total ?? 0);
+  const unreadWa = Number(unreadWaSum?.total ?? 0);
 
   const metrics = [
     {
@@ -101,6 +109,12 @@ export default async function DashboardPage() {
       href: "/promos",
     },
     {
+      label: "Live Chat WA",
+      value: String(unreadWa),
+      note: unreadWa > 0 ? "Pesan belum dibaca" : "Semua terbaca",
+      href: "/chat",
+    },
+    {
       label: "Kas Bersih",
       value: formatRupiah(netCash),
       note: `${knowledgeCount?.total ?? 0} dokumen AI .md`,
@@ -116,7 +130,7 @@ export default async function DashboardPage() {
       initialTheme={initialTheme}
     >
       <div className="space-y-6">
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
           {metrics.map((metric) => (
             <Link
               key={metric.label}
