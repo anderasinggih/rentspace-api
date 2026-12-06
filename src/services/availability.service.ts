@@ -110,3 +110,48 @@ export async function assertUnitsAvailable(
     );
   }
 }
+
+export async function findBusyUnitIds(
+  executor: DbExecutor,
+  input: {
+    unitIds: number[];
+    startAt: Date;
+    endAt: Date;
+  }
+): Promise<Set<number>> {
+  if (input.unitIds.length === 0) {
+    return new Set();
+  }
+
+  const [maintConflicts, orderConflicts] = await Promise.all([
+    executor
+      .select({ unitId: unitMaintenances.unitId })
+      .from(unitMaintenances)
+      .where(
+        and(
+          inArray(unitMaintenances.unitId, input.unitIds),
+          eq(unitMaintenances.isResolved, false),
+          lt(unitMaintenances.startAt, input.endAt),
+          gt(unitMaintenances.endAt, input.startAt)
+        )
+      ),
+    executor
+      .select({ unitId: orderItems.unitId })
+      .from(orderItems)
+      .innerJoin(orders, eq(orderItems.orderId, orders.id))
+      .innerJoin(orderStatuses, eq(orders.statusId, orderStatuses.id))
+      .where(
+        and(
+          inArray(orderItems.unitId, input.unitIds),
+          eq(orderStatuses.blocksSchedule, true),
+          lt(orders.startAt, input.endAt),
+          gt(orders.endAt, input.startAt)
+        )
+      ),
+  ]);
+
+  return new Set([
+    ...maintConflicts.map((row) => row.unitId),
+    ...orderConflicts.map((row) => row.unitId),
+  ]);
+}

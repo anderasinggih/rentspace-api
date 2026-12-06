@@ -367,6 +367,7 @@ export async function handleInboundWaWebhook(input: {
   conversationId: number;
   shouldReply: boolean;
   replyText: string | null;
+  attachments: Array<{ imageDataUrl: string; caption: string }>;
   mode: "ai_auto" | "human_takeover";
 }> {
   const waJid = assertNonEmpty(input.waJid, "WhatsApp JID");
@@ -447,6 +448,7 @@ export async function handleInboundWaWebhook(input: {
       conversationId: conv.id,
       shouldReply: false,
       replyText: null,
+      attachments: [],
       mode: "human_takeover",
     };
   }
@@ -505,6 +507,7 @@ export async function handleInboundWaWebhook(input: {
       conversationId: conv.id,
       shouldReply: true,
       replyText: handoffText,
+      attachments: [],
       mode: "human_takeover",
     };
   }
@@ -534,6 +537,7 @@ export async function handleInboundWaWebhook(input: {
       conversationId: conv.id,
       shouldReply: false,
       replyText: null,
+      attachments: [],
       mode: "human_takeover",
     };
   }
@@ -544,6 +548,7 @@ export async function handleInboundWaWebhook(input: {
       conversationId: conv.id,
       shouldReply: false,
       replyText: null,
+      attachments: [],
       mode: "ai_auto",
     };
   }
@@ -571,7 +576,21 @@ export async function handleInboundWaWebhook(input: {
     history,
     conversationId: conv.id,
     includeLiveContext: true,
+    enableTools: true,
   });
+
+  const attachments: Array<{ imageDataUrl: string; caption: string }> = [];
+  for (const createdOrderId of aiReply.createdOrderIds) {
+    const invoice = await getOrderInvoiceData(createdOrderId);
+    const qrisOption =
+      invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ?? null;
+    if (qrisOption) {
+      attachments.push({
+        imageDataUrl: qrisOption.dataUrl,
+        caption: `QRIS Dinamis ${invoice.order.bookingCode} (${qrisOption.label}) — Rp${qrisOption.amount.toLocaleString("id-ID")} · ${qrisOption.merchantName}`,
+      });
+    }
+  }
 
   const replyNow = new Date();
   await Promise.all([
@@ -587,6 +606,20 @@ export async function handleInboundWaWebhook(input: {
       errorMessage: null,
       createdAt: replyNow,
     }),
+    ...attachments.map((att) =>
+      db.insert(waMessages).values({
+        conversationId: conv.id,
+        externalId: null,
+        direction: "outbound",
+        senderType: "ai",
+        messageType: "image",
+        body: att.caption,
+        mediaUrl: null,
+        deliveryStatus: "sent",
+        errorMessage: null,
+        createdAt: replyNow,
+      })
+    ),
     db
       .update(waConversations)
       .set({
@@ -600,6 +633,7 @@ export async function handleInboundWaWebhook(input: {
     conversationId: conv.id,
     shouldReply: true,
     replyText: aiReply.replyText,
+    attachments,
     mode: "ai_auto",
   };
 }

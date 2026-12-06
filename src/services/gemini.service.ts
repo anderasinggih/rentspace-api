@@ -1,5 +1,5 @@
 import "server-only";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type Content, type Part } from "@google/genai";
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aiApiKeys, aiKnowledgeDocs, aiLogs, appSettings } from "@/db/schema";
@@ -10,6 +10,10 @@ import {
 } from "@/lib/ai-failover";
 import { decryptSecret } from "@/lib/crypto";
 import { buildLiveRentalContextMarkdown } from "./ai-context.service";
+import {
+  executeRentalAiTool,
+  RENTAL_AI_FUNCTION_DECLARATIONS,
+} from "./ai-tools.service";
 
 export interface GeminiChatMessage {
   role: "user" | "model";
@@ -44,6 +48,8 @@ export interface GenerateAiReplyResult {
   completionTokens: number | null;
   failoverCount: number;
   attempts: number;
+  createdOrderIds: number[];
+  toolsUsed: string[];
 }
 
 export async function getGeminiConfig(): Promise<GeminiConfigView> {
@@ -122,6 +128,7 @@ export async function generateRentalAiReply(input: {
   history?: GeminiChatMessage[];
   conversationId?: number | null;
   includeLiveContext?: boolean;
+  enableTools?: boolean;
 }): Promise<GenerateAiReplyResult> {
   const cleanPrompt = input.prompt.trim();
   if (!cleanPrompt) {
@@ -159,45 +166,101 @@ export async function generateRentalAiReply(input: {
     liveContextMd: liveContext.contextMd,
   });
 
-  const historyContents = (input.history ?? [])
+  const historyContents: Content[] = (input.history ?? [])
     .filter((item) => item.text.trim().length > 0)
     .map((item) => ({
       role: item.role,
       parts: [{ text: item.text.trim() }],
     }));
 
-  const contents = [
+  const contents: Content[] = [
     ...historyContents,
     {
-      role: "user" as const,
+      role: "user",
       parts: [{ text: cleanPrompt }],
     },
   ];
 
   const modelName = config.modelName;
+  const createdOrderIds: number[] = [];
+  const toolsUsed: string[] = [];
 
   const execution = await executeWithKeyFailover({
     keys: candidates,
     invoke: async (candidate) => {
       const client = new GoogleGenAI({ apiKey: candidate.apiKey });
-      const response = await client.models.generateContent({
-        model: modelName,
-        contents,
-        config: {
-          systemInstruction,
-        },
-      });
+      const turnContents: Content[] = [...contents];
+      let totalPromptTokens = 0;
+      let totalCompletionTokens = 0;
+      let hasTokenMeta = false;
+      const maxToolRounds = input.enableTools ? 4 : 1;
 
-      const replyText = response.text?.trim() ?? "";
-      if (!replyText) {
-        throw new Error("Gemini mengembalikan respons kosong.");
+      for (let round = 0; round < maxToolRounds; round += 1) {
+        const response = await client.models.generateContent({
+          model: modelName,
+          contents: turnContents,
+          config: {
+            systemInstruction,
+            tools: input.enableTools
+              ? [{ functionDeclarations: RENTAL_AI_FUNCTION_DECLARATIONS }]
+              : undefined,
+          },
+        });
+
+        if (response.usageMetadata) {
+          hasTokenMeta = true;
+          totalPromptTokens += response.usageMetadata.promptTokenCount ?? 0;
+          totalCompletionTokens +=
+            response.usageMetadata.candidatesTokenCount ?? 0;
+        }
+
+        const calls = response.functionCalls ?? [];
+        if (input.enableTools && calls.length > 0 && round < maxToolRounds - 1) {
+          const modelContent = response.candidates?.[0]?.content;
+          if (modelContent) {
+            turnContents.push(modelContent);
+          }
+
+          const responseParts: Part[] = [];
+          for (const call of calls) {
+            const toolName = call.name ?? "";
+            toolsUsed.push(toolName);
+            const toolResult = await executeRentalAiTool({
+              name: toolName,
+              args: (call.args as Record<string, unknown>) ?? {},
+              conversationId: input.conversationId,
+              onOrderCreated: (orderId) => {
+                createdOrderIds.push(orderId);
+              },
+            });
+            responseParts.push({
+              functionResponse: {
+                name: toolName,
+                response: toolResult,
+              },
+            });
+          }
+
+          turnContents.push({
+            role: "user",
+            parts: responseParts,
+          });
+          continue;
+        }
+
+        const replyText = response.text?.trim() ?? "";
+        if (!replyText) {
+          throw new Error("Gemini mengembalikan respons kosong.");
+        }
+
+        return {
+          replyText,
+          promptTokens: hasTokenMeta ? totalPromptTokens : null,
+          completionTokens: hasTokenMeta ? totalCompletionTokens : null,
+        };
       }
 
-      return {
-        replyText,
-        promptTokens: response.usageMetadata?.promptTokenCount ?? null,
-        completionTokens: response.usageMetadata?.candidatesTokenCount ?? null,
-      };
+      throw new Error("Batas iterasi pemanggilan tool AI tercapai.");
     },
     onAttemptSuccess: async (candidate, result, latencyMs) => {
       const now = new Date();
@@ -268,5 +331,7 @@ export async function generateRentalAiReply(input: {
     completionTokens: execution.result.completionTokens,
     failoverCount: execution.failoverCount,
     attempts: execution.attempts,
+    createdOrderIds,
+    toolsUsed,
   };
 }

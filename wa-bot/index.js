@@ -163,6 +163,21 @@ async function startSocket() {
             connectionStatus === "open"
           ) {
             await sendHumanizedText(sock, waJid, response.replyText);
+
+            if (Array.isArray(response.attachments)) {
+              for (const att of response.attachments) {
+                if (!att || !att.imageDataUrl) {
+                  continue;
+                }
+                const base64Part = String(att.imageDataUrl).includes(",")
+                  ? String(att.imageDataUrl).split(",")[1]
+                  : String(att.imageDataUrl);
+                await sock.sendMessage(waJid, {
+                  image: Buffer.from(base64Part, "base64"),
+                  caption: att.caption ? String(att.caption) : "",
+                });
+              }
+            }
           }
         } catch (error) {
           console.error(

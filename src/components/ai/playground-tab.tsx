@@ -17,6 +17,7 @@ interface ChatEntry {
     failoverCount: number;
     promptTokens: number | null;
     completionTokens: number | null;
+    toolsUsed: string[];
   };
 }
 
@@ -34,6 +35,7 @@ export function PlaygroundTab({
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [prompt, setPrompt] = useState("");
   const [includeLiveContext, setIncludeLiveContext] = useState(true);
+  const [enableTools, setEnableTools] = useState(true);
   const [sending, setSending] = useState(false);
 
   async function handleSend(event: FormEvent<HTMLFormElement>) {
@@ -59,6 +61,7 @@ export function PlaygroundTab({
         body: JSON.stringify({
           prompt: trimmed,
           includeLiveContext,
+          enableTools,
           history: nextHistory,
         }),
       });
@@ -93,6 +96,7 @@ export function PlaygroundTab({
             failoverCount: res.failoverCount,
             promptTokens: res.promptTokens,
             completionTokens: res.completionTokens,
+            toolsUsed: res.toolsUsed,
           },
         },
       ]);
@@ -104,16 +108,29 @@ export function PlaygroundTab({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <Switch
-          isSelected={includeLiveContext}
-          onChange={setIncludeLiveContext}
-          className="group inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium"
-        >
-          <div className="flex h-6 w-11 items-center rounded-full bg-zinc-300 p-0.5 transition-colors group-data-[selected]:bg-[#007aff] dark:bg-zinc-700 dark:group-data-[selected]:bg-[#0a84ff]">
-            <span className="h-5 w-5 rounded-full bg-white shadow transition-transform group-data-[selected]:translate-x-5" />
-          </div>
-          <span>Sertakan katalog unit, tarif & promo aktif dari database</span>
-        </Switch>
+        <div className="flex flex-wrap items-center gap-4">
+          <Switch
+            isSelected={includeLiveContext}
+            onChange={setIncludeLiveContext}
+            className="group inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium"
+          >
+            <div className="flex h-6 w-11 items-center rounded-full bg-zinc-300 p-0.5 transition-colors group-data-[selected]:bg-[#007aff] dark:bg-zinc-700 dark:group-data-[selected]:bg-[#0a84ff]">
+              <span className="h-5 w-5 rounded-full bg-white shadow transition-transform group-data-[selected]:translate-x-5" />
+            </div>
+            <span>Sertakan katalog & promo real-time</span>
+          </Switch>
+
+          <Switch
+            isSelected={enableTools}
+            onChange={setEnableTools}
+            className="group inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium"
+          >
+            <div className="flex h-6 w-11 items-center rounded-full bg-zinc-300 p-0.5 transition-colors group-data-[selected]:bg-[#007aff] dark:bg-zinc-700 dark:group-data-[selected]:bg-[#0a84ff]">
+              <span className="h-5 w-5 rounded-full bg-white shadow transition-transform group-data-[selected]:translate-x-5" />
+            </div>
+            <span>Aktifkan Tool Cek Stok, Promo & Booking</span>
+          </Switch>
+        </div>
 
         <Button
           type="button"
@@ -162,6 +179,14 @@ export function PlaygroundTab({
                       <span>·</span>
                       <span className="text-amber-600 dark:text-amber-400">
                         {msg.meta.failoverCount}x failover
+                      </span>
+                    </>
+                  )}
+                  {msg.meta.toolsUsed.length > 0 && (
+                    <>
+                      <span>·</span>
+                      <span className="text-[#007aff] dark:text-[#0a84ff]">
+                        Tools: {msg.meta.toolsUsed.join(", ")}
                       </span>
                     </>
                   )}

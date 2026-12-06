@@ -17,6 +17,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as {
       prompt?: unknown;
       includeLiveContext?: unknown;
+      enableTools?: unknown;
       history?: unknown;
     };
 
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
       prompt: String(body.prompt ?? ""),
       history,
       includeLiveContext: body.includeLiveContext !== false,
+      enableTools: body.enableTools === true,
     });
 
     const [slots, logs] = await Promise.all([
