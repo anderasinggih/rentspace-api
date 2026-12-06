@@ -191,6 +191,13 @@ async function runSeed() {
       value: "dark",
       valueType: "string",
     },
+    {
+      settingKey: "ocr_auto_validate_payment",
+      settingGroup: "payments",
+      label: "Auto-Validasi Pembayaran Jika 4 Field OCR Cocok",
+      value: "0",
+      valueType: "boolean",
+    },
   ];
 
   for (const item of initialSettings) {

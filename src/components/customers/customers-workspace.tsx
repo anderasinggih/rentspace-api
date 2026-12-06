@@ -10,13 +10,14 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
 import {
   getLabelDotClass,
   getLabelToneClass,
 } from "@/components/chat/chat-label-utils";
-import { CustomerProfileSheet } from "@/components/shared/customer-profile-sheet";
+import { CustomerAvatar } from "@/components/shared/customer-avatar";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { WaLabelView } from "@/services/whatsapp.service";
@@ -38,6 +39,7 @@ export interface CustomerRowDto {
   totalSpent: number;
   unpaidAmount: number;
   conversationId: number | null;
+  avatarUrl?: string | null;
   isPinned: boolean;
   chatNotes: string | null;
   labels: WaLabelView[];
@@ -76,6 +78,7 @@ export function CustomersWorkspace({
   initialCustomers,
   initialLabels,
 }: CustomersWorkspaceProps) {
+  const router = useRouter();
   const [items, setItems] = useState<CustomerRowDto[]>(initialCustomers);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -83,9 +86,6 @@ export function CustomersWorkspace({
   const [sortBy, setSortBy] = useState<string>("latest");
 
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [profileCustomerId, setProfileCustomerId] = useState<number | null>(
-    null
-  );
   const [editingId, setEditingId] = useState<number | null>(null);
   const [fullNameKtp, setFullNameKtp] = useState("");
   const [phone, setPhone] = useState("");
@@ -362,45 +362,54 @@ export function CustomersWorkspace({
               {filtered.map((customer) => (
                 <tr
                   key={customer.id}
-                  onClick={() => setProfileCustomerId(customer.id)}
+                  onClick={() => router.push(`/customers/${customer.id}`)}
                   className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
                 >
                   <td className="px-4 py-3 align-top">
-                    <div className="flex items-center gap-1.5">
-                      {customer.isPinned && (
-                        <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
-                      )}
-                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                        {customer.fullNameKtp}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_BADGE_CLASS[customer.status]}`}
-                      >
-                        {STATUS_LABELS[customer.status]}
-                      </span>
-                    </div>
-
-                    {customer.labels.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {customer.labels.map((lbl) => (
-                          <span
-                            key={lbl.id}
-                            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${getLabelToneClass(lbl.colorTone)}`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${getLabelDotClass(lbl.colorTone)}`}
-                            />
-                            <span>{lbl.name}</span>
+                    <div className="flex items-start gap-2.5">
+                      <CustomerAvatar
+                        name={customer.fullNameKtp}
+                        avatarUrl={customer.avatarUrl}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {customer.isPinned && (
+                            <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
+                          )}
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                            {customer.fullNameKtp}
                           </span>
-                        ))}
-                      </div>
-                    )}
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_BADGE_CLASS[customer.status]}`}
+                          >
+                            {STATUS_LABELS[customer.status]}
+                          </span>
+                        </div>
 
-                    {(customer.chatNotes || customer.notes) && (
-                      <p className="mt-1 line-clamp-1 max-w-xs text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {customer.chatNotes ?? customer.notes}
-                      </p>
-                    )}
+                        {customer.labels.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {customer.labels.map((lbl) => (
+                              <span
+                                key={lbl.id}
+                                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${getLabelToneClass(lbl.colorTone)}`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${getLabelDotClass(lbl.colorTone)}`}
+                                />
+                                <span>{lbl.name}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {(customer.chatNotes || customer.notes) && (
+                          <p className="mt-1 line-clamp-1 max-w-xs text-[11px] text-zinc-500 dark:text-zinc-400">
+                            {customer.chatNotes ?? customer.notes}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </td>
 
                   <td className="px-4 py-3 align-top">
@@ -469,15 +478,14 @@ export function CustomersWorkspace({
                     onClick={(event) => event.stopPropagation()}
                   >
                     <div className="inline-flex items-center justify-end gap-1.5">
-                      <Button
-                        type="button"
-                        onPress={() => setProfileCustomerId(customer.id)}
+                      <Link
+                        href={`/customers/${customer.id}`}
                         aria-label={`Detail ${customer.fullNameKtp}`}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         <span>Detail</span>
-                      </Button>
+                      </Link>
 
                       {customer.conversationId && (
                         <Link
@@ -526,20 +534,6 @@ export function CustomersWorkspace({
           </table>
         </div>
       </div>
-
-      <CustomerProfileSheet
-        isOpen={profileCustomerId !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setProfileCustomerId(null);
-          }
-        }}
-        customerId={profileCustomerId}
-        context="crm"
-        onDataChanged={() => {
-          void refresh();
-        }}
-      />
 
       <FormSheet
         isOpen={sheetOpen}

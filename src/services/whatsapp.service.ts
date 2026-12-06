@@ -33,8 +33,10 @@ import {
 import { generateRentalAiReply, getGeminiConfig } from "./gemini.service";
 import { getOrderInvoiceData } from "./invoice.service";
 import { validatePaymentProcess } from "./order-process.service";
+import { processIncomingPaymentProofOcr } from "./payment-proof.service";
 import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 import {
+  fetchWaProfilePicture,
   sendWaImageMessage,
   sendWaMediaMessage,
   sendWaTextMessage,
@@ -58,6 +60,7 @@ export interface WaConversationSummaryView {
   waJid: string;
   phone: string;
   displayName: string | null;
+  avatarUrl: string | null;
   customerId: number | null;
   customerName: string | null;
   mode: "ai_auto" | "human_takeover";
@@ -258,6 +261,7 @@ export async function listWaConversations(): Promise<
     waJid: row.waJid,
     phone: row.phone,
     displayName: row.displayName,
+    avatarUrl: row.avatarUrl ?? null,
     customerId: row.customerId,
     customerName: row.customer?.fullNameKtp ?? null,
     mode: row.mode,
@@ -326,6 +330,7 @@ export async function getWaConversationDetail(
       waJid: row.waJid,
       phone: row.phone,
       displayName: row.displayName,
+      avatarUrl: row.avatarUrl ?? null,
       customerId: row.customerId,
       customerName: row.customer?.fullNameKtp ?? null,
       mode: row.mode,
@@ -482,6 +487,51 @@ export async function updateConversationMeta(input: {
       );
     }
   }
+}
+
+export async function syncConversationAvatar(
+  conversationId: number,
+  force = false
+): Promise<string | null> {
+  const id = assertPositiveInt(conversationId, "ID percakapan");
+  const [conv] = await db
+    .select({
+      id: waConversations.id,
+      waJid: waConversations.waJid,
+      avatarUrl: waConversations.avatarUrl,
+    })
+    .from(waConversations)
+    .where(eq(waConversations.id, id))
+    .limit(1);
+
+  if (!conv) {
+    throw new Error("Percakapan WhatsApp tidak ditemukan.");
+  }
+
+  if (!force && conv.avatarUrl) {
+    return conv.avatarUrl;
+  }
+
+  const fetched = await fetchWaProfilePicture(conv.waJid, force);
+  if (!fetched) {
+    return conv.avatarUrl ?? null;
+  }
+
+  const stored = await saveChatMediaBuffer({
+    buffer: fetched.buffer,
+    mimeType: fetched.mimeType,
+    originalName: `avatar-${conv.id}.jpg`,
+  });
+
+  await db
+    .update(waConversations)
+    .set({
+      avatarUrl: stored.mediaUrl,
+      updatedAt: new Date(),
+    })
+    .where(eq(waConversations.id, conv.id));
+
+  return stored.mediaUrl;
 }
 
 export async function toggleMessageStar(
@@ -1108,6 +1158,7 @@ async function recordOutboundBubbles(input: {
   conversationId: number;
   senderType: "ai" | "admin" | "system";
   bubbles: string[];
+  replyToMessageId?: number | null;
   baseTime?: Date;
 }): Promise<void> {
   const baseMs = (input.baseTime ?? new Date()).getTime();
@@ -1115,6 +1166,7 @@ async function recordOutboundBubbles(input: {
     await db.insert(waMessages).values({
       conversationId: input.conversationId,
       externalId: null,
+      replyToMessageId: index === 0 ? (input.replyToMessageId ?? null) : null,
       direction: "outbound",
       senderType: input.senderType,
       messageType: "text",
@@ -1147,10 +1199,13 @@ export async function handleInboundWaWebhook(input: {
     fileName?: string | null;
     base64: string;
   } | null;
+  ocrText?: string | null;
+  ocrConfidence?: number | null;
   requestOrigin?: string | null;
 }): Promise<{
   conversationId: number;
   shouldReply: boolean;
+  quoteIncoming?: boolean;
   replyText: string | null;
   replyBubbles: string[];
   attachments: Array<{ imageDataUrl: string; caption: string }>;
@@ -1327,22 +1382,25 @@ export async function handleInboundWaWebhook(input: {
     };
   }
 
-  await Promise.all([
-    db.insert(waMessages).values({
-      conversationId: conv.id,
-      externalId: input.externalId ?? null,
-      replyToMessageId: resolvedReplyToId,
-      direction: "inbound",
-      senderType: "customer",
-      messageType: savedMedia?.messageType ?? "text",
-      body,
-      mediaUrl: savedMedia?.mediaUrl ?? null,
-      mediaMimeType: savedMedia?.mimeType ?? null,
-      mediaFileName: savedMedia?.displayFileName ?? null,
-      deliveryStatus: "delivered",
-      errorMessage: null,
-      createdAt: now,
-    }),
+  const [[insertedInbound]] = await Promise.all([
+    db
+      .insert(waMessages)
+      .values({
+        conversationId: conv.id,
+        externalId: input.externalId ?? null,
+        replyToMessageId: resolvedReplyToId,
+        direction: "inbound",
+        senderType: "customer",
+        messageType: savedMedia?.messageType ?? "text",
+        body,
+        mediaUrl: savedMedia?.mediaUrl ?? null,
+        mediaMimeType: savedMedia?.mimeType ?? null,
+        mediaFileName: savedMedia?.displayFileName ?? null,
+        deliveryStatus: "delivered",
+        errorMessage: null,
+        createdAt: now,
+      })
+      .$returningId(),
     db
       .update(waConversations)
       .set({
@@ -1353,6 +1411,12 @@ export async function handleInboundWaWebhook(input: {
       })
       .where(eq(waConversations.id, conv.id)),
   ]);
+
+  const inboundMessageId = insertedInbound?.id ?? null;
+
+  if (!conv.avatarUrl) {
+    void syncConversationAvatar(conv.id, false).catch(() => {});
+  }
 
   if (isAdminHandoffRequest(body)) {
     const handoffText =
@@ -1369,6 +1433,7 @@ export async function handleInboundWaWebhook(input: {
       db.insert(waMessages).values({
         conversationId: conv.id,
         externalId: null,
+        replyToMessageId: inboundMessageId,
         direction: "outbound",
         senderType: "system",
         messageType: "text",
@@ -1383,6 +1448,7 @@ export async function handleInboundWaWebhook(input: {
     return {
       conversationId: conv.id,
       shouldReply: true,
+      quoteIncoming: true,
       replyText: handoffText,
       replyBubbles: [handoffText],
       attachments: [],
@@ -1421,34 +1487,59 @@ export async function handleInboundWaWebhook(input: {
     };
   }
 
-  if (savedMedia && !body) {
+  if (savedMedia?.messageType === "image") {
     const unpaidOrder = await findLatestUnpaidOrderForConversation(conv);
-    const firstName = unpaidOrder
-      ? extractFirstName(unpaidOrder.customer.fullNameKtp)
-      : extractFirstName(conv.displayName);
-    const sapaan = firstName ? `kak ${firstName}` : "kak";
+    if (unpaidOrder) {
+      const ocrResult = await processIncomingPaymentProofOcr({
+        order: unpaidOrder,
+        ocrText: input.ocrText ?? "",
+        ocrConfidence: input.ocrConfidence ?? 0,
+        caption: body,
+        requestOrigin: input.requestOrigin,
+      });
 
-    if (savedMedia.messageType === "image" && unpaidOrder) {
-      const reply = `Sip ${sapaan}, fotonya sudah masuk ya. Aku infoin ke admin buat cek bukti pembayaran *${unpaidOrder.bookingCode}* dulu.`;
+      const aiConfig = await getGeminiConfig();
+      let finalReply = ocrResult.fallbackReplyText;
+
+      if (aiConfig.autoReplyEnabled && aiConfig.modelName) {
+        try {
+          const aiReply = await generateRentalAiReply({
+            prompt: ocrResult.aiPromptPayload,
+            conversationId: conv.id,
+            senderPhone: conv.phone,
+            requestOrigin: input.requestOrigin,
+            includeLiveContext: false,
+            enableTools: false,
+          });
+          finalReply = formatTextForWhatsApp(aiReply.replyText);
+        } catch {
+          finalReply = ocrResult.fallbackReplyText;
+        }
+      }
+
+      const replyBubbles = splitForWhatsAppBubbles(finalReply);
       await recordOutboundBubbles({
         conversationId: conv.id,
         senderType: "ai",
-        bubbles: [reply],
+        bubbles: replyBubbles,
+        replyToMessageId: inboundMessageId,
       });
-      void notifyOrderLifecycleEvent({
-        orderId: unpaidOrder.id,
-        event: "payment_claim",
-      });
+
       return {
         conversationId: conv.id,
         shouldReply: true,
-        replyText: reply,
-        replyBubbles: [reply],
+        quoteIncoming: true,
+        replyText: finalReply,
+        replyBubbles,
         attachments: [],
         mode: "ai_auto",
       };
     }
+  }
 
+  if (savedMedia && !body) {
+    const firstName = extractFirstName(conv.displayName);
+    const sapaan = firstName ? `kak ${firstName}` : "kak";
     const mediaWord =
       savedMedia.messageType === "audio"
         ? "voice note-nya"
@@ -1462,10 +1553,12 @@ export async function handleInboundWaWebhook(input: {
       conversationId: conv.id,
       senderType: "ai",
       bubbles: [ackReply],
+      replyToMessageId: inboundMessageId,
     });
     return {
       conversationId: conv.id,
       shouldReply: true,
+      quoteIncoming: true,
       replyText: ackReply,
       replyBubbles: [ackReply],
       attachments: [],
@@ -1484,6 +1577,7 @@ export async function handleInboundWaWebhook(input: {
         conversationId: conv.id,
         senderType: "ai",
         bubbles,
+        replyToMessageId: inboundMessageId,
       });
 
       void notifyOrderLifecycleEvent({
@@ -1494,6 +1588,7 @@ export async function handleInboundWaWebhook(input: {
       return {
         conversationId: conv.id,
         shouldReply: true,
+        quoteIncoming: true,
         replyText: pendingReply,
         replyBubbles: bubbles,
         attachments: [],
@@ -1518,11 +1613,13 @@ export async function handleInboundWaWebhook(input: {
         conversationId: conv.id,
         senderType: "ai",
         bubbles: [invoiceLinkReply],
+        replyToMessageId: inboundMessageId,
       });
 
       return {
         conversationId: conv.id,
         shouldReply: true,
+        quoteIncoming: true,
         replyText: invoiceLinkReply,
         replyBubbles: [invoiceLinkReply],
         attachments: [],
@@ -1569,6 +1666,7 @@ export async function handleInboundWaWebhook(input: {
           conversationId: conv.id,
           senderType: "ai",
           bubbles,
+          replyToMessageId: inboundMessageId,
           baseTime: replyNow,
         });
 
@@ -1595,6 +1693,7 @@ export async function handleInboundWaWebhook(input: {
         return {
           conversationId: conv.id,
           shouldReply: true,
+          quoteIncoming: true,
           replyText,
           replyBubbles: bubbles,
           attachments,
@@ -1656,6 +1755,7 @@ export async function handleInboundWaWebhook(input: {
     conversationId: conv.id,
     senderType: "ai",
     bubbles: replyBubbles,
+    replyToMessageId: inboundMessageId,
     baseTime: replyNow,
   });
 
@@ -1683,6 +1783,7 @@ export async function handleInboundWaWebhook(input: {
   return {
     conversationId: conv.id,
     shouldReply: true,
+    quoteIncoming: true,
     replyText: formattedReply,
     replyBubbles,
     attachments,

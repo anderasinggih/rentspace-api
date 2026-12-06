@@ -176,6 +176,31 @@ export async function sendWaMediaMessage(input: {
   return { externalId: data.externalId ?? null };
 }
 
+export async function fetchWaProfilePicture(
+  target: string,
+  force = false
+): Promise<{ buffer: Buffer; mimeType: string } | null> {
+  const jid = phone08ToWaJid(target);
+  const query = new URLSearchParams({ jid });
+  if (force) {
+    query.set("force", "1");
+  }
+  const data = await callGateway<{
+    base64?: string | null;
+    mimeType?: string | null;
+  }>(`/profile-picture?${query.toString()}`, {
+    method: "GET",
+    timeoutMs: 12_000,
+  });
+  if (!data.base64) {
+    return null;
+  }
+  return {
+    buffer: Buffer.from(data.base64, "base64"),
+    mimeType: data.mimeType || "image/jpeg",
+  };
+}
+
 export async function triggerWaBotAction(
   action: "reconnect" | "logout"
 ): Promise<WaBotStatusView> {

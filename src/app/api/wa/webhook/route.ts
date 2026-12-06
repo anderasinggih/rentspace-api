@@ -38,6 +38,8 @@ export async function POST(request: NextRequest) {
         fileName?: unknown;
         base64?: unknown;
       } | null;
+      ocrText?: unknown;
+      ocrConfidence?: unknown;
     };
 
     const forwardedProto = request.headers.get("x-forwarded-proto");
@@ -78,6 +80,9 @@ export async function POST(request: NextRequest) {
           : null,
       fromMe: Boolean(payload.fromMe),
       media: parsedMedia,
+      ocrText: typeof payload.ocrText === "string" ? payload.ocrText : null,
+      ocrConfidence:
+        typeof payload.ocrConfidence === "number" ? payload.ocrConfidence : null,
       requestOrigin,
     });
 

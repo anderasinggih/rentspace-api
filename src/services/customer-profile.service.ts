@@ -75,6 +75,7 @@ export interface CustomerFullProfileView {
     waJid: string;
     phone: string;
     displayName: string | null;
+    avatarUrl: string | null;
     mode: "ai_auto" | "human_takeover";
     isPinned: boolean;
     isMarkedUnread: boolean;
@@ -316,6 +317,7 @@ export async function getCustomerFullProfile(input: {
           waJid: conversationRow.waJid,
           phone: conversationRow.phone,
           displayName: conversationRow.displayName,
+          avatarUrl: conversationRow.avatarUrl ?? null,
           mode: conversationRow.mode,
           isPinned: conversationRow.isPinned,
           isMarkedUnread: conversationRow.isMarkedUnread,

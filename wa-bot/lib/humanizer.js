@@ -22,18 +22,27 @@ function splitForChat(text) {
   return paragraphs;
 }
 
-async function sendHumanizedBubbles(sock, jid, bubbles, onMessageSent) {
+async function sendHumanizedBubbles(
+  sock,
+  jid,
+  bubbles,
+  onMessageSent,
+  quotedMessage
+) {
   const chunks = Array.isArray(bubbles)
     ? bubbles.map((item) => String(item || "").trim()).filter(Boolean)
     : [];
   let lastResult = null;
 
-  for (const chunk of chunks) {
+  for (let index = 0; index < chunks.length; index += 1) {
+    const chunk = chunks[index];
     await sock.sendPresenceUpdate("composing", jid);
     const typingDelay = Math.min(3500, Math.max(700, chunk.length * 18));
     await sleep(randomBetween(Math.floor(typingDelay * 0.7), typingDelay));
     await sock.sendPresenceUpdate("paused", jid);
-    lastResult = await sock.sendMessage(jid, { text: chunk });
+    const options =
+      index === 0 && quotedMessage ? { quoted: quotedMessage } : undefined;
+    lastResult = await sock.sendMessage(jid, { text: chunk }, options);
     if (typeof onMessageSent === "function") {
       onMessageSent(lastResult);
     }
@@ -45,8 +54,20 @@ async function sendHumanizedBubbles(sock, jid, bubbles, onMessageSent) {
   return lastResult;
 }
 
-async function sendHumanizedText(sock, jid, text, onMessageSent) {
-  return sendHumanizedBubbles(sock, jid, splitForChat(text), onMessageSent);
+async function sendHumanizedText(
+  sock,
+  jid,
+  text,
+  onMessageSent,
+  quotedMessage
+) {
+  return sendHumanizedBubbles(
+    sock,
+    jid,
+    splitForChat(text),
+    onMessageSent,
+    quotedMessage
+  );
 }
 
 function createSequentialQueue() {

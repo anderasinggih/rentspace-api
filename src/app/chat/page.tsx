@@ -13,7 +13,7 @@ import {
 export const dynamic = "force-dynamic";
 
 interface ChatPageProps {
-  searchParams: Promise<{ conversationId?: string }>;
+  searchParams: Promise<{ conversationId?: string; messageId?: string }>;
 }
 
 export default async function ChatPage({ searchParams }: ChatPageProps) {
@@ -40,6 +40,11 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
   const initialDetail = targetConversationId
     ? await getWaConversationDetail(targetConversationId, false)
     : null;
+  const requestedMessageId = params.messageId ? Number(params.messageId) : null;
+  const initialHighlightMessageId =
+    requestedMessageId && Number.isInteger(requestedMessageId)
+      ? requestedMessageId
+      : null;
 
   return (
     <AppShell
@@ -56,6 +61,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
         initialLabels={labels}
         initialChatFontSize={initialChatFontSize}
         initialOpenThread={Boolean(matchedRequested)}
+        initialHighlightMessageId={initialHighlightMessageId}
       />
     </AppShell>
   );

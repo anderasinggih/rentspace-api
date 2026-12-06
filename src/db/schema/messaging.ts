@@ -21,6 +21,7 @@ export const waConversations = mysqlTable("wa_conversations", {
   waJid: varchar("wa_jid", { length: 120 }).notNull().unique(),
   phone: varchar("phone", { length: 24 }).notNull(),
   displayName: varchar("display_name", { length: 160 }),
+  avatarUrl: text("avatar_url"),
   mode: mysqlEnum("mode", ["ai_auto", "human_takeover"])
     .notNull()
     .default("ai_auto"),

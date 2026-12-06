@@ -99,6 +99,7 @@ export async function getCustomersOverviewData() {
       totalSpent,
       unpaidAmount,
       conversationId: conv?.id ?? null,
+      avatarUrl: conv?.avatarUrl ?? null,
       isPinned: conv?.isPinned ?? false,
       chatNotes: conv?.adminNotes ?? null,
       labels: (conv?.labels ?? []).map((item) => ({

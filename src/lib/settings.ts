@@ -8,6 +8,7 @@ export type SettingGroup =
   | "general"
   | "rental_rules"
   | "reminders"
+  | "payments"
   | "ai";
 
 export interface SettingDefinition {
@@ -265,6 +266,16 @@ export const SETTING_CATALOG: SettingDefinition[] = [
       { value: "dark", label: "Mode Gelap (Default)" },
       { value: "light", label: "Mode Terang" },
     ],
+    isEncrypted: false,
+  },
+  {
+    settingKey: "ocr_auto_validate_payment",
+    settingGroup: "payments",
+    label: "Auto-Validasi Pembayaran Jika 4 Field OCR Cocok",
+    description:
+      "Jika aktif, bukti transfer dengan ID transaksi unik, nominal pas, tanggal baru, dan merchant cocok langsung otomatis divalidasi.",
+    valueType: "boolean",
+    inputMode: "switch",
     isEncrypted: false,
   },
 ];

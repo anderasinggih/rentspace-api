@@ -19,6 +19,7 @@ const {
   sendHumanizedBubbles,
   sendHumanizedText,
 } = require("./lib/humanizer");
+const { extractTextFromImageBuffer } = require("./lib/ocr");
 const { forwardToNextWebhook } = require("./lib/webhook");
 
 const PORT = Number.parseInt(process.env.PORT || "3001", 10);
@@ -36,6 +37,45 @@ if (!NEXT_WEBHOOK_URL) {
 const logger = pino({ level: "warn" });
 const enqueueChat = createSequentialQueue();
 const botSentMessageIds = new Set();
+const avatarFetchCache = new Map();
+
+async function fetchProfilePictureBase64(jid) {
+  if (!sock || connectionStatus !== "open") {
+    return null;
+  }
+  const now = Date.now();
+  const cached = avatarFetchCache.get(jid);
+  if (cached && now - cached.at < 6 * 60 * 60 * 1000) {
+    return cached.value;
+  }
+  try {
+    const picUrl = await sock.profilePictureUrl(jid, "image");
+    if (!picUrl) {
+      avatarFetchCache.set(jid, { at: now, value: null });
+      return null;
+    }
+    const resp = await fetch(picUrl);
+    if (!resp.ok) {
+      avatarFetchCache.set(jid, { at: now, value: null });
+      return null;
+    }
+    const arrayBuf = await resp.arrayBuffer();
+    const buffer = Buffer.from(arrayBuf);
+    if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
+      avatarFetchCache.set(jid, { at: now, value: null });
+      return null;
+    }
+    const result = {
+      base64: buffer.toString("base64"),
+      mimeType: resp.headers.get("content-type") || "image/jpeg",
+    };
+    avatarFetchCache.set(jid, { at: now, value: result });
+    return result;
+  } catch {
+    avatarFetchCache.set(jid, { at: now, value: null });
+    return null;
+  }
+}
 
 function recordBotSentId(sent) {
   const id = sent?.key?.id;
@@ -239,6 +279,8 @@ async function startSocket() {
       void enqueueChat(waJid, async () => {
         try {
           let mediaPayload = null;
+          let ocrText = null;
+          let ocrConfidence = 0;
           if (mediaDesc && sock) {
             try {
               const downloaded = await downloadMediaMessage(
@@ -261,6 +303,22 @@ async function startSocket() {
                   fileName: mediaDesc.fileName,
                   base64: downloaded.toString("base64"),
                 };
+                if (
+                  !fromMe &&
+                  mediaDesc.type === "image" &&
+                  downloaded.length <= 10 * 1024 * 1024
+                ) {
+                  try {
+                    const ocr = await extractTextFromImageBuffer(downloaded);
+                    ocrText = ocr.text;
+                    ocrConfidence = ocr.confidence;
+                  } catch (ocrErr) {
+                    console.error(
+                      "[RentalPlus WA Bot] Gagal OCR gambar masuk:",
+                      ocrErr instanceof Error ? ocrErr.message : String(ocrErr)
+                    );
+                  }
+                }
               }
             } catch (mediaErr) {
               console.error(
@@ -285,6 +343,8 @@ async function startSocket() {
               quotedExternalId,
               fromMe,
               media: mediaPayload,
+              ocrText,
+              ocrConfidence,
             },
           });
 
@@ -301,6 +361,7 @@ async function startSocket() {
               response.replyBubbles.length > 0
                 ? response.replyBubbles
                 : [response.replyText];
+            const quotedMsg = response.quoteIncoming ? msg : undefined;
 
             if (fromMe) {
               for (const bubble of bubbles) {
@@ -310,13 +371,20 @@ async function startSocket() {
                 recordBotSentId(sentReply);
               }
             } else if (Array.isArray(response.replyBubbles)) {
-              await sendHumanizedBubbles(sock, waJid, bubbles, recordBotSentId);
+              await sendHumanizedBubbles(
+                sock,
+                waJid,
+                bubbles,
+                recordBotSentId,
+                quotedMsg
+              );
             } else {
               await sendHumanizedText(
                 sock,
                 waJid,
                 response.replyText,
-                recordBotSentId
+                recordBotSentId,
+                quotedMsg
               );
             }
 
@@ -366,6 +434,30 @@ app.get("/status", (_req, res) => {
     phone: rawId,
     pushName: botUser?.name || null,
   });
+});
+
+app.get("/profile-picture", async (req, res) => {
+  try {
+    const jid = String(req.query.jid || "").trim();
+    if (!jid) {
+      res.status(400).json({ error: "Parameter jid wajib diisi." });
+      return;
+    }
+    if (req.query.force === "1") {
+      avatarFetchCache.delete(jid);
+    }
+    const result = await fetchProfilePictureBase64(jid);
+    res.json({
+      ok: true,
+      base64: result?.base64 || null,
+      mimeType: result?.mimeType || null,
+    });
+  } catch (error) {
+    res.status(500).json({
+      error:
+        error instanceof Error ? error.message : "Gagal mengambil foto profil.",
+    });
+  }
 });
 
 app.post("/send-text", async (req, res) => {

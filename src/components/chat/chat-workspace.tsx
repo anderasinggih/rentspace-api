@@ -30,6 +30,8 @@ import {
   X,
 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChangeEvent,
   ClipboardEvent,
@@ -47,7 +49,7 @@ import {
   Popover,
   Separator,
 } from "react-aria-components";
-import { CustomerProfileSheet } from "@/components/shared/customer-profile-sheet";
+import { CustomerAvatar } from "@/components/shared/customer-avatar";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { ChatFontSize } from "@/services/admin-preference.service";
@@ -71,6 +73,7 @@ interface ChatWorkspaceProps {
   initialLabels: WaLabelView[];
   initialChatFontSize: ChatFontSize;
   initialOpenThread?: boolean;
+  initialHighlightMessageId?: number | null;
 }
 
 const CHAT_FONT_SIZE_OPTIONS: Array<{
@@ -113,11 +116,6 @@ const SENDER_BADGE: Record<string, string> = {
 
 function stripPreviewMarkup(text: string): string {
   return text.replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim();
-}
-
-function getInitial(label: string): string {
-  const char = label.trim().charAt(0).toUpperCase();
-  return char || "W";
 }
 
 function getSenderDisplayName(
@@ -171,7 +169,9 @@ export function ChatWorkspace({
   initialLabels,
   initialChatFontSize,
   initialOpenThread = false,
+  initialHighlightMessageId = null,
 }: ChatWorkspaceProps) {
+  const router = useRouter();
   const [botStatus, setBotStatus] = useState(initialBotStatus);
   const [conversations, setConversations] = useState(initialConversations);
   const [labels, setLabels] = useState(initialLabels);
@@ -207,7 +207,6 @@ export function ChatWorkspace({
   const [connectionSheetOpen, setConnectionSheetOpen] = useState(false);
   const [invoiceSheetOpen, setInvoiceSheetOpen] = useState(false);
   const [labelsSheetOpen, setLabelsSheetOpen] = useState(false);
-  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string>(
     initialDetail?.customerOrders[0]
       ? String(initialDetail.customerOrders[0].id)
@@ -247,6 +246,21 @@ export function ChatWorkspace({
     pendingPreviewRef.current = nextUrl;
     setPendingAttachmentState({ file, previewUrl: nextUrl });
   }
+
+  useEffect(() => {
+    if (!initialHighlightMessageId) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      const target = document.getElementById(
+        `wa-msg-${initialHighlightMessageId}`
+      );
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [initialHighlightMessageId]);
 
   useEffect(() => {
     window.dispatchEvent(
@@ -453,37 +467,6 @@ export function ChatWorkspace({
       type: "ok",
       text: `Ukuran teks chat diatur ke ${label} (tersimpan untuk akun ini).`,
     });
-  }
-
-  async function refreshCurrentData() {
-    const listRes = await fetch("/api/whatsapp/conversations", {
-      cache: "no-store",
-    });
-    if (listRes.ok) {
-      const listData = (await listRes.json()) as {
-        conversations?: WaConversationSummaryView[];
-        labels?: WaLabelView[];
-      };
-      if (listData.conversations) {
-        setConversations(listData.conversations);
-      }
-      if (listData.labels) {
-        setLabels(listData.labels);
-      }
-    }
-    if (selectedId) {
-      const detailRes = await fetch(
-        `/api/whatsapp/conversations/${selectedId}`,
-        { cache: "no-store" }
-      );
-      if (detailRes.ok) {
-        const detailData =
-          (await detailRes.json()) as WaConversationDetailView;
-        if ("conversation" in detailData) {
-          setDetail(detailData);
-        }
-      }
-    }
   }
 
   async function handleToggleStar(msg: WaMessageView) {
@@ -1037,9 +1020,11 @@ export function ChatWorkspace({
                       : "flex w-full cursor-pointer items-start gap-3 px-3.5 py-3 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
                   }
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                    {getInitial(label)}
-                  </div>
+                  <CustomerAvatar
+                    name={label}
+                    avatarUrl={conv.avatarUrl}
+                    size="md"
+                  />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -1131,14 +1116,15 @@ export function ChatWorkspace({
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
-                  <button
-                    type="button"
-                    onClick={() => setProfileSheetOpen(true)}
-                    className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                  <Link
+                    href={`/chat/${detail.conversation.id}/profile`}
+                    className="flex min-w-0 items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-200">
-                      {getInitial(activeName)}
-                    </div>
+                    <CustomerAvatar
+                      name={activeName}
+                      avatarUrl={detail.conversation.avatarUrl}
+                      size="sm"
+                    />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <p className="truncate text-sm font-semibold">
@@ -1162,7 +1148,7 @@ export function ChatWorkspace({
                         ))}
                       </div>
                     </div>
-                  </button>
+                  </Link>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -1252,7 +1238,9 @@ export function ChatWorkspace({
                           } else if (action === "labels") {
                             setLabelsSheetOpen(true);
                           } else if (action === "notes") {
-                            setProfileSheetOpen(true);
+                            router.push(
+                              `/chat/${detail.conversation.id}/profile`
+                            );
                           } else if (action === "starred") {
                             setShowStarredOnly((prev) => !prev);
                           } else if (action === "invoice") {
@@ -1382,16 +1370,15 @@ export function ChatWorkspace({
               </div>
 
               {detail.conversation.adminNotes && (
-                <button
-                  type="button"
-                  onClick={() => setProfileSheetOpen(true)}
-                  className="flex w-full cursor-pointer items-center gap-2 border-b border-zinc-200 bg-amber-500/8 px-3.5 py-1.5 text-left text-[11px] text-amber-800 transition-colors hover:bg-amber-500/12 dark:border-zinc-800/80 dark:bg-[#1c1c1e] dark:text-amber-300 sm:px-5"
+                <Link
+                  href={`/chat/${detail.conversation.id}/profile`}
+                  className="flex w-full items-center gap-2 border-b border-zinc-200 bg-amber-500/8 px-3.5 py-1.5 text-left text-[11px] text-amber-800 transition-colors hover:bg-amber-500/12 dark:border-zinc-800/80 dark:bg-[#1c1c1e] dark:text-amber-300 sm:px-5"
                 >
                   <StickyNote className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
                     {detail.conversation.adminNotes}
                   </span>
-                </button>
+                </Link>
               )}
 
               {showStarredOnly && (
@@ -1838,21 +1825,6 @@ export function ChatWorkspace({
           }
         }}
         onNotify={(type, text) => setNotice({ type, text })}
-      />
-
-      <CustomerProfileSheet
-        isOpen={profileSheetOpen}
-        onOpenChange={setProfileSheetOpen}
-        conversationId={detail?.conversation.id ?? null}
-        context="chat"
-        onJumpToMessage={(messageId) => {
-          setShowStarredOnly(false);
-          setTimeout(() => scrollToMessage(messageId), 80);
-        }}
-        onOpenLabelsManager={() => setLabelsSheetOpen(true)}
-        onDataChanged={() => {
-          void refreshCurrentData();
-        }}
       />
 
       <FormSheet

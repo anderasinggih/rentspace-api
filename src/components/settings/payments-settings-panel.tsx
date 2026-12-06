@@ -1,7 +1,7 @@
 "use client";
 
 import jsQR from "jsqr";
-import { Plus, QrCode, Trash2, Upload } from "lucide-react";
+import { Plus, QrCode, ScanText, Trash2, Upload } from "lucide-react";
 import { ChangeEvent, FormEvent, useState } from "react";
 import { Button, Switch } from "react-aria-components";
 import { FormSheet } from "@/components/ui/form-sheet";
@@ -25,6 +25,7 @@ interface PaymentsSettingsPanelProps {
   initialMethods: PaymentMethodRow[];
   initialStaticQris: StaticQrisInfo | null;
   initialStaticQrisError?: string | null;
+  initialOcrAutoValidate: boolean;
 }
 
 async function decodeQrFileToString(file: File): Promise<string> {
@@ -72,8 +73,13 @@ export function PaymentsSettingsPanel({
   initialMethods,
   initialStaticQris,
   initialStaticQrisError = null,
+  initialOcrAutoValidate,
 }: PaymentsSettingsPanelProps) {
   const [methods, setMethods] = useState(initialMethods);
+  const [ocrAutoValidate, setOcrAutoValidate] = useState(
+    initialOcrAutoValidate
+  );
+  const [savingOcrToggle, setSavingOcrToggle] = useState(false);
   const [staticQris, setStaticQris] = useState<StaticQrisInfo | null>(
     initialStaticQris
   );
@@ -214,6 +220,36 @@ export function PaymentsSettingsPanel({
     }
   }
 
+  async function handleToggleOcrAutoValidate(nextValue: boolean) {
+    setError(null);
+    setFeedback(null);
+    setOcrAutoValidate(nextValue);
+    setSavingOcrToggle(true);
+    try {
+      const response = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          settingKey: "ocr_auto_validate_payment",
+          value: nextValue ? "1" : "0",
+        }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setOcrAutoValidate(!nextValue);
+        setError(data.error ?? "Gagal mengubah pengaturan OCR.");
+        return;
+      }
+      setFeedback(
+        nextValue
+          ? "Mode Auto-Validasi OCR aktif (order otomatis lunas/DP jika 4 field bukti cocok)."
+          : "Mode Semi-Otomatis OCR aktif (AI cek 4 field & lapor Grup Admin untuk /validate)."
+      );
+    } finally {
+      setSavingOcrToggle(false);
+    }
+  }
+
   async function handleDeleteStaticQris() {
     setError(null);
     setFeedback(null);
@@ -305,6 +341,47 @@ export function PaymentsSettingsPanel({
             <span>{staticQris ? "Ubah QRIS" : "Upload QRIS"}</span>
           </Button>
         </div>
+      </div>
+
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+            <ScanText className="h-5 w-5" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold">
+                OCR Lokal Bukti Transfer (Tesseract)
+              </h2>
+              <span
+                className={
+                  ocrAutoValidate
+                    ? "rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300"
+                    : "rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+                }
+              >
+                {ocrAutoValidate ? "Auto-Validasi Penuh" : "Semi-Otomatis (Aman)"}
+              </span>
+            </div>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Bot mengekstrak ID Transaksi, Timestamp, Nominal, & Nama Merchant secara lokal lalu AI membalas pelanggan. Jika aktif penuh, order otomatis ditandai terbayar saat 4 field cocok; jika nonaktif, tetap menunggu /validate Admin.
+            </p>
+          </div>
+        </div>
+
+        <Switch
+          isDisabled={savingOcrToggle}
+          isSelected={ocrAutoValidate}
+          onChange={(selected) => {
+            void handleToggleOcrAutoValidate(selected);
+          }}
+          className="group inline-flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium"
+        >
+          <div className="flex h-6 w-11 items-center rounded-full bg-zinc-300 p-0.5 transition-colors group-data-[selected]:bg-[#007aff] dark:bg-zinc-700 dark:group-data-[selected]:bg-[#0a84ff]">
+            <span className="h-5 w-5 rounded-full bg-white shadow transition-transform group-data-[selected]:translate-x-5" />
+          </div>
+          <span>{ocrAutoValidate ? "Auto" : "Semi"}</span>
+        </Switch>
       </div>
 
       <div className="flex justify-end">
