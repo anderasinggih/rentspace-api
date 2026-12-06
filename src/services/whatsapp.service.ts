@@ -1334,6 +1334,29 @@ export async function handleInboundWaWebhook(input: {
   }
 
   if (input.fromMe) {
+    if (input.externalId) {
+      const [existingOut] = await db
+        .select({ id: waMessages.id })
+        .from(waMessages)
+        .where(
+          and(
+            eq(waMessages.conversationId, conv.id),
+            eq(waMessages.externalId, input.externalId)
+          )
+        )
+        .limit(1);
+      if (existingOut) {
+        return {
+          conversationId: conv.id,
+          shouldReply: false,
+          replyText: null,
+          replyBubbles: [],
+          attachments: [],
+          mode: conv.mode,
+        };
+      }
+    }
+
     const validateCmd = parseAdminValidateCommand(body);
     if (validateCmd.isValidateCommand) {
       const validated = await executeAdminValidateCommand({
@@ -1417,6 +1440,7 @@ export async function handleInboundWaWebhook(input: {
 
   let inboundMessageId: number | null = null;
   let imageMessageId: number | null = null;
+  let insertedInboundCount = 0;
   let primaryOcrText = input.ocrText ?? "";
   let primaryOcrConfidence = input.ocrConfidence ?? 0;
   let primaryForensics: PaymentProofForensicsInput | null =
@@ -1425,6 +1449,21 @@ export async function handleInboundWaWebhook(input: {
 
   for (let idx = 0; idx < batchItems.length; idx += 1) {
     const item = batchItems[idx];
+    if (item.externalId) {
+      const [existingInbound] = await db
+        .select({ id: waMessages.id })
+        .from(waMessages)
+        .where(
+          and(
+            eq(waMessages.conversationId, conv.id),
+            eq(waMessages.externalId, item.externalId)
+          )
+        )
+        .limit(1);
+      if (existingInbound) {
+        continue;
+      }
+    }
     const itemBody = item.body.trim();
     let itemSavedMedia: {
       mediaUrl: string;
@@ -1494,12 +1533,24 @@ export async function handleInboundWaWebhook(input: {
       .$returningId();
 
     inboundMessageId = insertedRow?.id ?? inboundMessageId;
+    insertedInboundCount += 1;
     if (itemSavedMedia?.messageType === "image") {
       imageMessageId = insertedRow?.id ?? imageMessageId;
       primaryOcrText = item.ocrText ?? primaryOcrText;
       primaryOcrConfidence = item.ocrConfidence ?? primaryOcrConfidence;
       primaryForensics = item.forensics ?? primaryForensics;
     }
+  }
+
+  if (insertedInboundCount === 0) {
+    return {
+      conversationId: conv.id,
+      shouldReply: false,
+      replyText: null,
+      replyBubbles: [],
+      attachments: [],
+      mode: conv.mode,
+    };
   }
 
   const effectiveBody =
@@ -1510,8 +1561,10 @@ export async function handleInboundWaWebhook(input: {
     .update(waConversations)
     .set({
       displayName: input.pushName?.trim() || conv.displayName,
-      lastMessageAt: new Date(now.getTime() + Math.max(0, batchItems.length - 1)),
-      unreadCount: sql`${waConversations.unreadCount} + ${batchItems.length}`,
+      lastMessageAt: new Date(
+        now.getTime() + Math.max(0, insertedInboundCount - 1)
+      ),
+      unreadCount: sql`${waConversations.unreadCount} + ${insertedInboundCount}`,
       updatedAt: new Date(),
     })
     .where(eq(waConversations.id, conv.id));

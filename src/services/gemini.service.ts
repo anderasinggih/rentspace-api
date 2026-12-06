@@ -200,9 +200,6 @@ export async function generateRentalAiReply(input: {
   ];
 
   const modelName = config.modelName;
-  const createdOrderIds: number[] = [];
-  const qrisAttachments: QrisAttachment[] = [];
-  const toolsUsed: string[] = [];
   const allowedToolSet =
     Array.isArray(input.allowedTools) && input.allowedTools.length > 0
       ? new Set(input.allowedTools)
@@ -221,6 +218,9 @@ export async function generateRentalAiReply(input: {
     invoke: async (candidate) => {
       const client = new GoogleGenAI({ apiKey: candidate.apiKey });
       const turnContents: Content[] = [...contents];
+      const attemptCreatedOrderIds: number[] = [];
+      const attemptQrisAttachments: QrisAttachment[] = [];
+      const attemptToolsUsed: string[] = [];
       let totalPromptTokens = 0;
       let totalCompletionTokens = 0;
       let hasTokenMeta = false;
@@ -259,7 +259,7 @@ export async function generateRentalAiReply(input: {
           const responseParts: Part[] = [];
           for (const call of calls) {
             const toolName = call.name ?? "";
-            toolsUsed.push(toolName);
+            attemptToolsUsed.push(toolName);
             const toolResult =
               allowedToolSet && !allowedToolSet.has(toolName)
                 ? {
@@ -272,16 +272,18 @@ export async function generateRentalAiReply(input: {
                     conversationId: input.conversationId,
                     requestOrigin: input.requestOrigin,
                     onOrderCreated: (orderId) => {
-                      createdOrderIds.push(orderId);
+                      if (!attemptCreatedOrderIds.includes(orderId)) {
+                        attemptCreatedOrderIds.push(orderId);
+                      }
                     },
                     onQrisAttachment: (attachment) => {
-                      const exists = qrisAttachments.some(
-                        (item) =>
-                          item.orderId === attachment.orderId &&
-                          item.caption === attachment.caption
+                      const existingIdx = attemptQrisAttachments.findIndex(
+                        (item) => item.orderId === attachment.orderId
                       );
-                      if (!exists) {
-                        qrisAttachments.push(attachment);
+                      if (existingIdx >= 0) {
+                        attemptQrisAttachments[existingIdx] = attachment;
+                      } else {
+                        attemptQrisAttachments.push(attachment);
                       }
                     },
                   });
@@ -309,6 +311,9 @@ export async function generateRentalAiReply(input: {
           replyText,
           promptTokens: hasTokenMeta ? totalPromptTokens : null,
           completionTokens: hasTokenMeta ? totalCompletionTokens : null,
+          createdOrderIds: attemptCreatedOrderIds,
+          qrisAttachments: attemptQrisAttachments,
+          toolsUsed: attemptToolsUsed,
         };
       }
 
@@ -383,8 +388,8 @@ export async function generateRentalAiReply(input: {
     completionTokens: execution.result.completionTokens,
     failoverCount: execution.failoverCount,
     attempts: execution.attempts,
-    createdOrderIds,
-    qrisAttachments,
-    toolsUsed,
+    createdOrderIds: execution.result.createdOrderIds,
+    qrisAttachments: execution.result.qrisAttachments,
+    toolsUsed: execution.result.toolsUsed,
   };
 }

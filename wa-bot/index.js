@@ -44,6 +44,7 @@ if (!NEXT_WEBHOOK_URL) {
 const logger = pino({ level: "warn" });
 const enqueueChat = createSequentialQueue();
 const botSentMessageIds = new Set();
+const processedInboundIds = new Set();
 const sentMessageStore = new Map();
 const avatarFetchCache = new Map();
 const pendingInboundBatches = new Map();
@@ -427,8 +428,19 @@ async function startSocket() {
       const fromMe = Boolean(msg.key?.fromMe);
       const externalId = msg.key?.id || null;
       if (fromMe && externalId && botSentMessageIds.has(externalId)) {
-        botSentMessageIds.delete(externalId);
         continue;
+      }
+      if (!fromMe && externalId) {
+        if (processedInboundIds.has(externalId)) {
+          continue;
+        }
+        processedInboundIds.add(externalId);
+        if (processedInboundIds.size > 1000) {
+          const oldestInbound = processedInboundIds.values().next().value;
+          if (oldestInbound) {
+            processedInboundIds.delete(oldestInbound);
+          }
+        }
       }
 
       if (waJid.endsWith("@g.us")) {

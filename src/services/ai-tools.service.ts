@@ -668,7 +668,7 @@ export async function executeRentalAiTool(input: {
         totalFormatted: formatRupiah(invoice.order.totalAmount),
         hasDynamicQris: Boolean(defaultQris),
         qrisStatusMessage: defaultQris
-          ? "Gambar QRIS Dinamis otomatis ikut terkirim setelah balasan ini."
+          ? "Gambar QRIS Dinamis sudah otomatis ikut terkirim setelah balasan ini. JANGAN memanggil send_order_qris lagi kecuali pelanggan secara khusus meminta nominal DP saja."
           : (invoice.qrisError ?? "QRIS Statis belum diupload admin."),
         activePaymentMethods: invoice.activePaymentMethods.map(
           (m) => `${m.name}: ${m.accountInfo}`
@@ -1048,6 +1048,9 @@ export async function executeRentalAiTool(input: {
         totalFormatted: formatRupiah(invoice.order.totalAmount),
         remainingFormatted: formatRupiah(invoice.order.remainingAmount),
         hasDynamicQris: Boolean(defaultQris),
+        qrisStatusMessage: defaultQris
+          ? "Gambar QRIS Dinamis sudah otomatis ikut terkirim setelah balasan ini. JANGAN memanggil send_order_qris lagi kecuali pelanggan secara khusus meminta nominal DP saja."
+          : null,
         publicInvoiceUrl: invoice.publicUrl,
         waInvoiceText: invoice.waInvoiceText,
       };
