@@ -68,6 +68,16 @@ export const SETTING_CATALOG: SettingDefinition[] = [
     isEncrypted: false,
   },
   {
+    settingKey: "public_app_url",
+    settingGroup: "general",
+    label: "URL Publik Aplikasi (Link Invoice)",
+    description:
+      "Domain publik web Anda (mis. https://rentalplus.id) agar link invoice real-time otomatis disertakan di WhatsApp.",
+    valueType: "string",
+    inputMode: "text",
+    isEncrypted: false,
+  },
+  {
     settingKey: "timezone",
     settingGroup: "general",
     label: "Zona Waktu",

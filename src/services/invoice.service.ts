@@ -3,6 +3,11 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, orders, paymentMethods } from "@/db/schema";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import {
+  buildPublicInvoicePath,
+  createInvoiceShareToken,
+  verifyInvoiceShareToken,
+} from "@/lib/invoice-token";
 import { generateDynamicQrisDataUrl } from "@/lib/qris";
 import { getStaticQrisInfo } from "./qris-settings.service";
 
@@ -29,6 +34,7 @@ export interface OrderInvoiceData {
     remainingAmount: number;
     notes: string | null;
     createdAt: string;
+    updatedAt: string;
     status: { code: string; label: string };
     customer: {
       fullNameKtp: string;
@@ -80,6 +86,9 @@ export interface OrderInvoiceData {
   }>;
   qrisOptions: DynamicQrisOption[];
   qrisError: string | null;
+  shareToken: string;
+  publicPath: string;
+  publicUrl: string | null;
   waInvoiceText: string;
 }
 
@@ -114,6 +123,7 @@ export async function getOrderInvoiceData(
           "business_phone",
           "terms_conditions",
           "min_dp_percent",
+          "public_app_url",
         ])
       ),
     db
@@ -252,11 +262,20 @@ export async function getOrderInvoiceData(
     `*Sisa Tagihan:* ${formatRupiah(remainingAmount)}`
   );
 
+  const shareToken = createInvoiceShareToken(order.bookingCode);
+  const publicPath = buildPublicInvoicePath(order.bookingCode, shareToken);
+  const rawBaseUrl = settingMap.get("public_app_url")?.trim().replace(/\/+$/, "") ?? "";
+  const publicUrl = rawBaseUrl ? `${rawBaseUrl}${publicPath}` : null;
+
   if (remainingAmount > 0 && activeMethods.length > 0) {
     lines.push("", "*Metode Pembayaran:*");
     for (const method of activeMethods) {
       lines.push(`- ${method.name}: ${method.accountInfo}`);
     }
+  }
+
+  if (publicUrl) {
+    lines.push("", `*Pantau Invoice Real-Time:*`, publicUrl);
   }
 
   return {
@@ -274,6 +293,7 @@ export async function getOrderInvoiceData(
       remainingAmount,
       notes: order.notes,
       createdAt: order.createdAt.toISOString(),
+      updatedAt: order.updatedAt.toISOString(),
       status: { code: order.status.code, label: order.status.label },
       customer: {
         fullNameKtp: order.customer.fullNameKtp,
@@ -321,6 +341,31 @@ export async function getOrderInvoiceData(
     })),
     qrisOptions,
     qrisError,
+    shareToken,
+    publicPath,
+    publicUrl,
     waInvoiceText: lines.join("\n"),
   };
+}
+
+export async function getPublicOrderInvoiceByCode(
+  bookingCode: string,
+  token: string
+): Promise<OrderInvoiceData> {
+  const normalizedCode = bookingCode.trim().toUpperCase();
+  if (!normalizedCode || !verifyInvoiceShareToken(normalizedCode, token)) {
+    throw new Error("Tautan invoice tidak valid atau tidak memiliki izin akses.");
+  }
+
+  const [matched] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.bookingCode, normalizedCode))
+    .limit(1);
+
+  if (!matched) {
+    throw new Error("Invoice transaksi tidak ditemukan.");
+  }
+
+  return getOrderInvoiceData(matched.id);
 }

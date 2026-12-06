@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowLeft, Check, Copy, Printer, QrCode } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  ExternalLink,
+  Link2,
+  Printer,
+  QrCode,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -26,13 +34,27 @@ export function InvoiceView({ data }: InvoiceViewProps) {
     Math.max(0, qrisOptions.length - 1)
   );
   const [copiedWa, setCopiedWa] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const selectedQris = qrisOptions[selectedQrisIndex] ?? null;
 
   async function handleCopyWa() {
-    await navigator.clipboard.writeText(waInvoiceText);
+    const shareLink =
+      data.publicUrl ?? `${window.location.origin}${data.publicPath}`;
+    const textWithLink = data.publicUrl
+      ? waInvoiceText
+      : `${waInvoiceText}\n\n*Pantau Invoice Real-Time:*\n${shareLink}`;
+    await navigator.clipboard.writeText(textWithLink);
     setCopiedWa(true);
     setTimeout(() => setCopiedWa(false), 2000);
+  }
+
+  async function handleCopyPublicLink() {
+    const shareLink =
+      data.publicUrl ?? `${window.location.origin}${data.publicPath}`;
+    await navigator.clipboard.writeText(shareLink);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
   }
 
   return (
@@ -46,7 +68,31 @@ export function InvoiceView({ data }: InvoiceViewProps) {
           <span>Kembali ke Transaksi</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            onPress={() => {
+              void handleCopyPublicLink();
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-100"
+          >
+            {copiedLink ? (
+              <Check className="h-3.5 w-3.5 text-emerald-500" />
+            ) : (
+              <Link2 className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {copiedLink ? "Link Publik Disalin" : "Salin Link Pelanggan"}
+            </span>
+          </Button>
+          <Link
+            href={data.publicPath}
+            target="_blank"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-100 dark:hover:bg-zinc-800"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            <span>Buka Link</span>
+          </Link>
           <Button
             type="button"
             onPress={() => {

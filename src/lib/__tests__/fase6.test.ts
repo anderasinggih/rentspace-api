@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { formatFinanceLedgerCsv } from "@/lib/finance-csv";
 import {
+  buildPublicInvoicePath,
+  createInvoiceShareToken,
+  verifyInvoiceShareToken,
+} from "@/lib/invoice-token";
+import {
   convertQRIS,
   generateDynamicQrisDataUrl,
   parseQRIS,
@@ -76,5 +81,24 @@ describe("modul QRIS dinamis dan ekspor kas Fase 6", () => {
     );
     expect(lines[1]).toContain("Pemasukan");
     expect(lines[1]).toContain('"Pelunasan ""iPhone 15 Pro"", 24 jam"');
+  });
+
+  it("membuat dan memverifikasi token tautan invoice publik bertanda tangan HMAC", () => {
+    const secret = "test-invoice-signing-secret";
+    const token = createInvoiceShareToken("RP-20261207-B842", secret);
+
+    expect(token).toHaveLength(20);
+    expect(verifyInvoiceShareToken("RP-20261207-B842", token, secret)).toBe(
+      true
+    );
+    expect(verifyInvoiceShareToken("RP-20261207-B842", "tampered", secret)).toBe(
+      false
+    );
+    expect(verifyInvoiceShareToken("RP-20261207-XXXX", token, secret)).toBe(
+      false
+    );
+    expect(buildPublicInvoicePath("RP-20261207-B842", token)).toBe(
+      `/invoice/RP-20261207-B842?t=${token}`
+    );
   });
 });

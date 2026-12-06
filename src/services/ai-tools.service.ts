@@ -476,6 +476,7 @@ export async function executeRentalAiTool(input: {
         activePaymentMethods: invoice.activePaymentMethods.map(
           (m) => `${m.name}: ${m.accountInfo}`
         ),
+        publicInvoiceUrl: invoice.publicUrl,
         waInvoiceText: invoice.waInvoiceText,
       };
     }
@@ -579,6 +580,7 @@ export async function executeRentalAiTool(input: {
         paymentLabel: selectedQris.label,
         amountFormatted: formatRupiah(selectedQris.amount),
         merchantName: selectedQris.merchantName,
+        publicInvoiceUrl: invoice.publicUrl,
         qrisSent: true,
       };
     }
