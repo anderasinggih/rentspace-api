@@ -1312,7 +1312,7 @@ export function ChatWorkspace({
 
               <div
                 ref={threadScrollRef}
-                className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y px-3 pt-3 pb-24 sm:px-5 sm:pt-4 sm:pb-24"
+                className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y px-3 pt-3 pb-20 sm:px-5 sm:pt-4 sm:pb-20"
               >
                 {loadingThread ? (
                   <div className="flex h-full items-center justify-center text-xs text-zinc-500">
