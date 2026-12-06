@@ -3,7 +3,7 @@ import { requireApiAdmin } from "@/lib/api-auth";
 import {
   getWaConversationDetail,
   listWaConversations,
-  setConversationMode,
+  updateConversationMeta,
 } from "@/services/whatsapp.service";
 
 interface ConversationRouteContext {
@@ -41,16 +41,83 @@ export async function PATCH(
 
   try {
     const { id } = await context.params;
-    const body = (await request.json()) as { mode?: unknown };
-    if (body.mode !== "ai_auto" && body.mode !== "human_takeover") {
+    const body = (await request.json()) as {
+      mode?: unknown;
+      isPinned?: unknown;
+      isMarkedUnread?: unknown;
+      adminNotes?: unknown;
+      labelIds?: unknown;
+    };
+
+    const patch: Parameters<typeof updateConversationMeta>[0] = {
+      conversationId: Number(id),
+    };
+    let hasUpdate = false;
+
+    if (body.mode !== undefined) {
+      if (body.mode !== "ai_auto" && body.mode !== "human_takeover") {
+        return NextResponse.json(
+          { error: "Mode percakapan harus 'ai_auto' atau 'human_takeover'." },
+          { status: 400 }
+        );
+      }
+      patch.mode = body.mode;
+      hasUpdate = true;
+    }
+
+    if (body.isPinned !== undefined) {
+      if (typeof body.isPinned !== "boolean") {
+        return NextResponse.json(
+          { error: "Nilai pin harus berupa boolean." },
+          { status: 400 }
+        );
+      }
+      patch.isPinned = body.isPinned;
+      hasUpdate = true;
+    }
+
+    if (body.isMarkedUnread !== undefined) {
+      if (typeof body.isMarkedUnread !== "boolean") {
+        return NextResponse.json(
+          { error: "Nilai tanda belum dibaca harus berupa boolean." },
+          { status: 400 }
+        );
+      }
+      patch.isMarkedUnread = body.isMarkedUnread;
+      hasUpdate = true;
+    }
+
+    if (body.adminNotes !== undefined) {
+      if (body.adminNotes !== null && typeof body.adminNotes !== "string") {
+        return NextResponse.json(
+          { error: "Catatan admin harus berupa teks." },
+          { status: 400 }
+        );
+      }
+      patch.adminNotes = body.adminNotes;
+      hasUpdate = true;
+    }
+
+    if (body.labelIds !== undefined) {
+      if (!Array.isArray(body.labelIds)) {
+        return NextResponse.json(
+          { error: "Daftar label harus berupa array." },
+          { status: 400 }
+        );
+      }
+      patch.labelIds = body.labelIds.map((item) => Number(item));
+      hasUpdate = true;
+    }
+
+    if (!hasUpdate) {
       return NextResponse.json(
-        { error: "Mode percakapan harus 'ai_auto' atau 'human_takeover'." },
+        { error: "Tidak ada perubahan yang dikirim." },
         { status: 400 }
       );
     }
 
     const conversationId = Number(id);
-    await setConversationMode(conversationId, body.mode);
+    await updateConversationMeta(patch);
     const [detail, conversations] = await Promise.all([
       getWaConversationDetail(conversationId, false),
       listWaConversations(),
@@ -58,7 +125,7 @@ export async function PATCH(
     return NextResponse.json({ ok: true, detail, conversations });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Gagal mengubah mode chat.";
+      error instanceof Error ? error.message : "Gagal memperbarui percakapan.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

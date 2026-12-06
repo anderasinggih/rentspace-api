@@ -6,17 +6,20 @@ import { getWaBotStatus } from "@/services/wa-gateway.service";
 import {
   getWaConversationDetail,
   listWaConversations,
+  listWaLabels,
 } from "@/services/whatsapp.service";
 
 export const dynamic = "force-dynamic";
 
 export default async function ChatPage() {
-  const [session, initialTheme, botStatus, conversations] = await Promise.all([
-    requireAdminSession(),
-    resolveInitialTheme(),
-    getWaBotStatus(),
-    listWaConversations(),
-  ]);
+  const [session, initialTheme, botStatus, conversations, labels] =
+    await Promise.all([
+      requireAdminSession(),
+      resolveInitialTheme(),
+      getWaBotStatus(),
+      listWaConversations(),
+      listWaLabels(),
+    ]);
 
   const initialDetail = conversations[0]
     ? await getWaConversationDetail(conversations[0].id, false)
@@ -34,6 +37,7 @@ export default async function ChatPage() {
         initialBotStatus={botStatus}
         initialConversations={conversations}
         initialDetail={initialDetail}
+        initialLabels={labels}
       />
     </AppShell>
   );

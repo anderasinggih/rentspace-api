@@ -3,26 +3,53 @@
 import {
   ArrowLeft,
   Bot,
+  CheckCircle2,
   FileText,
   ImageIcon,
+  MailWarning,
   MessageCircle,
+  MoreVertical,
+  Pin,
+  PinOff,
   QrCode,
+  Reply,
   Search,
   Send,
+  Star,
+  StickyNote,
+  Tag,
   UserCheck,
   Wifi,
   WifiOff,
   X,
 } from "lucide-react";
-import { FormEvent, useEffect, useRef, useState } from "react";
-import { Button } from "react-aria-components";
+import {
+  FormEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  Button,
+  Menu,
+  MenuItem,
+  MenuTrigger,
+  Popover,
+  Separator,
+} from "react-aria-components";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { WaBotStatusView } from "@/services/wa-gateway.service";
 import type {
   WaConversationDetailView,
   WaConversationSummaryView,
+  WaLabelView,
+  WaMessageView,
 } from "@/services/whatsapp.service";
+import { getLabelDotClass, getLabelToneClass } from "./chat-label-utils";
+import { ChatLabelsSheet } from "./chat-labels-sheet";
+import { ChatNotesSheet } from "./chat-notes-sheet";
 import { WaConnectionSheet } from "./wa-connection-sheet";
 import { WaFormattedText } from "./wa-formatted-text";
 
@@ -30,6 +57,7 @@ interface ChatWorkspaceProps {
   initialBotStatus: WaBotStatusView;
   initialConversations: WaConversationSummaryView[];
   initialDetail: WaConversationDetailView | null;
+  initialLabels: WaLabelView[];
 }
 
 const SENDER_BADGE: Record<string, string> = {
@@ -47,13 +75,25 @@ function getInitial(label: string): string {
   return char || "W";
 }
 
+function getSenderDisplayName(
+  senderType: WaMessageView["senderType"],
+  customerName: string
+): string {
+  if (senderType === "customer") {
+    return customerName;
+  }
+  return SENDER_BADGE[senderType] ?? "Admin";
+}
+
 export function ChatWorkspace({
   initialBotStatus,
   initialConversations,
   initialDetail,
+  initialLabels,
 }: ChatWorkspaceProps) {
   const [botStatus, setBotStatus] = useState(initialBotStatus);
   const [conversations, setConversations] = useState(initialConversations);
+  const [labels, setLabels] = useState(initialLabels);
   const [selectedId, setSelectedId] = useState<number | null>(
     initialDetail?.conversation.id ?? initialConversations[0]?.id ?? null
   );
@@ -61,48 +101,105 @@ export function ChatWorkspace({
   const [detail, setDetail] = useState<WaConversationDetailView | null>(
     initialDetail
   );
+  const [loadingThread, setLoadingThread] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState<string>("all");
+  const [showStarredOnly, setShowStarredOnly] = useState(false);
   const [draftText, setDraftText] = useState("");
+  const [replyTarget, setReplyTarget] = useState<WaMessageView | null>(null);
   const [sending, setSending] = useState(false);
   const [togglingMode, setTogglingMode] = useState(false);
   const [connectionSheetOpen, setConnectionSheetOpen] = useState(false);
   const [invoiceSheetOpen, setInvoiceSheetOpen] = useState(false);
-  const [selectedOrderId, setSelectedOrderId] = useState<string>("");
+  const [labelsSheetOpen, setLabelsSheetOpen] = useState(false);
+  const [notesSheetOpen, setNotesSheetOpen] = useState(false);
+  const [selectedOrderId, setSelectedOrderId] = useState<string>(
+    initialDetail?.customerOrders[0]
+      ? String(initialDetail.customerOrders[0].id)
+      : ""
+  );
   const [sendingInvoice, setSendingInvoice] = useState(false);
   const [notice, setNotice] = useState<{
     type: "ok" | "error";
     text: string;
   } | null>(null);
 
-  const threadEndRef = useRef<HTMLDivElement | null>(null);
-  const lastMsgCount = detail?.messages.length ?? 0;
+  const threadScrollRef = useRef<HTMLDivElement | null>(null);
+  const composerInputRef = useRef<HTMLInputElement | null>(null);
+  const prevViewKeyRef = useRef<string>("");
+  const prevMsgCountRef = useRef<number>(0);
 
   useEffect(() => {
-    threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [selectedId, lastMsgCount]);
+    window.dispatchEvent(
+      new CustomEvent("rp:chat-thread", { detail: { open: mobileShowThread } })
+    );
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent("rp:chat-thread", { detail: { open: false } })
+      );
+    };
+  }, [mobileShowThread]);
+
+  useLayoutEffect(() => {
+    const container = threadScrollRef.current;
+    if (!container || !detail || loadingThread) {
+      return;
+    }
+
+    const viewKey = `${detail.conversation.id}:${mobileShowThread ? "1" : "0"}:${showStarredOnly ? "s" : "a"}`;
+    const msgCount = detail.messages.length;
+    const isSwitch = prevViewKeyRef.current !== viewKey;
+    const isNewMessage = msgCount > prevMsgCountRef.current;
+
+    if (isSwitch) {
+      container.scrollTop = container.scrollHeight;
+    } else if (isNewMessage) {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: "smooth",
+      });
+    }
+
+    prevViewKeyRef.current = viewKey;
+    prevMsgCountRef.current = msgCount;
+  }, [detail, loadingThread, mobileShowThread, showStarredOnly]);
 
   async function selectConversation(conversationId: number) {
+    const isDifferent = detail?.conversation.id !== conversationId;
     setSelectedId(conversationId);
     setMobileShowThread(true);
-    const response = await fetch(
-      `/api/whatsapp/conversations/${conversationId}`,
-      { cache: "no-store" }
-    );
-    const payload = (await response.json()) as
-      | WaConversationDetailView
-      | { error?: string };
-    if ("conversation" in payload) {
-      setDetail(payload);
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.id === conversationId ? { ...c, unreadCount: 0 } : c
-        )
+    setReplyTarget(null);
+    setShowStarredOnly(false);
+
+    if (isDifferent) {
+      setLoadingThread(true);
+    }
+
+    try {
+      const response = await fetch(
+        `/api/whatsapp/conversations/${conversationId}`,
+        { cache: "no-store" }
       );
-      if (payload.customerOrders[0]) {
-        setSelectedOrderId(String(payload.customerOrders[0].id));
-      } else {
-        setSelectedOrderId("");
+      const payload = (await response.json()) as
+        | WaConversationDetailView
+        | { error?: string };
+      if ("conversation" in payload) {
+        setDetail(payload);
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === conversationId
+              ? { ...c, unreadCount: 0, isMarkedUnread: false }
+              : c
+          )
+        );
+        if (payload.customerOrders[0]) {
+          setSelectedOrderId(String(payload.customerOrders[0].id));
+        } else {
+          setSelectedOrderId("");
+        }
       }
+    } finally {
+      setLoadingThread(false);
     }
   }
 
@@ -118,9 +215,13 @@ export function ChatWorkspace({
         if (listRes.ok) {
           const listData = (await listRes.json()) as {
             conversations?: WaConversationSummaryView[];
+            labels?: WaLabelView[];
           };
           if (listData.conversations) {
             setConversations(listData.conversations);
+          }
+          if (listData.labels) {
+            setLabels(listData.labels);
           }
         }
         if (selectedId) {
@@ -144,18 +245,19 @@ export function ChatWorkspace({
     return () => clearInterval(timer);
   }, [selectedId]);
 
-  async function handleToggleMode(nextMode: "ai_auto" | "human_takeover") {
-    if (!detail) {
-      return;
-    }
+  async function patchConversation(
+    conversationId: number,
+    patch: Record<string, unknown>,
+    successMessage?: string
+  ) {
     setTogglingMode(true);
     try {
       const response = await fetch(
-        `/api/whatsapp/conversations/${detail.conversation.id}`,
+        `/api/whatsapp/conversations/${conversationId}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: nextMode }),
+          body: JSON.stringify(patch),
         }
       );
       const payload = (await response.json()) as {
@@ -166,24 +268,41 @@ export function ChatWorkspace({
       if (!response.ok || !payload.detail) {
         setNotice({
           type: "error",
-          text: payload.error ?? "Gagal mengubah mode chat.",
+          text: payload.error ?? "Gagal memperbarui percakapan.",
         });
-        return;
+        return false;
       }
       setDetail(payload.detail);
       if (payload.conversations) {
         setConversations(payload.conversations);
       }
-      setNotice({
-        type: "ok",
-        text:
-          nextMode === "ai_auto"
-            ? "AI Auto aktif untuk chat ini."
-            : "Chat diambil alih Admin.",
-      });
+      if (successMessage) {
+        setNotice({ type: "ok", text: successMessage });
+      }
+      return true;
     } finally {
       setTogglingMode(false);
     }
+  }
+
+  async function handleToggleStar(msg: WaMessageView) {
+    const response = await fetch(`/api/whatsapp/messages/${msg.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isStarred: !msg.isStarred }),
+    });
+    const payload = (await response.json()) as {
+      error?: string;
+      detail?: WaConversationDetailView;
+    };
+    if (!response.ok || !payload.detail) {
+      setNotice({
+        type: "error",
+        text: payload.error ?? "Gagal memperbarui bintang pesan.",
+      });
+      return;
+    }
+    setDetail(payload.detail);
   }
 
   async function handleSendMessage(event: FormEvent<HTMLFormElement>) {
@@ -202,6 +321,7 @@ export function ChatWorkspace({
           type: "text",
           conversationId: detail.conversation.id,
           text: draftText.trim(),
+          replyToMessageId: replyTarget?.id ?? null,
         }),
       });
       const payload = (await response.json()) as {
@@ -217,6 +337,7 @@ export function ChatWorkspace({
         return;
       }
       setDraftText("");
+      setReplyTarget(null);
       setDetail(payload.detail);
       if (payload.conversations) {
         setConversations(payload.conversations);
@@ -273,7 +394,33 @@ export function ChatWorkspace({
     }
   }
 
+  function scrollToMessage(messageId: number) {
+    const el = document.getElementById(`wa-msg-${messageId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
   const filteredConversations = conversations.filter((conv) => {
+    if (activeFilter === "unread" && conv.unreadCount === 0 && !conv.isMarkedUnread) {
+      return false;
+    }
+    if (activeFilter === "pinned" && !conv.isPinned) {
+      return false;
+    }
+    if (activeFilter === "ai" && conv.mode !== "ai_auto") {
+      return false;
+    }
+    if (activeFilter === "admin" && conv.mode !== "human_takeover") {
+      return false;
+    }
+    if (activeFilter.startsWith("label:")) {
+      const labelId = Number(activeFilter.slice(6));
+      if (!conv.labels.some((item) => item.id === labelId)) {
+        return false;
+      }
+    }
+
     const q = searchQuery.trim().toLowerCase();
     if (!q) {
       return true;
@@ -281,7 +428,9 @@ export function ChatWorkspace({
     return (
       conv.phone.toLowerCase().includes(q) ||
       (conv.displayName ?? "").toLowerCase().includes(q) ||
-      (conv.customerName ?? "").toLowerCase().includes(q)
+      (conv.customerName ?? "").toLowerCase().includes(q) ||
+      (conv.adminNotes ?? "").toLowerCase().includes(q) ||
+      conv.labels.some((item) => item.name.toLowerCase().includes(q))
     );
   });
 
@@ -291,8 +440,18 @@ export function ChatWorkspace({
       detail.conversation.phone)
     : "";
 
+  const visibleMessages = detail
+    ? showStarredOnly
+      ? detail.messages.filter((msg) => msg.isStarred)
+      : detail.messages
+    : [];
+
+  const starredCount = detail
+    ? detail.messages.filter((msg) => msg.isStarred).length
+    : 0;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f5f5f7] dark:bg-black">
       {notice && (
         <div
           className={
@@ -317,11 +476,11 @@ export function ChatWorkspace({
         <aside
           className={
             mobileShowThread
-              ? "hidden h-full w-full shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141416] md:flex md:w-80 lg:w-96"
-              : "flex h-full w-full shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#141416] md:w-80 lg:w-96"
+              ? "hidden h-full w-full shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-black md:flex md:w-80 lg:w-96"
+              : "flex h-full w-full shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-black md:w-80 lg:w-96"
           }
         >
-          <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3.5 py-3 dark:border-zinc-800">
+          <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3.5 py-2.5 dark:border-zinc-800/80">
             <div className="min-w-0">
               <p className="text-sm font-semibold tracking-tight">Live Chat</p>
               <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -340,33 +499,101 @@ export function ChatWorkspace({
               </div>
             </div>
 
-            <Button
-              type="button"
-              onPress={() => setConnectionSheetOpen(true)}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-            >
-              <QrCode className="h-3.5 w-3.5" />
-              <span>QR Bot</span>
-            </Button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                type="button"
+                onPress={() => setLabelsSheetOpen(true)}
+                aria-label="Kelola grup dan label"
+                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
+              >
+                <Tag className="h-3.5 w-3.5" />
+                <span>Grup</span>
+              </Button>
+
+              <Button
+                type="button"
+                onPress={() => setConnectionSheetOpen(true)}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-2.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span>QR</span>
+              </Button>
+            </div>
           </div>
 
-          <div className="border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
-            <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-[#f5f5f7] px-3 py-1.5 dark:border-zinc-800 dark:bg-black">
+          <div className="space-y-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800/80">
+            <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-[#f5f5f7] px-3 py-1.5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
               <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Cari pelanggan atau nomor..."
+                placeholder="Cari nama, nomor, catatan, grup..."
                 className="w-full bg-transparent text-xs focus:outline-none"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Hapus pencarian"
+                  className="cursor-pointer text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {[
+                { id: "all", label: "Semua" },
+                { id: "unread", label: "Belum Dibaca" },
+                { id: "pinned", label: "Pin" },
+                { id: "ai", label: "AI" },
+                { id: "admin", label: "Admin" },
+              ].map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setActiveFilter(pill.id)}
+                  className={
+                    activeFilter === pill.id
+                      ? "shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                      : "shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                  }
+                >
+                  {pill.label}
+                </button>
+              ))}
+
+              {labels.map((label) => {
+                const filterId = `label:${label.id}`;
+                const active = activeFilter === filterId;
+                return (
+                  <button
+                    key={label.id}
+                    type="button"
+                    onClick={() => setActiveFilter(filterId)}
+                    className={
+                      active
+                        ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                        : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                    }
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${getLabelDotClass(label.colorTone)}`}
+                    />
+                    <span>{label.name}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 divide-y divide-zinc-200/80 overflow-y-auto dark:divide-zinc-800/80">
+          <div className="min-h-0 flex-1 divide-y divide-zinc-200/70 overflow-y-auto dark:divide-zinc-900">
             {filteredConversations.map((conv) => {
               const active = conv.id === selectedId;
               const label = conv.customerName ?? conv.displayName ?? conv.phone;
+              const hasUnread = conv.unreadCount > 0 || conv.isMarkedUnread;
               return (
                 <button
                   key={conv.id}
@@ -376,8 +603,8 @@ export function ChatWorkspace({
                   }}
                   className={
                     active
-                      ? "flex w-full cursor-pointer items-center gap-3 bg-zinc-100 px-3.5 py-3 text-left transition-colors dark:bg-zinc-800/80"
-                      : "flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/70"
+                      ? "flex w-full cursor-pointer items-start gap-3 bg-zinc-100 px-3.5 py-3 text-left transition-colors dark:bg-[#1c1c1e]"
+                      : "flex w-full cursor-pointer items-start gap-3 px-3.5 py-3 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
                   }
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
@@ -386,29 +613,61 @@ export function ChatWorkspace({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-xs font-semibold">{label}</p>
+                      <div className="flex min-w-0 items-center gap-1">
+                        {conv.isPinned && (
+                          <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
+                        )}
+                        <p className="truncate text-xs font-semibold">{label}</p>
+                        {conv.adminNotes && (
+                          <StickyNote className="h-3 w-3 shrink-0 text-amber-500" />
+                        )}
+                      </div>
                       <span
                         className={
                           conv.mode === "ai_auto"
                             ? "shrink-0 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
-                            : "shrink-0 rounded-md bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300"
+                            : "shrink-0 rounded-md bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
                         }
                       >
                         {conv.mode === "ai_auto" ? "AI" : "Admin"}
                       </span>
                     </div>
+
                     <div className="mt-0.5 flex items-center justify-between gap-2">
                       <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                         {conv.lastMessagePreview
                           ? stripPreviewMarkup(conv.lastMessagePreview)
                           : conv.phone}
                       </p>
-                      {conv.unreadCount > 0 && (
+                      {conv.unreadCount > 0 ? (
                         <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#007aff] px-1 text-[10px] font-semibold text-white dark:bg-[#0a84ff]">
                           {conv.unreadCount}
                         </span>
-                      )}
+                      ) : hasUnread ? (
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#007aff] dark:bg-[#0a84ff]" />
+                      ) : null}
                     </div>
+
+                    {conv.labels.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                        {conv.labels.slice(0, 2).map((tag) => (
+                          <span
+                            key={tag.id}
+                            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-medium ${getLabelToneClass(tag.colorTone)}`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${getLabelDotClass(tag.colorTone)}`}
+                            />
+                            <span>{tag.name}</span>
+                          </span>
+                        ))}
+                        {conv.labels.length > 2 && (
+                          <span className="text-[9px] text-zinc-500">
+                            +{conv.labels.length - 2}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </button>
               );
@@ -417,7 +676,7 @@ export function ChatWorkspace({
             {filteredConversations.length === 0 && (
               <div className="flex flex-col items-center justify-center px-6 py-16 text-center text-xs text-zinc-500 dark:text-zinc-400">
                 <MessageCircle className="mb-2 h-6 w-6 opacity-40" />
-                <p>Belum ada percakapan masuk.</p>
+                <p>Tidak ada percakapan yang cocok.</p>
               </div>
             )}
           </div>
@@ -426,133 +685,453 @@ export function ChatWorkspace({
         <section
           className={
             mobileShowThread
-              ? "flex h-full min-w-0 flex-1 flex-col bg-[#f5f5f7] dark:bg-[#09090b]"
-              : "hidden h-full min-w-0 flex-1 flex-col bg-[#f5f5f7] dark:bg-[#09090b] md:flex"
+              ? "flex h-full min-w-0 flex-1 flex-col bg-[#f5f5f7] dark:bg-black"
+              : "hidden h-full min-w-0 flex-1 flex-col bg-[#f5f5f7] dark:bg-black md:flex"
           }
         >
           {detail ? (
             <>
-              <div className="flex items-center justify-between gap-2 border-b border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-[#141416] sm:px-5">
-                <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex items-center justify-between gap-2 border-b border-zinc-200 bg-white px-2.5 py-2 dark:border-zinc-800/80 dark:bg-black sm:px-5 sm:py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
                   <Button
                     type="button"
                     onPress={() => setMobileShowThread(false)}
                     aria-label="Kembali ke daftar chat"
-                    className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 md:hidden"
+                    className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-900 md:hidden"
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                    {getInitial(activeName)}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">
-                      {activeName}
-                    </p>
-                    <p className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {detail.conversation.phone}
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNotesSheetOpen(true)}
+                    className="flex min-w-0 cursor-pointer items-center gap-2.5 text-left"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-200">
+                      {getInitial(activeName)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-semibold">
+                          {activeName}
+                        </p>
+                        {detail.conversation.isPinned && (
+                          <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                          {detail.conversation.phone}
+                        </p>
+                        {detail.conversation.labels.slice(0, 2).map((tag) => (
+                          <span
+                            key={tag.id}
+                            className={`hidden items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-medium sm:inline-flex ${getLabelToneClass(tag.colorTone)}`}
+                          >
+                            {tag.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </button>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {detail.customerOrders.length > 0 && (
-                    <Button
-                      type="button"
-                      onPress={() => {
-                        setSelectedOrderId(String(detail.customerOrders[0].id));
-                        setInvoiceSheetOpen(true);
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Invoice</span>
-                    </Button>
-                  )}
-
                   {detail.conversation.mode === "ai_auto" ? (
                     <Button
                       type="button"
                       isDisabled={togglingMode}
                       onPress={() => {
-                        void handleToggleMode("human_takeover");
+                        void patchConversation(
+                          detail.conversation.id,
+                          { mode: "human_takeover" },
+                          "Chat diambil alih Admin."
+                        );
                       }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
                     >
                       <UserCheck className="h-3.5 w-3.5" />
-                      <span>Ambil Alih</span>
+                      <span className="hidden sm:inline">Ambil Alih</span>
                     </Button>
                   ) : (
                     <Button
                       type="button"
                       isDisabled={togglingMode}
                       onPress={() => {
-                        void handleToggleMode("ai_auto");
+                        void patchConversation(
+                          detail.conversation.id,
+                          { mode: "ai_auto" },
+                          "AI Auto aktif untuk chat ini."
+                        );
                       }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-2.5 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-2.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
                     >
                       <Bot className="h-3.5 w-3.5" />
                       <span>AI Auto</span>
                     </Button>
                   )}
+
+                  <MenuTrigger>
+                    <Button
+                      aria-label="Menu opsi percakapan"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-zinc-200 text-zinc-700 hover:bg-zinc-100 focus:outline-none dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                    <Popover
+                      placement="bottom end"
+                      offset={8}
+                      className="z-50 w-56 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e]"
+                    >
+                      <Menu
+                        onAction={(key) => {
+                          const action = String(key);
+                          if (action === "pin") {
+                            const nextPin = !detail.conversation.isPinned;
+                            void patchConversation(
+                              detail.conversation.id,
+                              { isPinned: nextPin },
+                              nextPin ? "Chat disematkan." : "Pin dilepas."
+                            );
+                          } else if (action === "labels") {
+                            setLabelsSheetOpen(true);
+                          } else if (action === "notes") {
+                            setNotesSheetOpen(true);
+                          } else if (action === "starred") {
+                            setShowStarredOnly((prev) => !prev);
+                          } else if (action === "invoice") {
+                            if (detail.customerOrders[0]) {
+                              setSelectedOrderId(
+                                String(detail.customerOrders[0].id)
+                              );
+                            }
+                            setInvoiceSheetOpen(true);
+                          } else if (action === "validate") {
+                            setDraftText("/validate");
+                            composerInputRef.current?.focus();
+                          } else if (action === "unread") {
+                            void patchConversation(
+                              detail.conversation.id,
+                              { isMarkedUnread: true },
+                              "Ditandai belum dibaca."
+                            ).then((ok) => {
+                              if (ok) {
+                                setMobileShowThread(false);
+                              }
+                            });
+                          }
+                        }}
+                        className="outline-none"
+                      >
+                        <MenuItem
+                          id="pin"
+                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                        >
+                          {detail.conversation.isPinned ? (
+                            <PinOff className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <Pin className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span>
+                            {detail.conversation.isPinned
+                              ? "Lepas Pin Chat"
+                              : "Pin Chat ke Atas"}
+                          </span>
+                        </MenuItem>
+
+                        <MenuItem
+                          id="labels"
+                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                        >
+                          <Tag className="h-3.5 w-3.5 shrink-0" />
+                          <span>Grup & Label Pelanggan</span>
+                        </MenuItem>
+
+                        <MenuItem
+                          id="notes"
+                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                        >
+                          <StickyNote className="h-3.5 w-3.5 shrink-0" />
+                          <span>Catatan & Info CRM</span>
+                        </MenuItem>
+
+                        <MenuItem
+                          id="starred"
+                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                        >
+                          <Star className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {showStarredOnly
+                              ? "Tampilkan Semua Pesan"
+                              : `Pesan Berbintang (${starredCount})`}
+                          </span>
+                        </MenuItem>
+
+                        <Separator className="my-1 h-px bg-zinc-200 dark:bg-zinc-800" />
+
+                        {detail.customerOrders.length > 0 && (
+                          <MenuItem
+                            id="invoice"
+                            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                          >
+                            <FileText className="h-3.5 w-3.5 shrink-0" />
+                            <span>Kirim Invoice & QRIS</span>
+                          </MenuItem>
+                        )}
+
+                        <MenuItem
+                          id="validate"
+                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-emerald-700 outline-none data-[focused]:bg-emerald-50 dark:text-emerald-400 dark:data-[focused]:bg-emerald-950/50"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <span>Validasi Bayar (/validate)</span>
+                        </MenuItem>
+
+                        <MenuItem
+                          id="unread"
+                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                        >
+                          <MailWarning className="h-3.5 w-3.5 shrink-0" />
+                          <span>Tandai Belum Dibaca</span>
+                        </MenuItem>
+                      </Menu>
+                    </Popover>
+                  </MenuTrigger>
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4">
-                <div className="mx-auto flex max-w-4xl flex-col gap-2">
-                  {detail.messages.map((msg) => {
-                    const isOutbound = msg.direction === "outbound";
-                    return (
-                      <div
-                        key={msg.id}
-                        className={
-                          isOutbound
-                            ? "ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-[#007aff] px-3.5 py-2.5 text-[13px] text-white shadow-xs dark:bg-[#0a84ff] sm:max-w-lg"
-                            : "mr-auto max-w-[85%] rounded-2xl rounded-bl-sm border border-zinc-200 bg-white px-3.5 py-2.5 text-[13px] text-zinc-900 shadow-xs dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100 sm:max-w-lg"
-                        }
-                      >
-                        {isOutbound && SENDER_BADGE[msg.senderType] && (
-                          <p className="mb-1 text-[10px] font-semibold opacity-80">
-                            {SENDER_BADGE[msg.senderType]}
-                          </p>
-                        )}
-                        {msg.messageType === "image" && (
-                          <div className="mb-1.5 inline-flex items-center gap-1 rounded-md bg-black/15 px-2 py-0.5 text-[10px] font-medium">
-                            <ImageIcon className="h-3 w-3" />
-                            <span>Gambar QRIS / Media</span>
+              {detail.conversation.adminNotes && (
+                <button
+                  type="button"
+                  onClick={() => setNotesSheetOpen(true)}
+                  className="flex w-full cursor-pointer items-center gap-2 border-b border-zinc-200 bg-amber-500/8 px-3.5 py-1.5 text-left text-[11px] text-amber-800 transition-colors hover:bg-amber-500/12 dark:border-zinc-800/80 dark:bg-[#1c1c1e] dark:text-amber-300 sm:px-5"
+                >
+                  <StickyNote className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {detail.conversation.adminNotes}
+                  </span>
+                </button>
+              )}
+
+              {showStarredOnly && (
+                <div className="flex items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-100 px-3.5 py-1.5 text-[11px] dark:border-zinc-800/80 dark:bg-[#1c1c1e] sm:px-5">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                    <span>Pesan berbintang ({starredCount})</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowStarredOnly(false)}
+                    className="cursor-pointer font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
+                  >
+                    Tampilkan semua
+                  </button>
+                </div>
+              )}
+
+              <div
+                ref={threadScrollRef}
+                className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4"
+              >
+                {loadingThread ? (
+                  <div className="flex h-full items-center justify-center text-xs text-zinc-500">
+                    Memuat percakapan...
+                  </div>
+                ) : visibleMessages.length === 0 ? (
+                  <div className="flex h-full items-center justify-center text-xs text-zinc-500">
+                    {showStarredOnly
+                      ? "Belum ada pesan berbintang di chat ini."
+                      : "Belum ada pesan."}
+                  </div>
+                ) : (
+                  <div className="mx-auto flex max-w-4xl flex-col gap-2">
+                    {visibleMessages.map((msg) => {
+                      const isOutbound = msg.direction === "outbound";
+                      return (
+                        <div
+                          key={msg.id}
+                          id={`wa-msg-${msg.id}`}
+                          className={
+                            isOutbound
+                              ? "group flex items-end justify-end gap-1.5"
+                              : "group flex items-end justify-start gap-1.5"
+                          }
+                        >
+                          {isOutbound && (
+                            <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 sm:opacity-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyTarget(msg);
+                                  composerInputRef.current?.focus();
+                                }}
+                                aria-label="Balas pesan"
+                                className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
+                              >
+                                <Reply className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void handleToggleStar(msg);
+                                }}
+                                aria-label={
+                                  msg.isStarred
+                                    ? "Hapus bintang"
+                                    : "Bintangi pesan"
+                                }
+                                className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-amber-500 dark:hover:bg-zinc-900"
+                              >
+                                <Star
+                                  className={
+                                    msg.isStarred
+                                      ? "h-3.5 w-3.5 fill-amber-400 text-amber-400"
+                                      : "h-3.5 w-3.5"
+                                  }
+                                />
+                              </button>
+                            </div>
+                          )}
+
+                          <div
+                            className={
+                              isOutbound
+                                ? "max-w-[82%] rounded-2xl rounded-br-sm bg-[#007aff] px-3.5 py-2 text-[13px] text-white dark:bg-[#0a84ff] sm:max-w-lg"
+                                : "max-w-[82%] rounded-2xl rounded-bl-sm border border-zinc-200 bg-white px-3.5 py-2 text-[13px] text-zinc-900 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100 sm:max-w-lg"
+                            }
+                          >
+                            {isOutbound && SENDER_BADGE[msg.senderType] && (
+                              <p className="mb-1 text-[10px] font-semibold opacity-80">
+                                {SENDER_BADGE[msg.senderType]}
+                              </p>
+                            )}
+
+                            {msg.replyTo && (
+                              <button
+                                type="button"
+                                onClick={() => scrollToMessage(msg.replyTo!.id)}
+                                className={
+                                  isOutbound
+                                    ? "mb-1.5 block w-full cursor-pointer rounded-lg border-l-2 border-white/80 bg-black/15 px-2.5 py-1.5 text-left text-[11px]"
+                                    : "mb-1.5 block w-full cursor-pointer rounded-lg border-l-2 border-[#007aff] bg-zinc-100 px-2.5 py-1.5 text-left text-[11px] dark:border-[#0a84ff] dark:bg-black/60"
+                                }
+                              >
+                                <p className="font-semibold opacity-90">
+                                  {getSenderDisplayName(
+                                    msg.replyTo.senderType,
+                                    activeName
+                                  )}
+                                </p>
+                                <p className="line-clamp-2 opacity-80">
+                                  {stripPreviewMarkup(msg.replyTo.body)}
+                                </p>
+                              </button>
+                            )}
+
+                            {msg.messageType === "image" && (
+                              <div className="mb-1.5 inline-flex items-center gap-1 rounded-md bg-black/15 px-2 py-0.5 text-[10px] font-medium">
+                                <ImageIcon className="h-3 w-3" />
+                                <span>Gambar QRIS / Media</span>
+                              </div>
+                            )}
+
+                            <WaFormattedText
+                              text={msg.body}
+                              isOutbound={isOutbound}
+                            />
+
+                            <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] opacity-75">
+                              {msg.isStarred && (
+                                <Star className="h-2.5 w-2.5 fill-current" />
+                              )}
+                              <span>{formatDateTimeId(msg.createdAt)}</span>
+                              {isOutbound && msg.deliveryStatus === "failed" && (
+                                <span className="font-semibold text-red-200">
+                                  Gagal
+                                </span>
+                              )}
+                            </div>
                           </div>
-                        )}
-                        <WaFormattedText
-                          text={msg.body}
-                          isOutbound={isOutbound}
-                        />
-                        <div className="mt-1 flex items-center justify-end gap-2 text-[10px] opacity-75">
-                          <span>{formatDateTimeId(msg.createdAt)}</span>
-                          {isOutbound && msg.deliveryStatus === "failed" && (
-                            <span className="font-semibold text-red-200">
-                              Gagal
-                            </span>
+
+                          {!isOutbound && (
+                            <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 sm:opacity-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyTarget(msg);
+                                  composerInputRef.current?.focus();
+                                }}
+                                aria-label="Balas pesan"
+                                className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
+                              >
+                                <Reply className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void handleToggleStar(msg);
+                                }}
+                                aria-label={
+                                  msg.isStarred
+                                    ? "Hapus bintang"
+                                    : "Bintangi pesan"
+                                }
+                                className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-amber-500 dark:hover:bg-zinc-900"
+                              >
+                                <Star
+                                  className={
+                                    msg.isStarred
+                                      ? "h-3.5 w-3.5 fill-amber-400 text-amber-400"
+                                      : "h-3.5 w-3.5"
+                                  }
+                                />
+                              </button>
+                            </div>
                           )}
                         </div>
-                      </div>
-                    );
-                  })}
-                  <div ref={threadEndRef} />
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <form
                 onSubmit={handleSendMessage}
-                className="border-t border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-[#141416] sm:px-5 sm:py-3"
+                className="border-t border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800/80 dark:bg-black sm:px-5 sm:py-2.5"
               >
+                {replyTarget && (
+                  <div className="mx-auto mb-2 flex max-w-4xl items-center justify-between gap-2 rounded-xl border-l-2 border-[#007aff] bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-[#0a84ff] dark:bg-[#1c1c1e]">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-[#007aff] dark:text-[#0a84ff]">
+                        Membalas{" "}
+                        {getSenderDisplayName(
+                          replyTarget.senderType,
+                          activeName
+                        )}
+                      </p>
+                      <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {stripPreviewMarkup(replyTarget.body)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReplyTarget(null)}
+                      aria-label="Batalkan balasan"
+                      className="shrink-0 cursor-pointer rounded-full p-1 text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 <div className="mx-auto flex max-w-4xl items-center gap-2">
                   <input
+                    ref={composerInputRef}
                     type="text"
                     required
                     value={draftText}
                     onChange={(event) => setDraftText(event.target.value)}
                     placeholder="Tulis pesan atau /validate..."
-                    className="flex-1 rounded-full border border-zinc-300 bg-[#f5f5f7] px-4 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black sm:text-sm"
+                    className="flex-1 rounded-full border border-zinc-300 bg-[#f5f5f7] px-4 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:text-sm"
                   />
                   <Button
                     type="submit"
@@ -586,6 +1165,39 @@ export function ChatWorkspace({
         onNotify={(type, text) => setNotice({ type, text })}
       />
 
+      <ChatLabelsSheet
+        isOpen={labelsSheetOpen}
+        onOpenChange={setLabelsSheetOpen}
+        labels={labels}
+        activeConversation={detail?.conversation ?? null}
+        onLabelsChange={setLabels}
+        onConversationUpdated={(nextDetail, nextConversations) => {
+          setConversations(nextConversations);
+          if (nextDetail) {
+            setDetail(nextDetail);
+          } else if (detail) {
+            const refreshed = nextConversations.find(
+              (c) => c.id === detail.conversation.id
+            );
+            if (refreshed) {
+              setDetail({ ...detail, conversation: refreshed });
+            }
+          }
+        }}
+        onNotify={(type, text) => setNotice({ type, text })}
+      />
+
+      <ChatNotesSheet
+        isOpen={notesSheetOpen}
+        onOpenChange={setNotesSheetOpen}
+        detail={detail}
+        onSaved={(nextDetail, nextConversations) => {
+          setDetail(nextDetail);
+          setConversations(nextConversations);
+        }}
+        onNotify={(type, text) => setNotice({ type, text })}
+      />
+
       <FormSheet
         isOpen={invoiceSheetOpen}
         onOpenChange={setInvoiceSheetOpen}
@@ -606,7 +1218,9 @@ export function ChatWorkspace({
               {(detail?.customerOrders ?? []).map((order) => (
                 <option key={order.id} value={order.id}>
                   {order.bookingCode} · {order.statusLabel} · Sisa{" "}
-                  {formatRupiah(Math.max(0, order.totalAmount - order.paidAmount))}
+                  {formatRupiah(
+                    Math.max(0, order.totalAmount - order.paidAmount)
+                  )}
                 </option>
               ))}
             </select>

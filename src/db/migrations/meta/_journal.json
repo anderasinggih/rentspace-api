@@ -15,6 +15,13 @@
       "when": 1796575673249,
       "tag": "0001_glorious_zombie",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796582696169,
+      "tag": "0002_talented_major_mapleleaf",
+      "breakpoints": true
     }
   ]
 }

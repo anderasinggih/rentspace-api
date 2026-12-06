@@ -19,6 +19,7 @@ export async function POST(request: NextRequest) {
       conversationId?: unknown;
       text?: unknown;
       orderId?: unknown;
+      replyToMessageId?: unknown;
     };
 
     const conversationId = Number(body.conversationId);
@@ -42,9 +43,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ...result, detail, conversations });
     }
 
+    const replyToMessageId =
+      body.replyToMessageId !== undefined && body.replyToMessageId !== null
+        ? Number(body.replyToMessageId)
+        : null;
+
     await sendAdminChatMessage({
       conversationId,
       text: String(body.text ?? ""),
+      replyToMessageId,
       requestOrigin,
     });
     const [detail, conversations] = await Promise.all([

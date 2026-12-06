@@ -79,6 +79,18 @@ function extractMessageText(message) {
   ).trim();
 }
 
+function extractQuotedExternalId(message) {
+  if (!message) {
+    return null;
+  }
+  return (
+    message.extendedTextMessage?.contextInfo?.stanzaId ||
+    message.imageMessage?.contextInfo?.stanzaId ||
+    message.videoMessage?.contextInfo?.stanzaId ||
+    null
+  );
+}
+
 async function startSocket() {
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
@@ -178,6 +190,7 @@ async function startSocket() {
       }
 
       const pushName = msg.pushName || null;
+      const quotedExternalId = extractQuotedExternalId(msg.message);
 
       void enqueueChat(waJid, async () => {
         try {
@@ -189,6 +202,7 @@ async function startSocket() {
               body,
               pushName,
               externalId,
+              quotedExternalId,
               fromMe,
             },
           });
@@ -279,13 +293,33 @@ app.post("/send-text", async (req, res) => {
       res.status(503).json({ error: "WhatsApp Bot belum terhubung." });
       return;
     }
-    const { jid, text } = req.body || {};
+    const { jid, text, quoted } = req.body || {};
     if (!jid || !text) {
       res.status(400).json({ error: "Parameter jid dan text wajib diisi." });
       return;
     }
 
-    const sent = await sock.sendMessage(String(jid), { text: String(text) });
+    const sendOptions =
+      quoted && quoted.externalId
+        ? {
+            quoted: {
+              key: {
+                remoteJid: String(jid),
+                fromMe: Boolean(quoted.fromMe),
+                id: String(quoted.externalId),
+              },
+              message: {
+                conversation: String(quoted.body || ""),
+              },
+            },
+          }
+        : undefined;
+
+    const sent = await sock.sendMessage(
+      String(jid),
+      { text: String(text) },
+      sendOptions
+    );
     recordBotSentId(sent);
     res.json({ ok: true, externalId: sent?.key?.id || null });
   } catch (error) {

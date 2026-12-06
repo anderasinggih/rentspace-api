@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
       body?: unknown;
       pushName?: unknown;
       externalId?: unknown;
+      quotedExternalId?: unknown;
       fromMe?: unknown;
     };
 
@@ -47,6 +48,10 @@ export async function POST(request: NextRequest) {
         typeof payload.pushName === "string" ? payload.pushName : null,
       externalId:
         typeof payload.externalId === "string" ? payload.externalId : null,
+      quotedExternalId:
+        typeof payload.quotedExternalId === "string"
+          ? payload.quotedExternalId
+          : null,
       fromMe: Boolean(payload.fromMe),
       requestOrigin,
     });

@@ -7,6 +7,7 @@ import {
   mysqlEnum,
   mysqlTable,
   text,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
 import { customers } from "./crm";
@@ -24,6 +25,9 @@ export const waConversations = mysqlTable("wa_conversations", {
     .notNull()
     .default("ai_auto"),
   humanTakeoverUntil: datetime("human_takeover_until"),
+  isPinned: boolean("is_pinned").notNull().default(false),
+  isMarkedUnread: boolean("is_marked_unread").notNull().default(false),
+  adminNotes: text("admin_notes"),
   lastMessageAt: datetime("last_message_at").notNull(),
   unreadCount: int("unread_count").notNull().default(0),
   createdAt: datetime("created_at").notNull(),
@@ -36,6 +40,7 @@ export const waMessages = mysqlTable("wa_messages", {
     .notNull()
     .references(() => waConversations.id, { onDelete: "cascade" }),
   externalId: varchar("external_id", { length: 160 }),
+  replyToMessageId: int("reply_to_message_id"),
   direction: mysqlEnum("direction", ["inbound", "outbound"]).notNull(),
   senderType: mysqlEnum("sender_type", [
     "customer",
@@ -48,6 +53,7 @@ export const waMessages = mysqlTable("wa_messages", {
     .default("text"),
   body: longtext("body").notNull(),
   mediaUrl: text("media_url"),
+  isStarred: boolean("is_starred").notNull().default(false),
   deliveryStatus: mysqlEnum("delivery_status", [
     "queued",
     "sent",
@@ -59,6 +65,31 @@ export const waMessages = mysqlTable("wa_messages", {
   errorMessage: text("error_message"),
   createdAt: datetime("created_at").notNull(),
 });
+
+export const waLabels = mysqlTable("wa_labels", {
+  id: int("id").primaryKey().autoincrement(),
+  name: varchar("name", { length: 64 }).notNull().unique(),
+  slug: varchar("slug", { length: 64 }).notNull().unique(),
+  colorTone: varchar("color_tone", { length: 24 }).notNull().default("zinc"),
+  createdAt: datetime("created_at").notNull(),
+});
+
+export const waConversationLabels = mysqlTable(
+  "wa_conversation_labels",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    conversationId: int("conversation_id")
+      .notNull()
+      .references(() => waConversations.id, { onDelete: "cascade" }),
+    labelId: int("label_id")
+      .notNull()
+      .references(() => waLabels.id, { onDelete: "cascade" }),
+    createdAt: datetime("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("wa_conv_label_unique").on(table.conversationId, table.labelId),
+  ]
+);
 
 export const waScheduledReminders = mysqlTable("wa_scheduled_reminders", {
   id: int("id").primaryKey().autoincrement(),
@@ -134,8 +165,27 @@ export const waConversationsRelations = relations(
       references: [customers.id],
     }),
     messages: many(waMessages),
+    labels: many(waConversationLabels),
     reminders: many(waScheduledReminders),
     aiLogs: many(aiLogs),
+  })
+);
+
+export const waLabelsRelations = relations(waLabels, ({ many }) => ({
+  conversations: many(waConversationLabels),
+}));
+
+export const waConversationLabelsRelations = relations(
+  waConversationLabels,
+  ({ one }) => ({
+    conversation: one(waConversations, {
+      fields: [waConversationLabels.conversationId],
+      references: [waConversations.id],
+    }),
+    label: one(waLabels, {
+      fields: [waConversationLabels.labelId],
+      references: [waLabels.id],
+    }),
   })
 );
 

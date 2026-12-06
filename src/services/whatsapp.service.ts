@@ -1,12 +1,14 @@
 import "server-only";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   appSettings,
   customers,
   orders,
   paymentMethods,
+  waConversationLabels,
   waConversations,
+  waLabels,
   waMessages,
 } from "@/db/schema";
 import { formatRupiah } from "@/lib/format";
@@ -32,6 +34,19 @@ import {
   sendWaTextMessage,
 } from "./wa-gateway.service";
 
+export interface WaLabelView {
+  id: number;
+  name: string;
+  slug: string;
+  colorTone: string;
+}
+
+export interface WaMessageReplyView {
+  id: number;
+  senderType: "customer" | "ai" | "admin" | "system";
+  body: string;
+}
+
 export interface WaConversationSummaryView {
   id: number;
   waJid: string;
@@ -41,6 +56,10 @@ export interface WaConversationSummaryView {
   customerName: string | null;
   mode: "ai_auto" | "human_takeover";
   humanTakeoverUntil: string | null;
+  isPinned: boolean;
+  isMarkedUnread: boolean;
+  adminNotes: string | null;
+  labels: WaLabelView[];
   lastMessageAt: string;
   unreadCount: number;
   lastMessagePreview: string | null;
@@ -49,11 +68,15 @@ export interface WaConversationSummaryView {
 export interface WaMessageView {
   id: number;
   conversationId: number;
+  externalId: string | null;
+  replyToMessageId: number | null;
+  replyTo: WaMessageReplyView | null;
   direction: "inbound" | "outbound";
   senderType: "customer" | "ai" | "admin" | "system";
   messageType: "text" | "image" | "document";
   body: string;
   mediaUrl: string | null;
+  isStarred: boolean;
   deliveryStatus: "queued" | "sent" | "delivered" | "failed";
   errorMessage: string | null;
   createdAt: string;
@@ -62,6 +85,14 @@ export interface WaMessageView {
 export interface WaConversationDetailView {
   conversation: WaConversationSummaryView;
   messages: WaMessageView[];
+  customerProfile: {
+    id: number;
+    fullNameKtp: string;
+    phone: string;
+    email: string;
+    address: string;
+    status: string;
+  } | null;
   customerOrders: Array<{
     id: number;
     bookingCode: string;
@@ -71,18 +102,116 @@ export interface WaConversationDetailView {
   }>;
 }
 
+const ALLOWED_LABEL_TONES = new Set([
+  "zinc",
+  "blue",
+  "emerald",
+  "amber",
+  "rose",
+  "violet",
+]);
+
+function slugifyLabelName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+}
+
+export async function listWaLabels(): Promise<WaLabelView[]> {
+  const rows = await db
+    .select()
+    .from(waLabels)
+    .orderBy(asc(waLabels.name), asc(waLabels.id));
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    colorTone: row.colorTone,
+  }));
+}
+
+export async function createWaLabel(input: {
+  name: string;
+  colorTone?: string;
+}): Promise<WaLabelView> {
+  const name = assertNonEmpty(input.name, "Nama label/grup").slice(0, 64);
+  const slug = slugifyLabelName(name);
+  if (!slug) {
+    throw new Error("Nama label/grup harus mengandung huruf atau angka.");
+  }
+
+  const rawTone = (input.colorTone ?? "zinc").trim().toLowerCase();
+  if (!ALLOWED_LABEL_TONES.has(rawTone)) {
+    throw new Error("Pilihan warna label tidak valid.");
+  }
+
+  const [existing] = await db
+    .select({ id: waLabels.id })
+    .from(waLabels)
+    .where(eq(waLabels.slug, slug))
+    .limit(1);
+
+  if (existing) {
+    throw new Error(`Label "${name}" sudah ada.`);
+  }
+
+  const now = new Date();
+  const [inserted] = await db
+    .insert(waLabels)
+    .values({
+      name,
+      slug,
+      colorTone: rawTone,
+      createdAt: now,
+    })
+    .$returningId();
+
+  return {
+    id: inserted.id,
+    name,
+    slug,
+    colorTone: rawTone,
+  };
+}
+
+export async function deleteWaLabel(labelId: number): Promise<void> {
+  const id = assertPositiveInt(labelId, "ID label");
+  const [existing] = await db
+    .select({ id: waLabels.id })
+    .from(waLabels)
+    .where(eq(waLabels.id, id))
+    .limit(1);
+
+  if (!existing) {
+    throw new Error("Label tidak ditemukan.");
+  }
+
+  await db.delete(waLabels).where(eq(waLabels.id, id));
+}
+
 export async function listWaConversations(): Promise<
   WaConversationSummaryView[]
 > {
   const rows = await db.query.waConversations.findMany({
     with: {
       customer: true,
+      labels: {
+        with: { label: true },
+      },
       messages: {
         orderBy: [desc(waMessages.id)],
         limit: 1,
       },
     },
-    orderBy: [desc(waConversations.lastMessageAt), desc(waConversations.id)],
+    orderBy: [
+      desc(waConversations.isPinned),
+      desc(waConversations.lastMessageAt),
+      desc(waConversations.id),
+    ],
   });
 
   return rows.map((row) => ({
@@ -96,6 +225,15 @@ export async function listWaConversations(): Promise<
     humanTakeoverUntil: row.humanTakeoverUntil
       ? row.humanTakeoverUntil.toISOString()
       : null,
+    isPinned: row.isPinned,
+    isMarkedUnread: row.isMarkedUnread,
+    adminNotes: row.adminNotes ?? null,
+    labels: row.labels.map((item) => ({
+      id: item.label.id,
+      name: item.label.name,
+      slug: item.label.slug,
+      colorTone: item.label.colorTone,
+    })),
     lastMessageAt: row.lastMessageAt.toISOString(),
     unreadCount: row.unreadCount,
     lastMessagePreview: row.messages[0]?.body ?? null,
@@ -112,6 +250,9 @@ export async function getWaConversationDetail(
     where: eq(waConversations.id, id),
     with: {
       customer: true,
+      labels: {
+        with: { label: true },
+      },
       messages: {
         orderBy: [asc(waMessages.id)],
       },
@@ -122,10 +263,10 @@ export async function getWaConversationDetail(
     throw new Error("Percakapan WhatsApp tidak ditemukan.");
   }
 
-  if (markAsRead && row.unreadCount > 0) {
+  if (markAsRead && (row.unreadCount > 0 || row.isMarkedUnread)) {
     await db
       .update(waConversations)
-      .set({ unreadCount: 0, updatedAt: new Date() })
+      .set({ unreadCount: 0, isMarkedUnread: false, updatedAt: new Date() })
       .where(eq(waConversations.id, id));
   }
 
@@ -137,6 +278,8 @@ export async function getWaConversationDetail(
         limit: 10,
       })
     : [];
+
+  const messageMap = new Map(row.messages.map((msg) => [msg.id, msg]));
 
   return {
     conversation: {
@@ -150,23 +293,57 @@ export async function getWaConversationDetail(
       humanTakeoverUntil: row.humanTakeoverUntil
         ? row.humanTakeoverUntil.toISOString()
         : null,
+      isPinned: row.isPinned,
+      isMarkedUnread: markAsRead ? false : row.isMarkedUnread,
+      adminNotes: row.adminNotes ?? null,
+      labels: row.labels.map((item) => ({
+        id: item.label.id,
+        name: item.label.name,
+        slug: item.label.slug,
+        colorTone: item.label.colorTone,
+      })),
       lastMessageAt: row.lastMessageAt.toISOString(),
       unreadCount: markAsRead ? 0 : row.unreadCount,
       lastMessagePreview:
         row.messages[row.messages.length - 1]?.body ?? null,
     },
-    messages: row.messages.map((msg) => ({
-      id: msg.id,
-      conversationId: msg.conversationId,
-      direction: msg.direction,
-      senderType: msg.senderType,
-      messageType: msg.messageType,
-      body: msg.body,
-      mediaUrl: msg.mediaUrl,
-      deliveryStatus: msg.deliveryStatus,
-      errorMessage: msg.errorMessage,
-      createdAt: msg.createdAt.toISOString(),
-    })),
+    messages: row.messages.map((msg) => {
+      const parent = msg.replyToMessageId
+        ? messageMap.get(msg.replyToMessageId)
+        : undefined;
+      return {
+        id: msg.id,
+        conversationId: msg.conversationId,
+        externalId: msg.externalId ?? null,
+        replyToMessageId: msg.replyToMessageId ?? null,
+        replyTo: parent
+          ? {
+              id: parent.id,
+              senderType: parent.senderType,
+              body: parent.body,
+            }
+          : null,
+        direction: msg.direction,
+        senderType: msg.senderType,
+        messageType: msg.messageType,
+        body: msg.body,
+        mediaUrl: msg.mediaUrl,
+        isStarred: msg.isStarred,
+        deliveryStatus: msg.deliveryStatus,
+        errorMessage: msg.errorMessage,
+        createdAt: msg.createdAt.toISOString(),
+      };
+    }),
+    customerProfile: row.customer
+      ? {
+          id: row.customer.id,
+          fullNameKtp: row.customer.fullNameKtp,
+          phone: row.customer.phone,
+          email: row.customer.email,
+          address: row.customer.address,
+          status: row.customer.status,
+        }
+      : null,
     customerOrders: customerOrders.map((order) => ({
       id: order.id,
       bookingCode: order.bookingCode,
@@ -181,7 +358,18 @@ export async function setConversationMode(
   conversationId: number,
   mode: "ai_auto" | "human_takeover"
 ): Promise<void> {
-  const id = assertPositiveInt(conversationId, "ID percakapan");
+  await updateConversationMeta({ conversationId, mode });
+}
+
+export async function updateConversationMeta(input: {
+  conversationId: number;
+  mode?: "ai_auto" | "human_takeover";
+  isPinned?: boolean;
+  isMarkedUnread?: boolean;
+  adminNotes?: string | null;
+  labelIds?: number[];
+}): Promise<void> {
+  const id = assertPositiveInt(input.conversationId, "ID percakapan");
   const [existing] = await db
     .select({ id: waConversations.id })
     .from(waConversations)
@@ -192,14 +380,96 @@ export async function setConversationMode(
     throw new Error("Percakapan WhatsApp tidak ditemukan.");
   }
 
+  const now = new Date();
+  const patch: Partial<typeof waConversations.$inferInsert> = {
+    updatedAt: now,
+  };
+
+  if (input.mode !== undefined) {
+    patch.mode = input.mode;
+    patch.humanTakeoverUntil = null;
+  }
+  if (input.isPinned !== undefined) {
+    patch.isPinned = input.isPinned;
+  }
+  if (input.isMarkedUnread !== undefined) {
+    patch.isMarkedUnread = input.isMarkedUnread;
+    if (!input.isMarkedUnread) {
+      patch.unreadCount = 0;
+    }
+  }
+  if (input.adminNotes !== undefined) {
+    const trimmed = input.adminNotes?.trim() ?? "";
+    patch.adminNotes = trimmed.length > 0 ? trimmed : null;
+  }
+
   await db
     .update(waConversations)
-    .set({
-      mode,
-      humanTakeoverUntil: null,
-      updatedAt: new Date(),
-    })
+    .set(patch)
     .where(eq(waConversations.id, id));
+
+  if (input.labelIds !== undefined) {
+    const uniqueIds = Array.from(
+      new Set(
+        input.labelIds.map((lblId) => assertPositiveInt(lblId, "ID label"))
+      )
+    );
+
+    if (uniqueIds.length > 0) {
+      const validRows = await db
+        .select({ id: waLabels.id })
+        .from(waLabels)
+        .where(inArray(waLabels.id, uniqueIds));
+
+      if (validRows.length !== uniqueIds.length) {
+        throw new Error("Salah satu label yang dipilih tidak ditemukan.");
+      }
+    }
+
+    await db
+      .delete(waConversationLabels)
+      .where(eq(waConversationLabels.conversationId, id));
+
+    if (uniqueIds.length > 0) {
+      await db.insert(waConversationLabels).values(
+        uniqueIds.map((labelId) => ({
+          conversationId: id,
+          labelId,
+          createdAt: now,
+        }))
+      );
+    }
+  }
+}
+
+export async function toggleMessageStar(
+  messageId: number,
+  isStarred: boolean
+): Promise<{ id: number; conversationId: number; isStarred: boolean }> {
+  const id = assertPositiveInt(messageId, "ID pesan");
+  const [existing] = await db
+    .select({
+      id: waMessages.id,
+      conversationId: waMessages.conversationId,
+    })
+    .from(waMessages)
+    .where(eq(waMessages.id, id))
+    .limit(1);
+
+  if (!existing) {
+    throw new Error("Pesan WhatsApp tidak ditemukan.");
+  }
+
+  await db
+    .update(waMessages)
+    .set({ isStarred })
+    .where(eq(waMessages.id, id));
+
+  return {
+    id: existing.id,
+    conversationId: existing.conversationId,
+    isStarred,
+  };
 }
 
 async function findLatestUnpaidOrderForConversation(conv: {
@@ -386,6 +656,7 @@ async function findLatestOrderForConversation(conv: {
 export async function sendAdminChatMessage(input: {
   conversationId: number;
   text: string;
+  replyToMessageId?: number | null;
   requestOrigin?: string | null;
 }): Promise<WaMessageView> {
   const conversationId = assertPositiveInt(
@@ -402,6 +673,38 @@ export async function sendAdminChatMessage(input: {
 
   if (!conv) {
     throw new Error("Percakapan WhatsApp tidak ditemukan.");
+  }
+
+  let replyTarget: {
+    id: number;
+    externalId: string | null;
+    direction: "inbound" | "outbound";
+    senderType: "customer" | "ai" | "admin" | "system";
+    body: string;
+  } | null = null;
+
+  if (input.replyToMessageId) {
+    const targetId = assertPositiveInt(input.replyToMessageId, "ID pesan kutipan");
+    const [found] = await db
+      .select({
+        id: waMessages.id,
+        externalId: waMessages.externalId,
+        direction: waMessages.direction,
+        senderType: waMessages.senderType,
+        body: waMessages.body,
+      })
+      .from(waMessages)
+      .where(
+        and(
+          eq(waMessages.id, targetId),
+          eq(waMessages.conversationId, conversationId)
+        )
+      )
+      .limit(1);
+    if (!found) {
+      throw new Error("Pesan yang akan dibalas tidak ditemukan.");
+    }
+    replyTarget = found;
   }
 
   let outgoingText = text;
@@ -422,6 +725,7 @@ export async function sendAdminChatMessage(input: {
     .values({
       conversationId,
       externalId: null,
+      replyToMessageId: replyTarget?.id ?? null,
       direction: "outbound",
       senderType: "admin",
       messageType: "text",
@@ -434,7 +738,17 @@ export async function sendAdminChatMessage(input: {
     .$returningId();
 
   try {
-    const sent = await sendWaTextMessage({ target: conv.waJid, text: outgoingText });
+    const sent = await sendWaTextMessage({
+      target: conv.waJid,
+      text: outgoingText,
+      quoted: replyTarget?.externalId
+        ? {
+            externalId: replyTarget.externalId,
+            fromMe: replyTarget.direction === "outbound",
+            body: replyTarget.body,
+          }
+        : null,
+    });
     await Promise.all([
       db
         .update(waMessages)
@@ -449,6 +763,7 @@ export async function sendAdminChatMessage(input: {
         .set({
           mode: "human_takeover",
           humanTakeoverUntil: null,
+          isMarkedUnread: false,
           lastMessageAt: now,
           unreadCount: 0,
           updatedAt: now,
@@ -459,11 +774,21 @@ export async function sendAdminChatMessage(input: {
     return {
       id: inserted.id,
       conversationId,
+      externalId: sent.externalId,
+      replyToMessageId: replyTarget?.id ?? null,
+      replyTo: replyTarget
+        ? {
+            id: replyTarget.id,
+            senderType: replyTarget.senderType,
+            body: replyTarget.body,
+          }
+        : null,
       direction: "outbound",
       senderType: "admin",
       messageType: "text",
       body: outgoingText,
       mediaUrl: null,
+      isStarred: false,
       deliveryStatus: "sent",
       errorMessage: null,
       createdAt: now.toISOString(),
@@ -600,6 +925,7 @@ export async function handleInboundWaWebhook(input: {
   body: string;
   pushName?: string | null;
   externalId?: string | null;
+  quotedExternalId?: string | null;
   fromMe?: boolean;
   requestOrigin?: string | null;
 }): Promise<{
@@ -658,6 +984,21 @@ export async function handleInboundWaWebhook(input: {
     conv = loaded;
   }
 
+  let resolvedReplyToId: number | null = null;
+  if (input.quotedExternalId) {
+    const [quotedRow] = await db
+      .select({ id: waMessages.id })
+      .from(waMessages)
+      .where(
+        and(
+          eq(waMessages.conversationId, conv.id),
+          eq(waMessages.externalId, input.quotedExternalId)
+        )
+      )
+      .limit(1);
+    resolvedReplyToId = quotedRow?.id ?? null;
+  }
+
   if (input.fromMe) {
     const validateCmd = parseAdminValidateCommand(body);
     if (validateCmd.isValidateCommand) {
@@ -707,6 +1048,7 @@ export async function handleInboundWaWebhook(input: {
       db.insert(waMessages).values({
         conversationId: conv.id,
         externalId: input.externalId ?? null,
+        replyToMessageId: resolvedReplyToId,
         direction: "outbound",
         senderType: "admin",
         messageType: "text",
@@ -741,6 +1083,7 @@ export async function handleInboundWaWebhook(input: {
     db.insert(waMessages).values({
       conversationId: conv.id,
       externalId: input.externalId ?? null,
+      replyToMessageId: resolvedReplyToId,
       direction: "inbound",
       senderType: "customer",
       messageType: "text",

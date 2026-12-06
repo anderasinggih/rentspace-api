@@ -93,11 +93,20 @@ export async function getWaBotStatus(): Promise<WaBotStatusView> {
 export async function sendWaTextMessage(input: {
   target: string;
   text: string;
+  quoted?: {
+    externalId: string;
+    fromMe: boolean;
+    body: string;
+  } | null;
 }): Promise<{ externalId: string | null }> {
   const jid = phone08ToWaJid(input.target);
+  const body: Record<string, unknown> = { jid, text: input.text };
+  if (input.quoted?.externalId) {
+    body.quoted = input.quoted;
+  }
   const data = await callGateway<{ externalId?: string | null }>("/send-text", {
     method: "POST",
-    body: { jid, text: input.text },
+    body,
   });
   return { externalId: data.externalId ?? null };
 }

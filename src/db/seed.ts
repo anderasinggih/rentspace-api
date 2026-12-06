@@ -628,6 +628,25 @@ async function runSeed() {
     });
   }
 
+  const starterWaLabels = [
+    { name: "Prospek", slug: "prospek", colorTone: "blue" },
+    { name: "Booking Aktif", slug: "booking-aktif", colorTone: "emerald" },
+    { name: "Pelanggan Tetap", slug: "pelanggan-tetap", colorTone: "amber" },
+    { name: "Butuh Follow-Up", slug: "butuh-follow-up", colorTone: "rose" },
+  ];
+
+  for (const lbl of starterWaLabels) {
+    await db
+      .insert(schema.waLabels)
+      .values({ ...lbl, createdAt: now })
+      .onDuplicateKeyUpdate({
+        set: {
+          name: lbl.name,
+          colorTone: lbl.colorTone,
+        },
+      });
+  }
+
   await connection.end();
   console.log("Seed RentalPlus selesai.");
 }

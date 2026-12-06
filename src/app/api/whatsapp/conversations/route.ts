@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireApiAdmin } from "@/lib/api-auth";
-import { listWaConversations } from "@/services/whatsapp.service";
+import {
+  listWaConversations,
+  listWaLabels,
+} from "@/services/whatsapp.service";
 
 export async function GET() {
   const { errorResponse } = await requireApiAdmin();
@@ -8,6 +11,9 @@ export async function GET() {
     return errorResponse;
   }
 
-  const conversations = await listWaConversations();
-  return NextResponse.json({ conversations });
+  const [conversations, labels] = await Promise.all([
+    listWaConversations(),
+    listWaLabels(),
+  ]);
+  return NextResponse.json({ conversations, labels });
 }

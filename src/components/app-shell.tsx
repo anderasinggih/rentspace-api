@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import {
   Button,
   Menu,
@@ -64,6 +64,22 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
+  const [hideMobileNav, setHideMobileNav] = useState(false);
+
+  useEffect(() => {
+    if (!fullViewport) {
+      return;
+    }
+    function handleChatThread(event: Event) {
+      const customEvent = event as CustomEvent<{ open?: boolean }>;
+      setHideMobileNav(Boolean(customEvent.detail?.open));
+    }
+    window.addEventListener("rp:chat-thread", handleChatThread);
+    return () => {
+      window.removeEventListener("rp:chat-thread", handleChatThread);
+      setHideMobileNav(false);
+    };
+  }, [fullViewport]);
 
   const isSecondaryActive = SECONDARY_ITEMS.some((item) => {
     const base = item.href.startsWith("/settings") ? "/settings" : item.href;
@@ -100,7 +116,9 @@ export function AppShell({
       <main
         className={
           fullViewport
-            ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden pb-16 sm:pb-[4.5rem] print:pb-0"
+            ? hideMobileNav
+              ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden pb-0 md:pb-[4.5rem] print:pb-0"
+              : "flex min-h-0 w-full flex-1 flex-col overflow-hidden pb-16 sm:pb-[4.5rem] print:pb-0"
             : "mx-auto w-full max-w-6xl flex-1 px-3 pt-4 pb-24 sm:px-5 sm:pt-5 sm:pb-28 lg:px-6 print:px-0 print:pt-0 print:pb-0"
         }
       >
@@ -122,7 +140,13 @@ export function AppShell({
         {children}
       </main>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-3 sm:px-3 sm:pb-4 print:hidden">
+      <div
+        className={
+          fullViewport && hideMobileNav
+            ? "pointer-events-none fixed inset-x-0 bottom-0 z-40 hidden justify-center px-2 pb-3 sm:px-3 sm:pb-4 md:flex print:hidden"
+            : "pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-3 sm:px-3 sm:pb-4 print:hidden"
+        }
+      >
         <nav
           aria-label="Navigasi utama RentalPlus"
           className="pointer-events-auto rp-chrome-glass flex max-w-full items-center gap-0.5 rounded-full border border-zinc-200/90 p-1 shadow-lg dark:border-zinc-700/70 sm:gap-1 sm:p-1.5"
