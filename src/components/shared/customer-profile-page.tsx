@@ -19,6 +19,7 @@ import {
   Search,
   Star,
   Tag,
+  Type,
   UserCheck,
   UserPlus,
 } from "lucide-react";
@@ -32,14 +33,23 @@ import {
 } from "@/components/chat/chat-label-utils";
 import { ChatImageLightbox } from "@/components/chat/chat-media-content";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import type { ChatFontSize } from "@/services/admin-preference.service";
 import type { CustomerFullProfileView } from "@/services/customer-profile.service";
 import { CustomerAvatar } from "./customer-avatar";
 
 interface CustomerProfilePageProps {
   initialProfile: CustomerFullProfileView;
+  initialChatFontSize: ChatFontSize;
   backHref: string;
   backLabel: string;
 }
+
+const CHAT_FONT_SIZE_CHOICES: Array<{ id: ChatFontSize; label: string }> = [
+  { id: "xs", label: "Kecil" },
+  { id: "sm", label: "Standar" },
+  { id: "md", label: "Besar" },
+  { id: "lg", label: "Ekstra" },
+];
 
 type SectionTab = "orders" | "media" | "starred";
 type MediaSubTab = "visual" | "audio" | "document" | "links";
@@ -73,10 +83,14 @@ function formatSenderName(senderType: string, contactName: string): string {
 
 export function CustomerProfilePage({
   initialProfile,
+  initialChatFontSize,
   backHref,
   backLabel,
 }: CustomerProfilePageProps) {
   const [profile, setProfile] = useState(initialProfile);
+  const [chatFontSize, setChatFontSize] =
+    useState<ChatFontSize>(initialChatFontSize);
+  const [savingFontSize, setSavingFontSize] = useState(false);
   const [activeTab, setActiveTab] = useState<SectionTab>("orders");
   const [mediaSubTab, setMediaSubTab] = useState<MediaSubTab>("visual");
   const [orderSearch, setOrderSearch] = useState("");
@@ -815,6 +829,68 @@ export function CustomerProfilePage({
                       "Belum ada catatan internal."}
                   </p>
                 )}
+              </div>
+
+              <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                    <Type className="h-3.5 w-3.5 text-zinc-500" />
+                    <span>Ukuran Teks Chat</span>
+                  </p>
+                  <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                    Akun ini
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {CHAT_FONT_SIZE_CHOICES.map((opt) => {
+                    const active = chatFontSize === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={savingFontSize}
+                        onClick={() => {
+                          setChatFontSize(opt.id);
+                          setSavingFontSize(true);
+                          setFeedback(null);
+                          void fetch("/api/admin/preferences", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ chatFontSize: opt.id }),
+                          })
+                            .then(async (res) => {
+                              if (!res.ok) {
+                                const payload = (await res
+                                  .json()
+                                  .catch(() => ({}))) as { error?: string };
+                                setFeedback({
+                                  type: "error",
+                                  text:
+                                    payload.error ??
+                                    "Gagal menyimpan ukuran teks chat.",
+                                });
+                                return;
+                              }
+                              setFeedback({
+                                type: "ok",
+                                text: `Ukuran teks chat diatur ke ${opt.label}.`,
+                              });
+                            })
+                            .finally(() => {
+                              setSavingFontSize(false);
+                            });
+                        }}
+                        className={
+                          active
+                            ? "cursor-pointer rounded-xl bg-zinc-900 px-2 py-2 text-[11px] font-semibold text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
+                            : "cursor-pointer rounded-xl border border-zinc-200 px-2 py-2 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </>
           )}

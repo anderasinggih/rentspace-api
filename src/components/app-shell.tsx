@@ -143,13 +143,13 @@ export function AppShell({
       <div
         className={
           fullViewport && hideMobileNav
-            ? "rp-safe-bottom-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 hidden justify-center px-3.5 sm:px-4 md:flex print:hidden"
-            : "rp-safe-bottom-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3.5 sm:px-4 print:hidden"
+            ? "rp-safe-bottom-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 hidden justify-center px-3 sm:px-4 md:flex print:hidden"
+            : "rp-safe-bottom-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 sm:px-4 print:hidden"
         }
       >
         <nav
           aria-label="Navigasi utama RentalPlus"
-          className="pointer-events-auto rp-chrome-glass grid w-full max-w-[400px] grid-cols-5 items-center gap-1 rounded-[28px] border border-zinc-200/90 p-1.5 shadow-lg dark:border-zinc-700/70 sm:flex sm:w-auto sm:max-w-none sm:gap-1 sm:rounded-full sm:p-1.5"
+          className="pointer-events-auto rp-chrome-glass grid w-full max-w-[400px] grid-cols-5 items-center gap-1 rounded-[32px] border border-zinc-200/90 p-1.5 shadow-lg dark:border-zinc-700/70 sm:flex sm:w-auto sm:max-w-none sm:gap-1 sm:rounded-full sm:p-1.5"
         >
           {PRIMARY_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -160,8 +160,8 @@ export function AppShell({
                 href={tab.href}
                 className={
                   active
-                    ? "flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[22px] bg-zinc-900 px-1 text-[10px] font-semibold leading-none text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950 sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
-                    : "flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[22px] px-1 text-[10px] font-medium leading-none text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
+                    ? "flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[26px] bg-zinc-900 px-1 text-[10px] font-semibold leading-none text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950 sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
+                    : "flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[26px] px-1 text-[10px] font-medium leading-none text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
                 }
               >
                 <Icon className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" />
@@ -175,8 +175,8 @@ export function AppShell({
               aria-label="Menu modul lainnya"
               className={
                 isSecondaryActive
-                  ? "flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[22px] bg-zinc-900 px-1 text-[10px] font-semibold leading-none text-white transition-colors focus:outline-none dark:bg-zinc-100 dark:text-zinc-950 sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
-                  : "flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[22px] px-1 text-[10px] font-medium leading-none text-zinc-600 transition-colors data-[hovered]:bg-zinc-200/70 data-[hovered]:text-zinc-950 focus:outline-none dark:text-zinc-300 dark:data-[hovered]:bg-zinc-800/80 dark:data-[hovered]:text-white sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
+                  ? "flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[26px] bg-zinc-900 px-1 text-[10px] font-semibold leading-none text-white transition-colors focus:outline-none dark:bg-zinc-100 dark:text-zinc-950 sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
+                  : "flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[26px] px-1 text-[10px] font-medium leading-none text-zinc-600 transition-colors data-[hovered]:bg-zinc-200/70 data-[hovered]:text-zinc-950 focus:outline-none dark:text-zinc-300 dark:data-[hovered]:bg-zinc-800/80 dark:data-[hovered]:text-white sm:h-auto sm:min-w-16 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
               }
             >
               <LayoutGrid className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" />

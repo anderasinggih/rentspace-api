@@ -21,7 +21,6 @@ import {
   StickyNote,
   Tag,
   Trash2,
-  Type,
   UserCheck,
   UserRound,
   Video,
@@ -175,8 +174,6 @@ export function ChatWorkspace({
   const [botStatus, setBotStatus] = useState(initialBotStatus);
   const [conversations, setConversations] = useState(initialConversations);
   const [labels, setLabels] = useState(initialLabels);
-  const [chatFontSize, setChatFontSize] =
-    useState<ChatFontSize>(initialChatFontSize);
   const [selectedId, setSelectedId] = useState<number | null>(
     initialDetail?.conversation.id ?? initialConversations[0]?.id ?? null
   );
@@ -442,32 +439,6 @@ export function ChatWorkspace({
     } finally {
       setTogglingMode(false);
     }
-  }
-
-  async function handleChangeChatFontSize(nextSize: ChatFontSize) {
-    setChatFontSize(nextSize);
-    const response = await fetch("/api/admin/preferences", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chatFontSize: nextSize }),
-    });
-    if (!response.ok) {
-      const payload = (await response.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      setNotice({
-        type: "error",
-        text: payload.error ?? "Gagal menyimpan ukuran chat.",
-      });
-      return;
-    }
-    const label =
-      CHAT_FONT_SIZE_OPTIONS.find((item) => item.id === nextSize)?.label ??
-      nextSize;
-    setNotice({
-      type: "ok",
-      text: `Ukuran teks chat diatur ke ${label} (tersimpan untuk akun ini).`,
-    });
   }
 
   async function handleToggleStar(msg: WaMessageView) {
@@ -825,7 +796,7 @@ export function ChatWorkspace({
     : 0;
 
   const activeFontPreset =
-    CHAT_FONT_SIZE_OPTIONS.find((item) => item.id === chatFontSize) ??
+    CHAT_FONT_SIZE_OPTIONS.find((item) => item.id === initialChatFontSize) ??
     CHAT_FONT_SIZE_OPTIONS[1];
 
   const canSendCurrent = Boolean(pendingFile || draftText.trim());
@@ -880,47 +851,6 @@ export function ChatWorkspace({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              <MenuTrigger>
-                <Button
-                  aria-label="Atur ukuran teks chat"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-zinc-200 text-zinc-700 hover:bg-zinc-100 focus:outline-none dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
-                >
-                  <Type className="h-3.5 w-3.5" />
-                </Button>
-                <Popover
-                  placement="bottom end"
-                  offset={8}
-                  className="z-50 w-44 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e]"
-                >
-                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-                    Ukuran Chat (Akun Ini)
-                  </p>
-                  <Menu
-                    onAction={(key) => {
-                      void handleChangeChatFontSize(String(key) as ChatFontSize);
-                    }}
-                    className="outline-none"
-                  >
-                    {CHAT_FONT_SIZE_OPTIONS.map((opt) => (
-                      <MenuItem
-                        key={opt.id}
-                        id={opt.id}
-                        className={
-                          chatFontSize === opt.id
-                            ? "flex cursor-pointer items-center justify-between rounded-xl bg-zinc-100 px-3 py-2 text-xs font-semibold text-[#007aff] outline-none dark:bg-zinc-800 dark:text-[#0a84ff]"
-                            : "flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
-                        }
-                      >
-                        <span>{opt.label}</span>
-                        {chatFontSize === opt.id && (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        )}
-                      </MenuItem>
-                    ))}
-                  </Menu>
-                </Popover>
-              </MenuTrigger>
-
               <Button
                 type="button"
                 onPress={() => setLabelsSheetOpen(true)}
@@ -1271,10 +1201,6 @@ export function ChatWorkspace({
                                 setMobileShowThread(false);
                               }
                             });
-                          } else if (action.startsWith("font:")) {
-                            void handleChangeChatFontSize(
-                              action.slice(5) as ChatFontSize
-                            );
                           }
                         }}
                         className="outline-none"
@@ -1350,27 +1276,6 @@ export function ChatWorkspace({
                           <MailWarning className="h-3.5 w-3.5 shrink-0" />
                           <span>Tandai Belum Dibaca</span>
                         </MenuItem>
-
-                        <Separator className="my-1 h-px bg-zinc-200 dark:bg-zinc-800" />
-                        {CHAT_FONT_SIZE_OPTIONS.map((opt) => (
-                          <MenuItem
-                            key={`font:${opt.id}`}
-                            id={`font:${opt.id}`}
-                            className={
-                              chatFontSize === opt.id
-                                ? "flex cursor-pointer items-center justify-between rounded-xl bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-[#007aff] outline-none dark:bg-zinc-800 dark:text-[#0a84ff]"
-                                : "flex cursor-pointer items-center justify-between rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-700 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-300 dark:data-[focused]:bg-zinc-800"
-                            }
-                          >
-                            <span className="inline-flex items-center gap-2">
-                              <Type className="h-3 w-3 shrink-0" />
-                              <span>Teks {opt.label}</span>
-                            </span>
-                            {chatFontSize === opt.id && (
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                            )}
-                          </MenuItem>
-                        ))}
                       </Menu>
                     </Popover>
                   </MenuTrigger>

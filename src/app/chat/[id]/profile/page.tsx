@@ -3,6 +3,7 @@ import { AppShell } from "@/components/app-shell";
 import { CustomerProfilePage } from "@/components/shared/customer-profile-page";
 import { requireAdminSession } from "@/lib/auth";
 import { resolveInitialTheme } from "@/lib/theme";
+import { getAdminChatFontSize } from "@/services/admin-preference.service";
 import { getCustomerFullProfile } from "@/services/customer-profile.service";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,8 @@ export default async function ChatProfilePage({
     notFound();
   }
 
+  const initialChatFontSize = await getAdminChatFontSize(session.userId);
+
   const title =
     profile.customer?.fullNameKtp ??
     profile.conversation?.displayName ??
@@ -47,6 +50,7 @@ export default async function ChatProfilePage({
     >
       <CustomerProfilePage
         initialProfile={profile}
+        initialChatFontSize={initialChatFontSize}
         backHref={`/chat?conversationId=${conversationId}`}
         backLabel="Kembali ke Chat"
       />
