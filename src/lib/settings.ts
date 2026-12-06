@@ -100,14 +100,7 @@ export const SETTING_CATALOG: SettingDefinition[] = [
   {
     settingKey: "booking_code_prefix",
     settingGroup: "transaction",
-    label: "Prefix Kode Booking",
-    valueType: "string",
-    isEncrypted: false,
-  },
-  {
-    settingKey: "invoice_number_prefix",
-    settingGroup: "transaction",
-    label: "Prefix Nomor Invoice",
+    label: "Prefix Kode Booking & Invoice",
     valueType: "string",
     isEncrypted: false,
   },

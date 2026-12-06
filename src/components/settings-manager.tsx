@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "react-aria-components";
 import type { SettingItemView } from "@/lib/settings";
 
 interface PaymentMethodRow {
@@ -32,7 +31,6 @@ export function SettingsManager({
   initialSettings,
   initialMethods,
 }: SettingsManagerProps) {
-  const router = useRouter();
   const [settings, setSettings] = useState(initialSettings);
   const [draftValues, setDraftValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -129,67 +127,33 @@ export function SettingsManager({
     }
   }
 
-  async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/login");
-    router.refresh();
-  }
-
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-8 space-y-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-100">
-            Pengaturan RentalPlus
-          </h1>
-          <p className="mt-1 text-xs text-zinc-400">
-            Atur profil usaha, toleransi denda, pengingat WhatsApp, metode pembayaran, dan model AI.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/"
-            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
-          >
-            Beranda
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
-          >
-            Keluar
-          </button>
-        </div>
-      </header>
-
+    <div className="space-y-8">
       {error && (
-        <p className="rounded-xl border border-red-900 bg-red-950/60 px-4 py-2.5 text-xs text-red-300">
+        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
           {error}
         </p>
       )}
       {feedback && (
-        <p className="rounded-xl border border-emerald-900 bg-emerald-950/50 px-4 py-2.5 text-xs text-emerald-300">
+        <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
           {feedback}
         </p>
       )}
 
       {Object.entries(grouped).map(([groupKey, items]) => (
-        <section key={groupKey} className="space-y-3">
-          <h2 className="text-sm font-semibold text-zinc-200">
+        <section key={groupKey} className="space-y-2.5">
+          <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             {GROUP_LABELS[groupKey] ?? groupKey}
           </h2>
-          <div className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900">
+          <div className="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e]">
             {items.map((item) => (
               <div
                 key={item.settingKey}
                 className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 sm:w-64">
-                  <p className="text-sm font-medium text-zinc-100">
-                    {item.label}
-                  </p>
-                  <p className="text-xs font-mono text-zinc-500">
+                  <p className="text-sm font-medium">{item.label}</p>
+                  <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
                     {item.settingKey}
                   </p>
                 </div>
@@ -204,7 +168,7 @@ export function SettingsManager({
                           [item.settingKey]: event.target.value,
                         }))
                       }
-                      className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-zinc-500 focus:outline-none"
+                      className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black dark:focus:border-[#0a84ff]"
                     />
                   ) : (
                     <input
@@ -216,17 +180,17 @@ export function SettingsManager({
                           [item.settingKey]: event.target.value,
                         }))
                       }
-                      className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-zinc-500 focus:outline-none"
+                      className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black dark:focus:border-[#0a84ff]"
                     />
                   )}
-                  <button
+                  <Button
                     type="button"
-                    disabled={savingKey === item.settingKey}
-                    onClick={() => handleSaveSetting(item)}
-                    className="shrink-0 rounded-xl bg-zinc-100 px-3.5 py-2 text-xs font-medium text-zinc-950 hover:bg-zinc-200 disabled:opacity-50"
+                    isDisabled={savingKey === item.settingKey}
+                    onPress={() => handleSaveSetting(item)}
+                    className="shrink-0 cursor-pointer rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white transition-opacity data-[hovered]:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff] focus:outline-none"
                   >
                     {savingKey === item.settingKey ? "Menyimpan..." : "Simpan"}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -234,19 +198,21 @@ export function SettingsManager({
         </section>
       ))}
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-zinc-200">
+      <section className="space-y-2.5">
+        <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           Metode Pembayaran
         </h2>
-        <div className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900">
+        <div className="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e]">
           {methods.map((method) => (
             <div
               key={method.id}
               className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center"
             >
               <div className="sm:w-48">
-                <p className="text-sm font-medium text-zinc-100">{method.name}</p>
-                <p className="text-xs font-mono text-zinc-500">{method.code}</p>
+                <p className="text-sm font-medium">{method.name}</p>
+                <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                  {method.code}
+                </p>
               </div>
               <input
                 type="text"
@@ -260,9 +226,9 @@ export function SettingsManager({
                     )
                   )
                 }
-                className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-zinc-500 focus:outline-none"
+                className="flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-sm focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black dark:focus:border-[#0a84ff]"
               />
-              <label className="flex items-center gap-2 text-xs text-zinc-300">
+              <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
                 <input
                   type="checkbox"
                   checked={method.isActive}
@@ -278,18 +244,18 @@ export function SettingsManager({
                 />
                 Aktif
               </label>
-              <button
+              <Button
                 type="button"
-                disabled={savingMethodId === method.id}
-                onClick={() => handleSaveMethod(method)}
-                className="shrink-0 rounded-xl bg-zinc-100 px-3.5 py-2 text-xs font-medium text-zinc-950 hover:bg-zinc-200 disabled:opacity-50"
+                isDisabled={savingMethodId === method.id}
+                onPress={() => handleSaveMethod(method)}
+                className="shrink-0 cursor-pointer rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white transition-opacity data-[hovered]:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff] focus:outline-none"
               >
                 {savingMethodId === method.id ? "Menyimpan..." : "Simpan"}
-              </button>
+              </Button>
             </div>
           ))}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

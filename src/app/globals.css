@@ -1,26 +1,48 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --rp-bg: #f5f5f7;
+  --rp-surface: #ffffff;
+  --rp-surface-muted: #f2f2f7;
+  --rp-border: #d1d1d6;
+  --rp-text: #1c1c1e;
+  --rp-text-muted: #636366;
+  --rp-accent: #007aff;
+  --rp-chrome: rgba(255, 255, 255, 0.82);
+}
+
+.dark {
+  --rp-bg: #000000;
+  --rp-surface: #1c1c1e;
+  --rp-surface-muted: #2c2c2e;
+  --rp-border: #2c2c2e;
+  --rp-text: #f5f5f7;
+  --rp-text-muted: #98989d;
+  --rp-accent: #0a84ff;
+  --rp-chrome: rgba(28, 28, 30, 0.82);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--rp-bg);
+  --color-foreground: var(--rp-text);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background-color: var(--rp-bg);
+  color: var(--rp-text);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-chrome-glass {
+  background-color: var(--rp-chrome);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }

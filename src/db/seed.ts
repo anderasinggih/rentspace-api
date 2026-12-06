@@ -108,15 +108,8 @@ async function runSeed() {
     {
       settingKey: "booking_code_prefix",
       settingGroup: "transaction",
-      label: "Prefix Kode Booking",
+      label: "Prefix Kode Booking & Invoice",
       value: "RP",
-      valueType: "string",
-    },
-    {
-      settingKey: "invoice_number_prefix",
-      settingGroup: "transaction",
-      label: "Prefix Nomor Invoice",
-      value: "INV-RP",
       valueType: "string",
     },
     {

@@ -8,6 +8,7 @@ export async function proxy(request: NextRequest) {
 
   if (
     PUBLIC_PATHS.has(pathname) ||
+    pathname === "/api/theme" ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/wa/") ||
     pathname.startsWith("/api/cron/")
