@@ -19,8 +19,8 @@ export default async function SettingsAiPage() {
 
   return (
     <AppShell
-      title="Pengaturan — AI & Tampilan"
-      subtitle="Model Gemini AI manual, 10 API Key failover terenkripsi, dan tema aplikasi."
+      title="Pengaturan"
+      subtitle="Model Gemini, 10 API Key, & tema."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

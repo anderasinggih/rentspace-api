@@ -55,8 +55,8 @@ export default async function OrderInvoicePage({
 
   return (
     <AppShell
-      title={data ? `Invoice ${data.order.bookingCode}` : "Invoice Transaksi"}
-      subtitle="Rincian tagihan, QRIS Dinamis sesuai nominal order, dan siap cetak."
+      title={data ? `Invoice ${data.order.bookingCode}` : "Invoice"}
+      subtitle="Rincian tagihan & QRIS Dinamis."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

@@ -89,25 +89,27 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black">
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-32 sm:px-6 print:px-0 print:pt-0 print:pb-0">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-2 print:hidden">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-3 pt-4 pb-24 sm:px-5 sm:pt-5 sm:pb-28 lg:px-6 print:px-0 print:pt-0 print:pb-0">
+        <div className="mb-4 flex items-end justify-between gap-2 sm:mb-5 print:hidden">
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
+              {title}
+            </h1>
+            <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400 sm:text-xs">
               {subtitle}
             </p>
           </div>
-          <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-500">
+          <span className="hidden shrink-0 font-mono text-[11px] text-zinc-500 sm:inline">
             {adminName}
           </span>
         </div>
         {children}
       </main>
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-4 print:hidden">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-3 sm:px-3 sm:pb-4 print:hidden">
         <nav
           aria-label="Navigasi utama RentalPlus"
-          className="pointer-events-auto rp-chrome-glass flex items-center gap-1 rounded-full border border-zinc-200/90 p-1.5 shadow-lg dark:border-zinc-700/70"
+          className="pointer-events-auto rp-chrome-glass flex max-w-full items-center gap-0.5 rounded-full border border-zinc-200/90 p-1 shadow-lg dark:border-zinc-700/70 sm:gap-1 sm:p-1.5"
         >
           {PRIMARY_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -118,11 +120,11 @@ export function AppShell({
                 href={tab.href}
                 className={
                   active
-                    ? "flex min-w-16 flex-col items-center justify-center gap-0.5 rounded-full bg-zinc-900 px-3 py-2 text-[11px] font-semibold text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950 sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs"
-                    : "flex min-w-16 flex-col items-center justify-center gap-0.5 rounded-full px-3 py-2 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs"
+                    ? "flex min-w-14 flex-col items-center justify-center gap-0.5 rounded-full bg-zinc-900 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950 sm:min-w-16 sm:flex-row sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs"
+                    : "flex min-w-14 flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 text-[10px] font-medium text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white sm:min-w-16 sm:flex-row sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs"
                 }
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 <span>{tab.label}</span>
               </Link>
             );
@@ -133,11 +135,11 @@ export function AppShell({
               aria-label="Menu modul lainnya"
               className={
                 isSecondaryActive
-                  ? "flex min-w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full bg-zinc-900 px-3 py-2 text-[11px] font-semibold text-white transition-colors focus:outline-none dark:bg-zinc-100 dark:text-zinc-950 sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs"
-                  : "flex min-w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-3 py-2 text-[11px] font-medium text-zinc-600 transition-colors data-[hovered]:bg-zinc-200/70 data-[hovered]:text-zinc-950 focus:outline-none dark:text-zinc-300 dark:data-[hovered]:bg-zinc-800/80 dark:data-[hovered]:text-white sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs"
+                  ? "flex min-w-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full bg-zinc-900 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors focus:outline-none dark:bg-zinc-100 dark:text-zinc-950 sm:min-w-16 sm:flex-row sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs"
+                  : "flex min-w-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 text-[10px] font-medium text-zinc-600 transition-colors data-[hovered]:bg-zinc-200/70 data-[hovered]:text-zinc-950 focus:outline-none dark:text-zinc-300 dark:data-[hovered]:bg-zinc-800/80 dark:data-[hovered]:text-white sm:min-w-16 sm:flex-row sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs"
               }
             >
-              <LayoutGrid className="h-4 w-4 shrink-0" />
+              <LayoutGrid className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
               <span>Menu</span>
             </Button>
             <Popover

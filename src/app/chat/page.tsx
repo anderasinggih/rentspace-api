@@ -24,8 +24,8 @@ export default async function ChatPage() {
 
   return (
     <AppShell
-      title="Live Chat WhatsApp"
-      subtitle="Balas pelanggan langsung dari web, kirim invoice + QRIS Dinamis, atau kelola mode Gemini AI."
+      title="Live Chat"
+      subtitle="Chat WA, mode AI, & kirim QRIS."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

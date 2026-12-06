@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   Bot,
   FileText,
   QrCode,
@@ -43,6 +44,7 @@ export function ChatWorkspace({
   const [selectedId, setSelectedId] = useState<number | null>(
     initialDetail?.conversation.id ?? initialConversations[0]?.id ?? null
   );
+  const [mobileShowThread, setMobileShowThread] = useState(false);
   const [detail, setDetail] = useState<WaConversationDetailView | null>(
     initialDetail
   );
@@ -61,6 +63,7 @@ export function ChatWorkspace({
 
   async function selectConversation(conversationId: number) {
     setSelectedId(conversationId);
+    setMobileShowThread(true);
     const response = await fetch(
       `/api/whatsapp/conversations/${conversationId}`,
       { cache: "no-store" }
@@ -275,48 +278,54 @@ export function ChatWorkspace({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex items-center gap-2.5 text-xs">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 text-xs">
           {botStatus.status === "open" ? (
-            <Wifi className="h-4 w-4 text-emerald-500" />
+            <Wifi className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
           ) : (
-            <WifiOff className="h-4 w-4 text-amber-500" />
+            <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-500" />
           )}
-          <span className="font-medium">
+          <span className="truncate font-medium">
             {botStatus.status === "open"
-              ? `WhatsApp Terhubung (${botStatus.phone ?? "Aktif"})`
+              ? `WA Aktif (${botStatus.phone ?? "Online"})`
               : botStatus.status === "connecting"
-                ? "Menunggu Scan QR WhatsApp Bot"
-                : "WhatsApp Bot Belum Terhubung"}
+                ? "Menunggu Scan QR"
+                : "Bot Offline"}
           </span>
         </div>
 
         <Button
           type="button"
           onPress={() => setConnectionSheetOpen(true)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
         >
           <QrCode className="h-3.5 w-3.5" />
-          <span>Koneksi & QR Bot</span>
+          <span>Koneksi QR</span>
         </Button>
       </div>
 
-      <div className="grid min-h-[540px] grid-cols-1 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e] lg:grid-cols-12">
-        <aside className="flex flex-col border-b border-zinc-200 dark:border-zinc-800 lg:col-span-4 lg:border-r lg:border-b-0">
-          <div className="border-b border-zinc-200 p-3 dark:border-zinc-800">
-            <div className="flex items-center gap-2 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 dark:border-zinc-700 dark:bg-black">
+      <div className="grid min-h-[480px] grid-cols-1 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl md:grid-cols-12">
+        <aside
+          className={
+            mobileShowThread
+              ? "hidden flex-col border-zinc-200 dark:border-zinc-800 md:col-span-4 md:flex md:border-r"
+              : "flex flex-col border-zinc-200 dark:border-zinc-800 md:col-span-4 md:border-r"
+          }
+        >
+          <div className="border-b border-zinc-200 p-2.5 dark:border-zinc-800">
+            <div className="flex items-center gap-2 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 dark:border-zinc-700 dark:bg-black">
               <Search className="h-3.5 w-3.5 text-zinc-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Cari nama atau nomor 08..."
+                placeholder="Cari chat..."
                 className="w-full bg-transparent text-xs focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="max-h-[480px] flex-1 divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-800">
+          <div className="max-h-[460px] flex-1 divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-800">
             {filteredConversations.map((conv) => {
               const active = conv.id === selectedId;
               return (
@@ -328,8 +337,8 @@ export function ChatWorkspace({
                   }}
                   className={
                     active
-                      ? "w-full cursor-pointer bg-zinc-100 px-4 py-3.5 text-left dark:bg-zinc-800/80"
-                      : "w-full cursor-pointer px-4 py-3.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+                      ? "w-full cursor-pointer bg-zinc-100 px-3 py-2.5 text-left dark:bg-zinc-800/80"
+                      : "w-full cursor-pointer px-3 py-2.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
                   }
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -340,15 +349,15 @@ export function ChatWorkspace({
                       {conv.mode === "ai_auto" ? "AI" : "Admin"}
                     </span>
                   </div>
-                  <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
                     {conv.phone}
                   </p>
-                  <div className="mt-1 flex items-center justify-between gap-2">
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
                     <p className="truncate text-[11px] text-zinc-600 dark:text-zinc-300">
                       {conv.lastMessagePreview ?? "Belum ada pesan"}
                     </p>
                     {conv.unreadCount > 0 && (
-                      <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#007aff] px-1.5 text-[10px] font-semibold text-white dark:bg-[#0a84ff]">
+                      <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#007aff] px-1 text-[10px] font-semibold text-white dark:bg-[#0a84ff]">
                         {conv.unreadCount}
                       </span>
                     )}
@@ -359,28 +368,44 @@ export function ChatWorkspace({
 
             {filteredConversations.length === 0 && (
               <p className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                Belum ada percakapan WhatsApp masuk.
+                Belum ada chat masuk.
               </p>
             )}
           </div>
         </aside>
 
-        <section className="flex flex-col lg:col-span-8">
+        <section
+          className={
+            mobileShowThread
+              ? "flex flex-col md:col-span-8"
+              : "hidden flex-col md:col-span-8 md:flex"
+          }
+        >
           {detail ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
-                <div>
-                  <p className="text-sm font-semibold">
-                    {detail.conversation.customerName ??
-                      detail.conversation.displayName ??
-                      detail.conversation.phone}
-                  </p>
-                  <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {detail.conversation.phone}
-                  </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-800 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    onPress={() => setMobileShowThread(false)}
+                    aria-label="Kembali ke daftar chat"
+                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-300 dark:border-zinc-700 md:hidden"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold sm:text-sm">
+                      {detail.conversation.customerName ??
+                        detail.conversation.displayName ??
+                        detail.conversation.phone}
+                    </p>
+                    <p className="truncate font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                      {detail.conversation.phone}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {detail.customerOrders.length > 0 && (
                     <Button
                       type="button"
@@ -388,10 +413,10 @@ export function ChatWorkspace({
                         setSelectedOrderId(String(detail.customerOrders[0].id));
                         setInvoiceSheetOpen(true);
                       }}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 py-1.5 text-[11px] font-medium dark:border-zinc-700 sm:text-xs"
                     >
                       <FileText className="h-3.5 w-3.5" />
-                      <span>Kirim Invoice & QRIS</span>
+                      <span>Invoice</span>
                     </Button>
                   )}
 
@@ -402,10 +427,10 @@ export function ChatWorkspace({
                       onPress={() => {
                         void handleToggleMode("human_takeover");
                       }}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 py-1.5 text-[11px] font-medium dark:border-zinc-700 sm:text-xs"
                     >
                       <UserCheck className="h-3.5 w-3.5" />
-                      <span>Ambil Alih Admin</span>
+                      <span>Ambil Alih</span>
                     </Button>
                   ) : (
                     <Button
@@ -414,16 +439,16 @@ export function ChatWorkspace({
                       onPress={() => {
                         void handleToggleMode("ai_auto");
                       }}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-2.5 py-1.5 text-[11px] font-medium text-white dark:bg-[#0a84ff] sm:text-xs"
                     >
                       <Bot className="h-3.5 w-3.5" />
-                      <span>Aktifkan AI Auto</span>
+                      <span>AI Auto</span>
                     </Button>
                   )}
                 </div>
               </div>
 
-              <div className="max-h-[420px] flex-1 space-y-3 overflow-y-auto bg-[#f5f5f7] p-5 dark:bg-black">
+              <div className="max-h-[420px] flex-1 space-y-2.5 overflow-y-auto bg-[#f5f5f7] p-3 dark:bg-black sm:p-4">
                 {detail.messages.map((msg) => {
                   const isOutbound = msg.direction === "outbound";
                   return (
@@ -431,23 +456,23 @@ export function ChatWorkspace({
                       key={msg.id}
                       className={
                         isOutbound
-                          ? "ml-auto max-w-lg rounded-2xl bg-[#007aff] px-4 py-2.5 text-xs text-white dark:bg-[#0a84ff]"
-                          : "mr-auto max-w-lg rounded-2xl border border-zinc-200 bg-white px-4 py-2.5 text-xs text-zinc-900 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100"
+                          ? "ml-auto max-w-[85%] rounded-2xl bg-[#007aff] px-3 py-2 text-xs text-white dark:bg-[#0a84ff] sm:max-w-md"
+                          : "mr-auto max-w-[85%] rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100 sm:max-w-md"
                       }
                     >
                       {isOutbound && SENDER_BADGE[msg.senderType] && (
-                        <p className="mb-1 text-[10px] font-semibold opacity-80">
+                        <p className="mb-0.5 text-[10px] font-semibold opacity-80">
                           {SENDER_BADGE[msg.senderType]}
                         </p>
                       )}
                       <p className="whitespace-pre-wrap leading-relaxed">
                         {msg.body}
                       </p>
-                      <div className="mt-1.5 flex items-center justify-end gap-2 text-[10px] opacity-75">
+                      <div className="mt-1 flex items-center justify-end gap-2 text-[10px] opacity-75">
                         <span>{formatDateTimeId(msg.createdAt)}</span>
                         {isOutbound && msg.deliveryStatus === "failed" && (
                           <span className="font-semibold text-red-200">
-                            Gagal kirim
+                            Gagal
                           </span>
                         )}
                       </div>
@@ -458,33 +483,32 @@ export function ChatWorkspace({
 
               <form
                 onSubmit={handleSendMessage}
-                className="flex gap-2 border-t border-zinc-200 p-3.5 dark:border-zinc-800"
+                className="flex gap-2 border-t border-zinc-200 p-2.5 dark:border-zinc-800 sm:p-3"
               >
                 <input
                   type="text"
                   required
                   value={draftText}
                   onChange={(event) => setDraftText(event.target.value)}
-                  placeholder="Tulis balasan manual (otomatis mengaktifkan mode Ambil Alih Admin)..."
-                  className="flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2.5 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black"
+                  placeholder="Tulis balasan..."
+                  className="flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black"
                 />
                 <Button
                   type="submit"
                   isDisabled={sending}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2.5 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  <span>{sending ? "Mengirim..." : "Kirim"}</span>
+                  <span className="hidden sm:inline">
+                    {sending ? "..." : "Kirim"}
+                  </span>
                 </Button>
               </form>
             </>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
               <p className="font-medium text-zinc-800 dark:text-zinc-200">
-                Pilih percakapan WhatsApp di sebelah kiri
-              </p>
-              <p className="mt-1 max-w-sm">
-                Pesan masuk dari pelanggan melalui service wa-bot otomatis muncul di sini lengkap dengan balasan Gemini AI.
+                Pilih percakapan di sebelah kiri
               </p>
             </div>
           )}

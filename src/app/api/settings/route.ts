@@ -80,12 +80,18 @@ export async function PUT(request: NextRequest) {
       for (const entry of body.entries) {
         const record = entry as Record<string, unknown>;
         const key = assertNonEmpty(record.settingKey, "Kunci pengaturan");
-        const val = assertNonEmpty(record.value, "Nilai pengaturan");
+        const val =
+          key === "public_app_url"
+            ? String(record.value ?? "").trim()
+            : assertNonEmpty(record.value, "Nilai pengaturan");
         await saveOneSetting(key, val);
       }
     } else {
       const settingKey = assertNonEmpty(body.settingKey, "Kunci pengaturan");
-      const rawValue = assertNonEmpty(body.value, "Nilai pengaturan");
+      const rawValue =
+        settingKey === "public_app_url"
+          ? String(body.value ?? "").trim()
+          : assertNonEmpty(body.value, "Nilai pengaturan");
       await saveOneSetting(settingKey, rawValue);
     }
 

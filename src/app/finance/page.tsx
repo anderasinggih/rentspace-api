@@ -15,8 +15,8 @@ export default async function FinancePage() {
 
   return (
     <AppShell
-      title="Keuangan Cabang"
-      subtitle="Buku kas otomatis dari pembayaran order, pencatatan biaya operasional, dan ekspor CSV."
+      title="Keuangan"
+      subtitle="Buku kas cabang & ekspor CSV."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

@@ -174,10 +174,10 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
         </p>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <label className="text-[11px] text-zinc-500 dark:text-zinc-400">
+      <div className="flex flex-wrap items-end justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
+          <div className="col-span-2 space-y-1 sm:col-span-1">
+            <label className="text-[10px] text-zinc-500 dark:text-zinc-400">
               Cabang
             </label>
             <select
@@ -187,7 +187,7 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
                 setBranchFilter(next);
                 void applyFilter(next, startDateFilter, endDateFilter);
               }}
-              className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
             >
               <option value="all">Semua Cabang</option>
               {data.branches.map((branch) => (
@@ -199,26 +199,26 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Dari Tanggal
+            <label className="text-[10px] text-zinc-500 dark:text-zinc-400">
+              Dari
             </label>
             <input
               type="date"
               value={startDateFilter}
               onChange={(event) => setStartDateFilter(event.target.value)}
-              className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Sampai Tanggal
+            <label className="text-[10px] text-zinc-500 dark:text-zinc-400">
+              Sampai
             </label>
             <input
               type="date"
               value={endDateFilter}
               onChange={(event) => setEndDateFilter(event.target.value)}
-              className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
             />
           </div>
 
@@ -228,54 +228,54 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
             onPress={() => {
               void applyFilter();
             }}
-            className="cursor-pointer rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium dark:border-zinc-700"
+            className="col-span-2 cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700 sm:col-span-1"
           >
-            {loadingFilter ? "Memuat..." : "Terapkan"}
+            {loadingFilter ? "..." : "Filter"}
           </Button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
           <a
             href={`/api/finance/export${buildFilterQuery()}`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Ekspor CSV</span>
+            <span>CSV</span>
           </a>
 
           <Button
             type="button"
             onPress={() => setSheetOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
           >
-            <Plus className="h-4 w-4" />
-            <span>Catat Kas Manual</span>
+            <Plus className="h-3.5 w-3.5" />
+            <span>Catat Kas</span>
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Total Pemasukan
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Pemasukan
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+          <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-xl">
             {formatRupiah(data.totals.income)}
           </p>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Total Pengeluaran
+        <div className="rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Pengeluaran
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tabular-nums text-red-600 dark:text-red-400">
+          <p className="mt-1 text-lg font-semibold tabular-nums text-red-600 dark:text-red-400 sm:text-xl">
             {formatRupiah(data.totals.expense)}
           </p>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Arus Kas Bersih
+        <div className="rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Saldo Bersih
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tabular-nums">
+          <p className="mt-1 text-lg font-semibold tabular-nums sm:text-xl">
             {formatRupiah(data.totals.net)}
           </p>
         </div>

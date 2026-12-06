@@ -33,8 +33,8 @@ export default async function OrdersPage() {
 
   return (
     <AppShell
-      title="Transaksi & Order"
-      subtitle="Buat order, edit jadwal & unit, kelola snapshot voucher, dan audit perubahan."
+      title="Transaksi"
+      subtitle="Daftar order, edit jadwal, dan invoice."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

@@ -6,8 +6,8 @@ export default function SettingsGeneralPage() {
   return (
     <SettingsGroupPage
       group="general"
-      title="Pengaturan — Profil & Sapaan"
-      subtitle="Identitas usaha, kontak admin, zona waktu, dan sapaan WhatsApp otomatis."
+      title="Pengaturan"
+      subtitle="Profil usaha, link publik, & sapaan WA."
     />
   );
 }

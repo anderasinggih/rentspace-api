@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const SETTINGS_TABS = [
-  { href: "/settings/general", label: "Profil & Sapaan" },
-  { href: "/settings/rental", label: "Aturan Sewa & Kode" },
+  { href: "/settings/general", label: "Profil" },
+  { href: "/settings/rental", label: "Aturan Sewa" },
   { href: "/settings/payments", label: "Pembayaran" },
-  { href: "/settings/reminders", label: "Pengingat WA" },
-  { href: "/settings/ai", label: "AI & Tampilan" },
+  { href: "/settings/reminders", label: "Pengingat" },
+  { href: "/settings/ai", label: "AI & Tema" },
 ] as const;
 
 export function SettingsTabsNav() {
@@ -17,7 +17,7 @@ export function SettingsTabsNav() {
   return (
     <nav
       aria-label="Kategori pengaturan"
-      className="mb-6 inline-flex flex-wrap gap-1 rounded-2xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e]"
+      className="mb-4 flex w-full gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:inline-flex sm:w-auto"
     >
       {SETTINGS_TABS.map((tab) => {
         const active = pathname === tab.href;
@@ -27,8 +27,8 @@ export function SettingsTabsNav() {
             href={tab.href}
             className={
               active
-                ? "rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
-                : "rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
+                ? "shrink-0 whitespace-nowrap rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-medium text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950 sm:text-xs"
+                : "shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white sm:text-xs"
             }
           >
             {tab.label}

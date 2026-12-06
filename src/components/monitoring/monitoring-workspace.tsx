@@ -239,7 +239,7 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Filter cabang monitoring"
@@ -252,7 +252,7 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
                     : Number(event.target.value),
               })
             }
-            className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs font-medium dark:border-zinc-700 dark:bg-black"
+            className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-black"
           >
             <option value="all">Semua Cabang</option>
             {data.branches.map((branch) => (
@@ -262,16 +262,16 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
             ))}
           </select>
 
-          <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-2 py-1 dark:border-zinc-700">
+          <div className="inline-flex items-center gap-0.5 rounded-xl border border-zinc-300 px-1.5 py-1 dark:border-zinc-700">
             <Button
               type="button"
               onPress={() => shiftWeek(-7)}
               aria-label="Minggu sebelumnya"
               className="cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-3.5 w-3.5" />
             </Button>
-            <span className="px-2 text-xs font-medium tabular-nums">
+            <span className="px-1.5 text-[11px] font-medium tabular-nums sm:text-xs">
               {timelineDays[0]?.shortLabel} — {timelineDays[6]?.shortLabel}
             </span>
             <Button
@@ -280,26 +280,26 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
               aria-label="Minggu berikutnya"
               className="cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-3.5 w-3.5" />
             </Button>
           </div>
           {loading && (
-            <span className="text-xs text-zinc-500">Memuat jadwal...</span>
+            <span className="text-[11px] text-zinc-500">Memuat...</span>
           )}
         </div>
 
         <Link
           href="/orders"
-          className="rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+          className="rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
         >
-          Kelola / Buat Order
+          Order Baru
         </Link>
       </div>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+      <section className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold capitalize">
-            Kalender Okupansi · {monthGrid.label}
+          <h2 className="text-xs font-semibold capitalize sm:text-sm">
+            Kalender · {monthGrid.label}
           </h2>
           <div className="flex items-center gap-1">
             <Button

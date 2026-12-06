@@ -6,8 +6,8 @@ export default function SettingsRemindersPage() {
   return (
     <SettingsGroupPage
       group="reminders"
-      title="Pengaturan — Pengingat WhatsApp"
-      subtitle="Jadwal pengingat sebelum selesai sewa, keterlambatan, dan template pesan."
+      title="Pengaturan"
+      subtitle="Jadwal & template pengingat WA."
     />
   );
 }

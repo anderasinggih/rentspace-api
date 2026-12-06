@@ -125,36 +125,36 @@ export default async function DashboardPage() {
   return (
     <AppShell
       title="Dashboard"
-      subtitle="Ringkasan eksekutif ketersediaan armada, cabang, transaksi, dan kas."
+      subtitle="Ringkasan armada, order, dan kas."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >
-      <div className="space-y-6">
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+      <div className="space-y-4">
+        <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
           {metrics.map((metric) => (
             <Link
               key={metric.label}
               href={metric.href}
-              className="rounded-2xl border border-zinc-200 bg-white p-4 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:hover:border-zinc-700"
+              className="rounded-xl border border-zinc-200 bg-white p-3 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:hover:border-zinc-700 sm:rounded-2xl sm:p-3.5"
             >
-              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 {metric.label}
               </p>
-              <p className="mt-2 truncate text-xl font-semibold tracking-tight tabular-nums">
+              <p className="mt-1 truncate text-base font-semibold tracking-tight tabular-nums sm:text-lg">
                 {metric.value}
               </p>
-              <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+              <p className="mt-0.5 truncate text-[10px] text-zinc-500 dark:text-zinc-400 sm:text-[11px]">
                 {metric.note}
               </p>
             </Link>
           ))}
         </section>
 
-        <section className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
-              <h2 className="text-sm font-semibold tracking-tight">
-                Cabang Terdaftar
+        <section className="grid gap-3 md:grid-cols-2 sm:gap-4">
+          <div className="rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+              <h2 className="text-xs font-semibold tracking-tight sm:text-sm">
+                Cabang
               </h2>
               <Link
                 href="/units"
@@ -163,19 +163,19 @@ export default async function DashboardPage() {
                 Kelola
               </Link>
             </div>
-            <ul className="mt-3 divide-y divide-zinc-200 text-xs dark:divide-zinc-800">
+            <ul className="mt-2 divide-y divide-zinc-200 text-xs dark:divide-zinc-800">
               {branchList.map((branch) => (
                 <li
                   key={branch.id}
-                  className="flex items-center justify-between py-2.5"
+                  className="flex items-center justify-between py-2"
                 >
-                  <div>
-                    <p className="font-medium">{branch.name}</p>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{branch.name}</p>
                     <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                       {branch.code} · {branch.phone}
                     </p>
                   </div>
-                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <span className="shrink-0 text-[11px] text-zinc-500 dark:text-zinc-400">
                     {branch.isActive ? "Aktif" : "Nonaktif"}
                   </span>
                 </li>
@@ -183,10 +183,10 @@ export default async function DashboardPage() {
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-3 dark:border-zinc-800">
-              <h2 className="text-sm font-semibold tracking-tight">
-                Voucher & Promo Aktif
+          <div className="rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+              <h2 className="text-xs font-semibold tracking-tight sm:text-sm">
+                Promo Aktif
               </h2>
               <Link
                 href="/promos"
@@ -195,19 +195,19 @@ export default async function DashboardPage() {
                 Kelola
               </Link>
             </div>
-            <ul className="mt-3 divide-y divide-zinc-200 text-xs dark:divide-zinc-800">
+            <ul className="mt-2 divide-y divide-zinc-200 text-xs dark:divide-zinc-800">
               {activePromos.map((promo) => (
                 <li
                   key={promo.id}
-                  className="flex items-center justify-between py-2.5"
+                  className="flex items-center justify-between py-2"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-mono font-semibold">{promo.code}</p>
-                    <p className="text-zinc-500 dark:text-zinc-400">
+                    <p className="truncate text-zinc-500 dark:text-zinc-400">
                       {promo.name}
                     </p>
                   </div>
-                  <span className="tabular-nums text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <span className="shrink-0 tabular-nums text-[11px] text-zinc-500 dark:text-zinc-400">
                     {promo.usageCount}
                     {promo.usageLimit !== null ? ` / ${promo.usageLimit}` : ""} pakai
                   </span>

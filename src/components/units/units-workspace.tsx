@@ -46,32 +46,32 @@ export function UnitsWorkspace({ initialData }: UnitsWorkspaceProps) {
         </p>
       )}
 
-      <Tabs defaultSelectedKey="inventory" className="space-y-5">
+      <Tabs defaultSelectedKey="inventory" className="space-y-4">
         <TabList
           aria-label="Manajemen unit dan cabang"
-          className="inline-flex flex-wrap gap-1 rounded-2xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e]"
+          className="flex w-full gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:inline-flex sm:w-auto"
         >
           <Tab
             id="inventory"
-            className="cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950 sm:text-xs"
           >
-            Unit Fisik ({data.units.length})
+            Unit ({data.units.length})
           </Tab>
           <Tab
             id="models"
-            className="cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950 sm:text-xs"
           >
-            Model & Harga ({data.models.length})
+            Model & Tarif ({data.models.length})
           </Tab>
           <Tab
             id="branches"
-            className="cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950 sm:text-xs"
           >
-            Cabang & Lokasi ({data.branches.length})
+            Cabang ({data.branches.length})
           </Tab>
           <Tab
             id="maintenances"
-            className="cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950 sm:text-xs"
           >
             Maintenance ({data.maintenances.length})
           </Tab>

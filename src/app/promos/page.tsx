@@ -15,8 +15,8 @@ export default async function PromosPage() {
 
   return (
     <AppShell
-      title="Promo & Voucher"
-      subtitle="Aturan voucher relasional dengan penguncian snapshot per transaksi."
+      title="Promo"
+      subtitle="Kode voucher & aturan diskon."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

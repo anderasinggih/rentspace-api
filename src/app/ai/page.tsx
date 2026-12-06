@@ -20,8 +20,8 @@ export default async function AiPage() {
 
   return (
     <AppShell
-      title="Gemini AI & Knowledge .md"
-      subtitle="Kelola dokumen rules Markdown (import/export), uji respons AI, dan pantau failover 10 kunci API."
+      title="Gemini AI"
+      subtitle="Rules .md, uji AI, dan log 10 kunci."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

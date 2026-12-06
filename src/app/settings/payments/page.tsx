@@ -26,8 +26,8 @@ export default async function SettingsPaymentsPage() {
 
   return (
     <AppShell
-      title="Pengaturan — Pembayaran"
-      subtitle="Kelola metode pembayaran aktif, rekening transfer, dan sumber QRIS Statis."
+      title="Pengaturan"
+      subtitle="Metode bayar & QRIS Statis."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

@@ -15,8 +15,8 @@ export default async function MonitoringPage() {
 
   return (
     <AppShell
-      title="Monitoring Operasional"
-      subtitle="Kalender okupansi, timeline unit per cabang, dan proses validasi karyawan."
+      title="Monitoring"
+      subtitle="Kalender jadwal unit & validasi order."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

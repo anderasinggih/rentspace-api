@@ -15,8 +15,8 @@ export default async function CustomersPage() {
 
   return (
     <AppShell
-      title="CRM Penyewa"
-      subtitle="Data penyewa wajib KTP, alamat, email, dan nomor telepon 08..."
+      title="Penyewa"
+      subtitle="Data KTP, alamat, email, dan WA 08..."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

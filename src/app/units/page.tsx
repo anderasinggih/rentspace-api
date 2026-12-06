@@ -16,7 +16,7 @@ export default async function UnitsPage() {
   return (
     <AppShell
       title="Unit & Cabang"
-      subtitle="Kelola stok unit fisik, model, tarif durasi custom, lokasi cabang, dan maintenance."
+      subtitle="Stok unit, model, tarif, dan cabang."
       adminName={session.displayName}
       initialTheme={initialTheme}
     >

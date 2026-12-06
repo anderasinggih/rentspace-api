@@ -40,7 +40,7 @@ export function SettingsGroupForm({ items }: SettingsGroupFormProps) {
         return;
       }
 
-      setFeedback("Seluruh perubahan pada bagian ini berhasil disimpan.");
+      setFeedback("Perubahan disimpan.");
     } catch {
       setError("Gagal menghubungi server.");
     } finally {
@@ -61,22 +61,22 @@ export function SettingsGroupForm({ items }: SettingsGroupFormProps) {
         </p>
       )}
 
-      <div className="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+      <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl">
         {items.map((item) => {
           const val = draftValues[item.settingKey] ?? "";
           return (
             <div
               key={item.settingKey}
-              className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between"
+              className="flex flex-col gap-2 p-3.5 md:flex-row md:items-start md:justify-between md:gap-4 sm:p-4"
             >
-              <div className="sm:w-80">
-                <p className="text-sm font-medium">{item.label}</p>
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="md:w-72">
+                <p className="text-xs font-medium sm:text-sm">{item.label}</p>
+                <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                   {item.description}
                 </p>
               </div>
 
-              <div className="flex-1 sm:max-w-md">
+              <div className="flex-1 md:max-w-md">
                 {item.inputMode === "switch" ? (
                   <Switch
                     isSelected={val === "1"}
@@ -121,13 +121,13 @@ export function SettingsGroupForm({ items }: SettingsGroupFormProps) {
                         [item.settingKey]: event.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2.5 text-sm focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black dark:focus:border-[#0a84ff]"
+                    className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black dark:focus:border-[#0a84ff] sm:text-sm"
                   />
                 ) : (
                   <input
                     type={item.inputMode === "number" ? "number" : "text"}
                     min={item.inputMode === "number" ? 0 : undefined}
-                    required
+                    required={item.settingKey !== "public_app_url"}
                     value={val}
                     onChange={(event) =>
                       setDraftValues((prev) => ({
@@ -135,7 +135,7 @@ export function SettingsGroupForm({ items }: SettingsGroupFormProps) {
                         [item.settingKey]: event.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2.5 text-sm tabular-nums focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black dark:focus:border-[#0a84ff]"
+                    className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs tabular-nums focus:border-[#007aff] focus:outline-none dark:border-zinc-700 dark:bg-black dark:focus:border-[#0a84ff] sm:text-sm"
                   />
                 )}
               </div>
@@ -148,9 +148,9 @@ export function SettingsGroupForm({ items }: SettingsGroupFormProps) {
         <Button
           type="submit"
           isDisabled={saving}
-          className="cursor-pointer rounded-xl bg-[#007aff] px-5 py-2.5 text-sm font-medium text-white data-[hovered]:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff] focus:outline-none"
+          className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[hovered]:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff] focus:outline-none sm:text-sm"
         >
-          {saving ? "Menyimpan..." : "Simpan Pengaturan"}
+          {saving ? "Menyimpan..." : "Simpan"}
         </Button>
       </div>
     </form>

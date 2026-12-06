@@ -6,8 +6,8 @@ export default function SettingsRentalPage() {
   return (
     <SettingsGroupPage
       group="rental_rules"
-      title="Pengaturan — Aturan Sewa & Kode"
-      subtitle="Prefix kode booking/invoice, batas DP, toleransi keterlambatan, dan syarat sewa."
+      title="Pengaturan"
+      subtitle="Kode booking, DP, denda, & S&K."
     />
   );
 }
