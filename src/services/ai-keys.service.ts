@@ -10,6 +10,7 @@ export interface AiKeySlotView {
   maskedKey: string | null;
   isConfigured: boolean;
   isActive: boolean;
+  isInCooldown: boolean;
   cooldownUntil: string | null;
   lastError: string | null;
   lastUsedAt: string | null;
@@ -31,6 +32,7 @@ export async function listAiApiKeySlots(): Promise<AiKeySlotView[]> {
     .from(aiApiKeys)
     .orderBy(asc(aiApiKeys.slotOrder));
 
+  const nowMs = Date.now();
   const bySlot = new Map(rows.map((row) => [row.slotOrder, row]));
   const slots: AiKeySlotView[] = [];
 
@@ -43,6 +45,7 @@ export async function listAiApiKeySlots(): Promise<AiKeySlotView[]> {
         maskedKey: null,
         isConfigured: false,
         isActive: false,
+        isInCooldown: false,
         cooldownUntil: null,
         lastError: null,
         lastUsedAt: null,
@@ -62,6 +65,9 @@ export async function listAiApiKeySlots(): Promise<AiKeySlotView[]> {
         maskedKey: masked,
         isConfigured: true,
         isActive: existing.isActive,
+        isInCooldown: Boolean(
+          existing.cooldownUntil && existing.cooldownUntil.getTime() > nowMs
+        ),
         cooldownUntil: existing.cooldownUntil
           ? existing.cooldownUntil.toISOString()
           : null,
