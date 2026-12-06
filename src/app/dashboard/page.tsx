@@ -135,7 +135,7 @@ export default async function DashboardPage() {
             <Link
               key={metric.label}
               href={metric.href}
-              className="rounded-xl border border-zinc-200 bg-white p-3 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:hover:border-zinc-700 sm:rounded-2xl sm:p-3.5"
+              className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-3.5 transition-colors hover:border-zinc-300 last:col-span-2 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:hover:border-zinc-700 sm:last:col-span-1"
             >
               <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 {metric.label}

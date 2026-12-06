@@ -1574,7 +1574,7 @@ export function ChatWorkspace({
 
               <form
                 onSubmit={handleSendMessage}
-                className="border-t border-zinc-200 bg-white px-2.5 py-2 dark:border-zinc-800/80 dark:bg-black sm:px-5 sm:py-2.5"
+                className="rp-safe-chat-composer border-t border-zinc-200 bg-white px-2.5 pt-2 dark:border-zinc-800/80 dark:bg-black sm:px-5 sm:pt-2.5"
               >
                 <input
                   ref={mediaFileInputRef}
@@ -1774,7 +1774,7 @@ export function ChatWorkspace({
                           ? "Tambah keterangan (opsional)..."
                           : "Tulis pesan, paste gambar, atau /validate..."
                       }
-                      className={`flex-1 rounded-full border border-zinc-300 bg-[#f5f5f7] px-4 py-2 focus:border-[#007aff] focus:outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] ${activeFontPreset.inputClass}`}
+                      className={`min-w-0 flex-1 rounded-full border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 focus:border-[#007aff] focus:outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4 ${activeFontPreset.inputClass}`}
                     />
 
                     {canSendCurrent ? (

@@ -51,6 +51,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${theme} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] transition-colors">
+        <div aria-hidden="true" className="rp-safe-top-shield print:hidden" />
         <MobileZoomGuard />
         {children}
       </body>

@@ -239,8 +239,8 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-3.5">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <select
             aria-label="Filter cabang monitoring"
             value={data.selectedBranchId ? String(data.selectedBranchId) : "all"}
@@ -252,7 +252,7 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
                     : Number(event.target.value),
               })
             }
-            className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-black"
+            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs font-medium dark:border-zinc-700 dark:bg-black sm:w-auto sm:px-2.5 sm:py-1.5"
           >
             <option value="all">Semua Cabang</option>
             {data.branches.map((branch) => (
@@ -262,23 +262,23 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
             ))}
           </select>
 
-          <div className="inline-flex items-center gap-0.5 rounded-xl border border-zinc-300 px-1.5 py-1 dark:border-zinc-700">
+          <div className="flex w-full items-center justify-between gap-0.5 rounded-xl border border-zinc-300 px-1.5 py-1 dark:border-zinc-700 sm:inline-flex sm:w-auto">
             <Button
               type="button"
               onPress={() => shiftWeek(-7)}
               aria-label="Minggu sebelumnya"
-              className="cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="shrink-0 cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </Button>
-            <span className="px-1.5 text-[11px] font-medium tabular-nums sm:text-xs">
+            <span className="truncate px-1.5 text-[11px] font-medium tabular-nums sm:text-xs">
               {timelineDays[0]?.shortLabel} — {timelineDays[6]?.shortLabel}
             </span>
             <Button
               type="button"
               onPress={() => shiftWeek(7)}
               aria-label="Minggu berikutnya"
-              className="cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="shrink-0 cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </Button>
@@ -290,18 +290,18 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
 
         <Link
           href="/orders"
-          className="rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+          className="w-full rounded-xl bg-[#007aff] px-3.5 py-2 text-center text-xs font-medium text-white dark:bg-[#0a84ff] sm:w-auto sm:py-1.5"
         >
           Order Baru
         </Link>
       </div>
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold capitalize sm:text-sm">
+      <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="truncate text-xs font-semibold capitalize sm:text-sm">
             Kalender · {monthGrid.label}
           </h2>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <Button
               type="button"
               onPress={() => shiftMonth(-1)}
@@ -319,7 +319,7 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+        <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-zinc-500 dark:text-zinc-400 sm:gap-1.5 sm:text-[11px]">
           <span>Sen</span>
           <span>Sel</span>
           <span>Rab</span>
@@ -329,7 +329,7 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
           <span>Min</span>
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
           {monthGrid.cells.map((cell) => {
             const count = countOrdersOnDate(cell.dateKey);
             const isAnchor = cell.dateKey === data.anchorDate;
@@ -340,18 +340,19 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
                 onClick={() => void loadMonitoring({ anchorDate: cell.dateKey })}
                 className={
                   isAnchor
-                    ? "flex min-h-14 cursor-pointer flex-col items-start justify-between rounded-xl border border-[#007aff] bg-[#007aff]/10 p-2 text-left dark:border-[#0a84ff]"
+                    ? "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-lg border border-[#007aff] bg-[#007aff]/10 p-1.5 text-left dark:border-[#0a84ff] sm:min-h-14 sm:rounded-xl sm:p-2"
                     : cell.inMonth
-                      ? "flex min-h-14 cursor-pointer flex-col items-start justify-between rounded-xl border border-zinc-200 p-2 text-left hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800/70"
-                      : "flex min-h-14 cursor-pointer flex-col items-start justify-between rounded-xl border border-transparent p-2 text-left opacity-40"
+                      ? "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-lg border border-zinc-200 p-1.5 text-left hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800/70 sm:min-h-14 sm:rounded-xl sm:p-2"
+                      : "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-lg border border-transparent p-1.5 text-left opacity-40 sm:min-h-14 sm:rounded-xl sm:p-2"
                 }
               >
-                <span className="text-xs font-medium tabular-nums">
+                <span className="text-[11px] font-medium tabular-nums sm:text-xs">
                   {cell.dayNumber}
                 </span>
                 {count > 0 && (
-                  <span className="rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white dark:bg-zinc-100 dark:text-zinc-950">
-                    {count} sewa
+                  <span className="max-w-full truncate rounded bg-zinc-900 px-1 py-0.5 text-[9px] font-medium leading-none tabular-nums text-white dark:bg-zinc-100 dark:text-zinc-950 sm:px-1.5 sm:text-[10px]">
+                    {count}
+                    <span className="hidden sm:inline"> sewa</span>
                   </span>
                 )}
               </button>
@@ -360,12 +361,13 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 overflow-x-auto dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <h2 className="text-sm font-semibold">
-          Timeline Armada (7 Hari Mulai {data.anchorDate}) — Klik Jadwal untuk Proses
+      <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:space-y-4 sm:p-5">
+        <h2 className="text-xs font-semibold sm:text-sm">
+          Timeline Armada (7 Hari Mulai {data.anchorDate})
         </h2>
 
-        <div className="min-w-[680px] space-y-2">
+        <div className="overflow-x-auto pb-1">
+          <div className="min-w-[680px] space-y-2">
           <div className="grid grid-cols-12 gap-2 border-b border-zinc-200 pb-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <div className="col-span-3">Unit</div>
             <div className="col-span-9 grid grid-cols-7 gap-1 text-center">
@@ -444,11 +446,12 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
               </div>
             );
           })}
+          </div>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <h2 className="text-sm font-semibold">
+      <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-5">
+        <h2 className="text-xs font-semibold sm:text-sm">
           Antrian Proses Operasional ({data.orders.length})
         </h2>
         <div className="divide-y divide-zinc-200 dark:divide-zinc-800">

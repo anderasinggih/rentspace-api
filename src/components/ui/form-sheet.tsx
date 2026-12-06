@@ -37,7 +37,7 @@ export function FormSheet({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <Modal
-        className={`w-full ${widthClass} max-h-[90vh] overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-4 shadow-2xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-5`}
+        className={`rp-safe-bottom-sheet w-full ${widthClass} max-h-[88dvh] overflow-y-auto rounded-t-[28px] border border-zinc-200 bg-white p-4 shadow-2xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:max-h-[90vh] sm:rounded-2xl sm:p-5`}
       >
         <Dialog className="outline-none space-y-4">
           {({ close }) => (
