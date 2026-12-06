@@ -11,6 +11,8 @@
   --rp-text-muted: #636366;
   --rp-accent: #007aff;
   --rp-chrome: rgba(255, 255, 255, 0.82);
+  --rp-scroll-thumb: rgba(60, 60, 67, 0.22);
+  --rp-scroll-thumb-hover: rgba(60, 60, 67, 0.38);
 }
 
 .dark {
@@ -22,6 +24,8 @@
   --rp-text-muted: #98989d;
   --rp-accent: #0a84ff;
   --rp-chrome: rgba(28, 28, 30, 0.82);
+  --rp-scroll-thumb: rgba(235, 235, 245, 0.18);
+  --rp-scroll-thumb-hover: rgba(235, 235, 245, 0.34);
 }
 
 @theme inline {
@@ -29,6 +33,33 @@
   --color-foreground: var(--rp-text);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rp-scroll-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--rp-scroll-thumb);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--rp-scroll-thumb-hover);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 body {

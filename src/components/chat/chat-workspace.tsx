@@ -1399,7 +1399,7 @@ export function ChatWorkspace({
 
               <div
                 ref={threadScrollRef}
-                className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4"
+                className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-5 sm:py-4"
               >
                 {loadingThread ? (
                   <div className="flex h-full items-center justify-center text-xs text-zinc-500">
@@ -1412,7 +1412,7 @@ export function ChatWorkspace({
                       : "Belum ada pesan."}
                   </div>
                 ) : (
-                  <div className="mx-auto flex max-w-4xl flex-col gap-2">
+                  <div className="flex w-full flex-col gap-2">
                     {visibleMessages.map((msg) => {
                       const isOutbound = msg.direction === "outbound";
                       return (
@@ -1583,7 +1583,7 @@ export function ChatWorkspace({
                 />
 
                 {replyTarget && (
-                  <div className="mx-auto mb-2 flex max-w-4xl items-center justify-between gap-2 rounded-xl border-l-2 border-[#007aff] bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-[#0a84ff] dark:bg-[#1c1c1e]">
+                  <div className="mb-2 flex w-full items-center justify-between gap-2 rounded-xl border-l-2 border-[#007aff] bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-[#0a84ff] dark:bg-[#1c1c1e]">
                     <div className="min-w-0">
                       <p className="text-[11px] font-semibold text-[#007aff] dark:text-[#0a84ff]">
                         Membalas{" "}
@@ -1610,7 +1610,7 @@ export function ChatWorkspace({
                 )}
 
                 {pendingFile && (
-                  <div className="mx-auto mb-2 flex max-w-4xl items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-[#f5f5f7] p-2 text-xs dark:border-zinc-800 dark:bg-[#1c1c1e]">
+                  <div className="mb-2 flex w-full items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-[#f5f5f7] p-2 text-xs dark:border-zinc-800 dark:bg-[#1c1c1e]">
                     <div className="flex min-w-0 items-center gap-2.5">
                       {pendingPreviewUrl ? (
                         <Image
@@ -1653,7 +1653,7 @@ export function ChatWorkspace({
                 )}
 
                 {isRecordingVn ? (
-                  <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5">
+                  <div className="flex w-full items-center justify-between gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5">
                     <button
                       type="button"
                       onClick={() => handleStopVoiceNote(false)}
@@ -1680,7 +1680,7 @@ export function ChatWorkspace({
                     </button>
                   </div>
                 ) : (
-                  <div className="mx-auto flex max-w-4xl items-center gap-1.5 sm:gap-2">
+                  <div className="flex w-full items-center gap-1.5 sm:gap-2">
                     <MenuTrigger>
                       <Button
                         aria-label="Lampirkan foto, video, atau dokumen"
