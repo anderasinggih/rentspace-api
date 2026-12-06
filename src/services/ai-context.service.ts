@@ -16,6 +16,7 @@ import {
   buildPublicInvoicePath,
   createInvoiceShareToken,
 } from "@/lib/invoice-token";
+import { extractFirstName } from "@/lib/whatsapp-format";
 
 export async function buildLiveRentalContextMarkdown(): Promise<{
   businessName: string;
@@ -157,6 +158,7 @@ export async function buildCustomerLiveOrdersMarkdown(
     .select({
       customerId: waConversations.customerId,
       phone: waConversations.phone,
+      displayName: waConversations.displayName,
     })
     .from(waConversations)
     .where(eq(waConversations.id, conversationId))
@@ -166,23 +168,38 @@ export async function buildCustomerLiveOrdersMarkdown(
     return null;
   }
 
-  let customerId = conv.customerId;
-  if (!customerId) {
+  let customer: typeof customers.$inferSelect | null = null;
+  if (conv.customerId) {
     const [matched] = await db
-      .select({ id: customers.id })
+      .select()
+      .from(customers)
+      .where(eq(customers.id, conv.customerId))
+      .limit(1);
+    customer = matched ?? null;
+  }
+  if (!customer) {
+    const [matched] = await db
+      .select()
       .from(customers)
       .where(eq(customers.phone, conv.phone))
       .limit(1);
-    customerId = matched?.id ?? null;
+    customer = matched ?? null;
   }
 
-  if (!customerId) {
-    return "- Pelanggan ini belum memiliki pesanan tercatat di database.";
+  if (!customer) {
+    const fallbackFirst = extractFirstName(conv.displayName);
+    return [
+      "### Profil Penyewa",
+      `- Status CRM: Belum terdaftar${fallbackFirst ? ` (nama profil WA: ${fallbackFirst})` : ""}`,
+      "",
+      "### Daftar Pesanan Milik Nomor Ini",
+      "- Belum ada pesanan tercatat untuk nomor WhatsApp ini.",
+    ].join("\n");
   }
 
   const [orderRows, [urlSetting]] = await Promise.all([
     db.query.orders.findMany({
-      where: eq(orders.customerId, customerId),
+      where: eq(orders.customerId, customer.id),
       with: {
         status: true,
         branch: { with: { location: true } },
@@ -198,8 +215,21 @@ export async function buildCustomerLiveOrdersMarkdown(
       .limit(1),
   ]);
 
+  const firstName = extractFirstName(customer.fullNameKtp) ?? customer.fullNameKtp;
+  const profileLines = [
+    "### Profil Penyewa (CRM)",
+    `- Panggilan (nama depan): kak ${firstName}`,
+    `- Nama Lengkap KTP: ${customer.fullNameKtp}`,
+    `- No HP Terdaftar: ${customer.phone}`,
+    `- Email: ${customer.email}`,
+    `- Alamat: ${customer.address}`,
+    "",
+    "### Daftar Pesanan Milik Nomor Ini",
+  ];
+
   if (orderRows.length === 0) {
-    return "- Pelanggan ini belum memiliki pesanan tercatat di database.";
+    profileLines.push("- Belum ada pesanan tercatat untuk nomor WhatsApp ini.");
+    return profileLines.join("\n");
   }
 
   const configuredBaseUrl =
@@ -210,7 +240,6 @@ export async function buildCustomerLiveOrdersMarkdown(
       : "";
   const baseUrl = configuredBaseUrl || dynamicOrigin;
 
-  const lines: string[] = [];
   for (const order of orderRows) {
     const remaining = Math.max(0, order.totalAmount - order.paidAmount);
     const unitNames = order.items
@@ -220,10 +249,10 @@ export async function buildCustomerLiveOrdersMarkdown(
     const path = buildPublicInvoicePath(order.bookingCode, token);
     const link = baseUrl ? `${baseUrl}${path}` : null;
 
-    lines.push(
+    profileLines.push(
       `- Kode *${order.bookingCode}* | Status LIVE: *${order.status.label}* (${order.status.code}) | Unit: ${unitNames} | Cabang: ${order.branch.name} | Jadwal: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)} | Total: ${formatRupiah(order.totalAmount)} | Dibayar: ${formatRupiah(order.paidAmount)} | Sisa: ${formatRupiah(remaining)}${link ? ` | Link Invoice: ${link}` : ""}`
     );
   }
 
-  return lines.join("\n");
+  return profileLines.join("\n");
 }

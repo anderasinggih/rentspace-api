@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   detectQrisPaymentRequest,
+  extractFirstName,
   formatTextForWhatsApp,
   isAdminHandoffRequest,
   isInvoiceLinkRequest,
@@ -120,5 +121,11 @@ describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => 
     expect(isInvoiceLinkRequest("link invoicenya coba")).toBe(true);
     expect(isInvoiceLinkRequest("kirim invoice kak")).toBe(true);
     expect(isInvoiceLinkRequest("lokasi dimana")).toBe(false);
+  });
+
+  it("mengambil nama depan yang rapi dari nama lengkap KTP", () => {
+    expect(extractFirstName("dewi puspita sari")).toBe("Dewi");
+    expect(extractFirstName("BUDI SANTOSO")).toBe("Budi");
+    expect(extractFirstName("")).toBeNull();
   });
 });

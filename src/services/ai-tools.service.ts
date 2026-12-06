@@ -492,16 +492,8 @@ export async function executeRentalAiTool(input: {
           : "";
       const paymentMode = input.args.paymentMode === "dp" ? "dp" : "full";
 
-      let targetOrderId: number | null = null;
-
-      if (rawCode) {
-        const [matched] = await db
-          .select({ id: orders.id })
-          .from(orders)
-          .where(eq(orders.bookingCode, rawCode))
-          .limit(1);
-        targetOrderId = matched?.id ?? null;
-      } else if (input.conversationId) {
+      let conversationCustomerId: number | null = null;
+      if (input.conversationId) {
         const [conv] = await db
           .select({
             customerId: waConversations.customerId,
@@ -511,32 +503,53 @@ export async function executeRentalAiTool(input: {
           .where(eq(waConversations.id, input.conversationId))
           .limit(1);
 
-        let customerId = conv?.customerId ?? null;
-        if (!customerId && conv?.phone) {
+        conversationCustomerId = conv?.customerId ?? null;
+        if (!conversationCustomerId && conv?.phone) {
           const [matchedCustomer] = await db
             .select({ id: customers.id })
             .from(customers)
             .where(eq(customers.phone, conv.phone))
             .limit(1);
-          customerId = matchedCustomer?.id ?? null;
+          conversationCustomerId = matchedCustomer?.id ?? null;
         }
+      }
 
-        if (customerId) {
-          const [latestOrder] = await db
-            .select({ id: orders.id })
-            .from(orders)
-            .where(eq(orders.customerId, customerId))
-            .orderBy(desc(orders.id))
-            .limit(1);
-          targetOrderId = latestOrder?.id ?? null;
+      let targetOrderId: number | null = null;
+
+      if (rawCode) {
+        const [matched] = await db
+          .select({ id: orders.id, customerId: orders.customerId })
+          .from(orders)
+          .where(eq(orders.bookingCode, rawCode))
+          .limit(1);
+
+        if (
+          matched &&
+          input.conversationId &&
+          matched.customerId !== conversationCustomerId
+        ) {
+          return {
+            ok: false,
+            error:
+              "Pesanan tersebut bukan milik nomor WhatsApp ini. Demi keamanan, setiap nomor hanya dapat mengakses pesanannya sendiri.",
+          };
         }
+        targetOrderId = matched?.id ?? null;
+      } else if (conversationCustomerId) {
+        const [latestOrder] = await db
+          .select({ id: orders.id })
+          .from(orders)
+          .where(eq(orders.customerId, conversationCustomerId))
+          .orderBy(desc(orders.id))
+          .limit(1);
+        targetOrderId = latestOrder?.id ?? null;
       }
 
       if (!targetOrderId) {
         return {
           ok: false,
           error:
-            "Order belum ditemukan untuk pelanggan ini. Pastikan booking sudah dibuat atau sebutkan kode booking.",
+            "Belum ada pesanan atas nomor WhatsApp ini. Pastikan pesanan dibuat dari nomor ini terlebih dahulu.",
         };
       }
 

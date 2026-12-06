@@ -134,6 +134,18 @@ export function isInvoiceLinkRequest(messageText: string): boolean {
   );
 }
 
+export function extractFirstName(fullName: string | null | undefined): string | null {
+  const cleaned = (fullName ?? "").trim();
+  if (!cleaned) {
+    return null;
+  }
+  const firstWord = cleaned.split(/\s+/)[0]?.replace(/[^a-zA-ZÀ-ÿ'-]/g, "") ?? "";
+  if (firstWord.length < 2) {
+    return null;
+  }
+  return firstWord.charAt(0).toUpperCase() + firstWord.slice(1).toLowerCase();
+}
+
 export interface ParsedValidateCommand {
   isValidateCommand: boolean;
   bookingCode: string | null;

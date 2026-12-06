@@ -13,6 +13,7 @@ import { formatRupiah } from "@/lib/format";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import {
   detectQrisPaymentRequest,
+  extractFirstName,
   formatTextForWhatsApp,
   isAdminHandoffRequest,
   isInvoiceLinkRequest,
@@ -843,13 +844,11 @@ export async function handleInboundWaWebhook(input: {
         latestOrder.id,
         input.requestOrigin
       );
-      const firstName =
-        invoice.order.customer.fullNameKtp.trim().split(/\s+/)[0] || "Kak";
-      const lines = [
-        `Ini link invoice buat pesanan *${invoice.order.bookingCode}* ya kak ${firstName} (status sekarang *${invoice.order.status.label}*, sisa tagihan *${formatRupiah(invoice.order.remainingAmount)}*):`,
-        invoice.publicUrl ?? invoice.publicPath,
-      ];
-      const invoiceLinkReply = lines.join("\n\n");
+      const firstName = extractFirstName(invoice.order.customer.fullNameKtp);
+      const greeting = firstName
+        ? `Ini detail pesanan dan link invoicenya ya kak ${firstName}:`
+        : "Ini detail pesanan dan link invoicenya ya kak:";
+      const invoiceLinkReply = `${greeting}\n\n${invoice.waInvoiceText}`;
       const replyNow = new Date();
 
       await Promise.all([
@@ -919,16 +918,16 @@ export async function handleInboundWaWebhook(input: {
             : invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ??
               null;
 
-        const firstName =
-          invoice.order.customer.fullNameKtp.trim().split(/\s+/)[0] || "Kak";
+        const firstName = extractFirstName(invoice.order.customer.fullNameKtp);
+        const sapaan = firstName ? `kak ${firstName}` : "kak";
 
         if (selectedQris) {
           const replyLines = [
-            `Siap Kak ${firstName}, ini QRIS Dinamis untuk booking *${invoice.order.bookingCode}* (${selectedQris.label}) nominal *${formatRupiah(selectedQris.amount)}* a.n. *${selectedQris.merchantName}*.`,
-            "Nominalnya sudah otomatis terisi, tinggal scan aja ya. Kalau sudah transfer, kirim bukti pembayarannya ke sini.",
+            `Siap ${sapaan}, ini QRIS Dinamis untuk *${invoice.order.bookingCode}* (${selectedQris.label}) sebesar *${formatRupiah(selectedQris.amount)}* a.n. *${selectedQris.merchantName}*.`,
+            "Nominalnya sudah otomatis terisi, tinggal scan aja ya. Kalau sudah transfer kirim bukti bayarnya ke sini.",
           ];
           if (invoice.publicUrl) {
-            replyLines.push(`Pantau status transaksi: ${invoice.publicUrl}`);
+            replyLines.push(`Invoice real-time: ${invoice.publicUrl}`);
           }
 
           const replyText = replyLines.join("\n\n");
