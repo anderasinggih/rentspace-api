@@ -73,75 +73,74 @@ export async function notifyOrderLifecycleEvent(input: {
       .join(", ");
     const remaining = Math.max(0, order.totalAmount - order.paidAmount);
 
-    let title = "*NOTIFIKASI ORDER*";
-    const extraLines: string[] = [];
+    let title = "📌 *Update Pesanan*";
+    const detailLines: string[] = [];
 
     if (input.event === "order_created") {
       title =
         order.source === "whatsapp"
-          ? "*PESANAN BARU (WHATSAPP AI)*"
-          : "*PESANAN BARU (ADMIN)*";
-      extraLines.push(
-        `Jadwal: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)}`,
-        `Total: *${formatRupiah(order.totalAmount)}*`
+          ? "🆕 *Pesanan Baru (WA AI)*"
+          : "🆕 *Pesanan Baru (Admin)*";
+      detailLines.push(
+        `📅 ${formatDateTimeId(order.startAt)} – ${formatDateTimeId(order.endAt)}`,
+        `💰 Total *${formatRupiah(order.totalAmount)}*`
       );
     } else if (input.event === "order_rescheduled") {
-      title = "*JADWAL PESANAN DIUBAH*";
-      extraLines.push(
-        `Jadwal Baru: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)}`,
-        `Total: *${formatRupiah(order.totalAmount)}*`
+      title = "🗓️ *Jadwal Diubah*";
+      detailLines.push(
+        `📅 Baru: ${formatDateTimeId(order.startAt)} – ${formatDateTimeId(order.endAt)}`,
+        `💰 Total *${formatRupiah(order.totalAmount)}*`
       );
     } else if (input.event === "order_reopened") {
-      title = "*PESANAN DIAKTIFKAN KEMBALI*";
-      extraLines.push(
-        `Jadwal: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)}`,
-        `Total: *${formatRupiah(order.totalAmount)}*`
+      title = "🔄 *Pesanan Diaktifkan Lagi*";
+      detailLines.push(
+        `📅 ${formatDateTimeId(order.startAt)} – ${formatDateTimeId(order.endAt)}`,
+        `💰 Total *${formatRupiah(order.totalAmount)}*`
       );
     } else if (input.event === "payment_claim") {
-      title = "*KLAIM PEMBAYARAN PELANGGAN*";
-      extraLines.push(
-        `Sisa Tagihan: *${formatRupiah(remaining)}*`,
-        "Cek mutasi lalu balas */validate* di chat pelanggan."
+      title = "💳 *Klaim Bayar Masuk*";
+      detailLines.push(
+        `💰 Sisa *${formatRupiah(remaining)}*`,
+        `_Cek mutasi lalu balas /validate di chat pelanggan_`
       );
     } else if (input.event === "payment_validated") {
       title =
-        remaining === 0
-          ? "*PEMBAYARAN LUNAS*"
-          : "*PEMBAYARAN TERVALIDASI (DP)*";
-      if (input.amount !== undefined) {
-        extraLines.push(
-          `Masuk: *${formatRupiah(input.amount)}*${input.methodName ? ` (${input.methodName})` : ""}`
-        );
-      }
-      extraLines.push(`Sisa Tagihan: *${formatRupiah(remaining)}*`);
+        remaining === 0 ? "✅ *Pembayaran Lunas*" : "✅ *Pembayaran DP Masuk*";
+      const masukPart =
+        input.amount !== undefined
+          ? `Masuk *${formatRupiah(input.amount)}*${input.methodName ? ` (${input.methodName})` : ""} · `
+          : "";
+      detailLines.push(`💰 ${masukPart}Sisa *${formatRupiah(remaining)}*`);
     } else if (input.event === "unit_handed_over") {
-      title = "*SERAH TERIMA UNIT (DISEWA)*";
-      extraLines.push(`Kembali: ${formatDateTimeId(order.endAt)}`);
+      title = "📲 *Unit Diambil (Disewa)*";
+      detailLines.push(`⏰ Kembali: ${formatDateTimeId(order.endAt)}`);
     } else if (input.event === "order_completed") {
-      title = "*ORDER SELESAI (UNIT KEMBALI)*";
-      if (input.penaltyAmount && input.penaltyAmount > 0) {
-        extraLines.push(`Denda Telat: *${formatRupiah(input.penaltyAmount)}*`);
-      }
-      extraLines.push(`Total Akhir: *${formatRupiah(order.totalAmount)}*`);
+      title = "🏁 *Sewa Selesai*";
+      const dendaPart =
+        input.penaltyAmount && input.penaltyAmount > 0
+          ? ` · Denda *${formatRupiah(input.penaltyAmount)}*`
+          : "";
+      detailLines.push(
+        `💰 Total Akhir *${formatRupiah(order.totalAmount)}*${dendaPart}`
+      );
     } else if (input.event === "order_cancelled") {
-      title = "*PESANAN DIBATALKAN*";
+      title = "❌ *Pesanan Dibatalkan*";
       if (input.reason) {
-        extraLines.push(`Alasan: ${input.reason}`);
+        detailLines.push(`📝 Alasan: ${input.reason}`);
       }
     }
 
     const lines = [
       title,
-      `Kode: *${order.bookingCode}*`,
-      `Status: *${order.status.label}*`,
-      `Penyewa: ${order.customer.fullNameKtp} (${order.customer.phone})`,
-      `Cabang: ${order.branch.name}`,
-      `Unit: ${unitSummary}`,
-      ...extraLines,
+      `\`${order.bookingCode}\` · *${order.status.label}*`,
+      "",
+      `👤 ${order.customer.fullNameKtp} (${order.customer.phone})`,
+      `📱 ${unitSummary} · ${order.branch.name}`,
+      ...detailLines,
     ];
 
     if (input.actorName) {
-      lines.push(`Oleh: ${input.actorName}`);
+      lines.push(`_Oleh: ${input.actorName}_`);
     }
 
     await sendGroupNotification(lines.join("\n"));

@@ -198,21 +198,21 @@ export async function processIncomingPaymentProofOcr(input: {
   const firstName = extractFirstName(input.order.customer.fullNameKtp);
   const sapaan = firstName ? `kak ${firstName}` : "kak";
 
+  const headerIcon = autoValidated ? "✅" : evaluation.isValid ? "🧾" : "⚠️";
+  const detectedMerchantLabel =
+    evaluation.matchedMerchant ?? (parsed.detectedNames.join(", ") || "-");
   const groupLines = [
-    `*HASIL OCR BUKTI TRANSFER — ${verdictLabelId(evaluation.verdict)}*`,
-    `Order: *${input.order.bookingCode}*`,
-    `Penyewa: ${input.order.customer.fullNameKtp} (${input.order.customer.phone})`,
-    `Tagihan Sisa: *${formatRupiah(remainingAmount)}* (Min DP: ${formatRupiah(minDpAmount)})`,
-    `ID Transaksi: *${parsed.referenceId ?? "Tidak terbaca"}*`,
-    `Waktu Struk: ${parsed.timestampRaw ?? "Tidak terbaca"}`,
-    `Nominal OCR: *${parsed.amount !== null ? formatRupiah(parsed.amount) : "Tidak terbaca"}*`,
-    `Merchant/Nama: ${evaluation.matchedMerchant ?? (parsed.detectedNames.join(", ") || "Tidak terbaca")}`,
-    `Catatan OCR: ${evaluation.reasons.join(" ")}`,
+    `${headerIcon} *OCR Bukti Transfer — ${verdictLabelId(evaluation.verdict)}*`,
+    `\`${input.order.bookingCode}\` · ${input.order.customer.fullNameKtp} (${input.order.customer.phone})`,
+    "",
+    `💰 Terbaca *${parsed.amount !== null ? formatRupiah(parsed.amount) : "-"}* / Sisa *${formatRupiah(remainingAmount)}*`,
+    `🔖 ID: \`${parsed.referenceId ?? "-"}\` · 🕒 ${parsed.timestampRaw ?? "-"}`,
+    `🏪 Tujuan: ${detectedMerchantLabel}`,
     autoValidated
-      ? "Status: *Otomatis divalidasi (Auto-Validasi OCR aktif).*"
+      ? `_Otomatis tervalidasi oleh OCR_`
       : evaluation.isValid
-        ? "Aksi: Cek mutasi lalu balas */validate* di chat pelanggan."
-        : "Aksi: AI sudah meminta konfirmasi / bukti ulang ke pelanggan.",
+        ? `_Cocok — balas /validate di chat pelanggan_`
+        : `_${evaluation.reasons.join(" ")}_`,
   ];
 
   void sendGroupNotification(groupLines.join("\n"));
