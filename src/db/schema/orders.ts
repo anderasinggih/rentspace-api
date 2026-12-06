@@ -1,0 +1,197 @@
+import { relations } from "drizzle-orm";
+import {
+  boolean,
+  datetime,
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  varchar,
+} from "drizzle-orm/mysql-core";
+import { customers, promos } from "./crm";
+import { branches, unitPricingTiers, units } from "./inventory";
+
+export const orderStatuses = mysqlTable("order_statuses", {
+  id: int("id").primaryKey().autoincrement(),
+  code: varchar("code", { length: 40 }).notNull().unique(),
+  label: varchar("label", { length: 80 }).notNull(),
+  sortOrder: int("sort_order").notNull().default(0),
+  isFinal: boolean("is_final").notNull().default(false),
+  blocksSchedule: boolean("blocks_schedule").notNull().default(true),
+  createdAt: datetime("created_at").notNull(),
+});
+
+export const paymentMethods = mysqlTable("payment_methods", {
+  id: int("id").primaryKey().autoincrement(),
+  code: varchar("code", { length: 40 }).notNull().unique(),
+  name: varchar("name", { length: 100 }).notNull(),
+  accountInfo: text("account_info").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: int("sort_order").notNull().default(0),
+});
+
+export const orders = mysqlTable("orders", {
+  id: int("id").primaryKey().autoincrement(),
+  bookingCode: varchar("booking_code", { length: 40 }).notNull().unique(),
+  customerId: int("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "restrict" }),
+  branchId: int("branch_id")
+    .notNull()
+    .references(() => branches.id, { onDelete: "restrict" }),
+  statusId: int("status_id")
+    .notNull()
+    .references(() => orderStatuses.id, { onDelete: "restrict" }),
+  promoId: int("promo_id").references(() => promos.id, {
+    onDelete: "set null",
+  }),
+  source: mysqlEnum("source", ["whatsapp", "admin"]).notNull(),
+  startAt: datetime("start_at").notNull(),
+  endAt: datetime("end_at").notNull(),
+  subtotalAmount: int("subtotal_amount").notNull(),
+  discountAmount: int("discount_amount").notNull().default(0),
+  penaltyAmount: int("penalty_amount").notNull().default(0),
+  extraFeeAmount: int("extra_fee_amount").notNull().default(0),
+  totalAmount: int("total_amount").notNull(),
+  paidAmount: int("paid_amount").notNull().default(0),
+  notes: text("notes"),
+  handedOverAt: datetime("handed_over_at"),
+  returnedAt: datetime("returned_at"),
+  createdAt: datetime("created_at").notNull(),
+  updatedAt: datetime("updated_at").notNull(),
+});
+
+export const orderItems = mysqlTable("order_items", {
+  id: int("id").primaryKey().autoincrement(),
+  orderId: int("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  unitId: int("unit_id")
+    .notNull()
+    .references(() => units.id, { onDelete: "restrict" }),
+  pricingTierId: int("pricing_tier_id").references(
+    () => unitPricingTiers.id,
+    { onDelete: "set null" }
+  ),
+  unitPrice: int("unit_price").notNull(),
+  quantityHours: int("quantity_hours").notNull(),
+  subtotal: int("subtotal").notNull(),
+  createdAt: datetime("created_at").notNull(),
+});
+
+export const orderHistories = mysqlTable("order_histories", {
+  id: int("id").primaryKey().autoincrement(),
+  orderId: int("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  actorType: mysqlEnum("actor_type", ["admin", "ai", "system"]).notNull(),
+  actorName: varchar("actor_name", { length: 120 }).notNull(),
+  action: varchar("action", { length: 80 }).notNull(),
+  diffJson: text("diff_json").notNull(),
+  createdAt: datetime("created_at").notNull(),
+});
+
+export const invoices = mysqlTable("invoices", {
+  id: int("id").primaryKey().autoincrement(),
+  orderId: int("order_id")
+    .notNull()
+    .unique()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  invoiceNumber: varchar("invoice_number", { length: 64 }).notNull().unique(),
+  issuedAt: datetime("issued_at").notNull(),
+  dueAt: datetime("due_at").notNull(),
+  sentViaWaAt: datetime("sent_via_wa_at"),
+  createdAt: datetime("created_at").notNull(),
+});
+
+export const payments = mysqlTable("payments", {
+  id: int("id").primaryKey().autoincrement(),
+  orderId: int("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  invoiceId: int("invoice_id").references(() => invoices.id, {
+    onDelete: "set null",
+  }),
+  paymentMethodId: int("payment_method_id")
+    .notNull()
+    .references(() => paymentMethods.id, { onDelete: "restrict" }),
+  paymentType: mysqlEnum("payment_type", [
+    "dp",
+    "settlement",
+    "penalty",
+    "refund",
+  ]).notNull(),
+  amount: int("amount").notNull(),
+  referenceNumber: varchar("reference_number", { length: 120 }),
+  notes: text("notes"),
+  paidAt: datetime("paid_at").notNull(),
+  createdAt: datetime("created_at").notNull(),
+});
+
+export const ordersRelations = relations(orders, ({ one, many }) => ({
+  customer: one(customers, {
+    fields: [orders.customerId],
+    references: [customers.id],
+  }),
+  branch: one(branches, {
+    fields: [orders.branchId],
+    references: [branches.id],
+  }),
+  status: one(orderStatuses, {
+    fields: [orders.statusId],
+    references: [orderStatuses.id],
+  }),
+  promo: one(promos, {
+    fields: [orders.promoId],
+    references: [promos.id],
+  }),
+  items: many(orderItems),
+  histories: many(orderHistories),
+  invoice: one(invoices),
+  payments: many(payments),
+}));
+
+export const orderItemsRelations = relations(orderItems, ({ one }) => ({
+  order: one(orders, {
+    fields: [orderItems.orderId],
+    references: [orders.id],
+  }),
+  unit: one(units, {
+    fields: [orderItems.unitId],
+    references: [units.id],
+  }),
+  pricingTier: one(unitPricingTiers, {
+    fields: [orderItems.pricingTierId],
+    references: [unitPricingTiers.id],
+  }),
+}));
+
+export const orderHistoriesRelations = relations(orderHistories, ({ one }) => ({
+  order: one(orders, {
+    fields: [orderHistories.orderId],
+    references: [orders.id],
+  }),
+}));
+
+export const invoicesRelations = relations(invoices, ({ one, many }) => ({
+  order: one(orders, {
+    fields: [invoices.orderId],
+    references: [orders.id],
+  }),
+  payments: many(payments),
+}));
+
+export const paymentsRelations = relations(payments, ({ one }) => ({
+  order: one(orders, {
+    fields: [payments.orderId],
+    references: [orders.id],
+  }),
+  invoice: one(invoices, {
+    fields: [payments.invoiceId],
+    references: [invoices.id],
+  }),
+  paymentMethod: one(paymentMethods, {
+    fields: [payments.paymentMethodId],
+    references: [paymentMethods.id],
+  }),
+}));

@@ -1,0 +1,172 @@
+import { relations } from "drizzle-orm";
+import {
+  boolean,
+  datetime,
+  int,
+  longtext,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  varchar,
+} from "drizzle-orm/mysql-core";
+import { customers } from "./crm";
+import { orders } from "./orders";
+
+export const waConversations = mysqlTable("wa_conversations", {
+  id: int("id").primaryKey().autoincrement(),
+  customerId: int("customer_id").references(() => customers.id, {
+    onDelete: "set null",
+  }),
+  waJid: varchar("wa_jid", { length: 120 }).notNull().unique(),
+  phone: varchar("phone", { length: 24 }).notNull(),
+  displayName: varchar("display_name", { length: 160 }),
+  mode: mysqlEnum("mode", ["ai_auto", "human_takeover"])
+    .notNull()
+    .default("ai_auto"),
+  humanTakeoverUntil: datetime("human_takeover_until"),
+  lastMessageAt: datetime("last_message_at").notNull(),
+  unreadCount: int("unread_count").notNull().default(0),
+  createdAt: datetime("created_at").notNull(),
+  updatedAt: datetime("updated_at").notNull(),
+});
+
+export const waMessages = mysqlTable("wa_messages", {
+  id: int("id").primaryKey().autoincrement(),
+  conversationId: int("conversation_id")
+    .notNull()
+    .references(() => waConversations.id, { onDelete: "cascade" }),
+  externalId: varchar("external_id", { length: 160 }),
+  direction: mysqlEnum("direction", ["inbound", "outbound"]).notNull(),
+  senderType: mysqlEnum("sender_type", [
+    "customer",
+    "ai",
+    "admin",
+    "system",
+  ]).notNull(),
+  messageType: mysqlEnum("message_type", ["text", "image", "document"])
+    .notNull()
+    .default("text"),
+  body: longtext("body").notNull(),
+  mediaUrl: text("media_url"),
+  deliveryStatus: mysqlEnum("delivery_status", [
+    "queued",
+    "sent",
+    "delivered",
+    "failed",
+  ])
+    .notNull()
+    .default("queued"),
+  errorMessage: text("error_message"),
+  createdAt: datetime("created_at").notNull(),
+});
+
+export const waScheduledReminders = mysqlTable("wa_scheduled_reminders", {
+  id: int("id").primaryKey().autoincrement(),
+  orderId: int("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  conversationId: int("conversation_id").references(() => waConversations.id, {
+    onDelete: "set null",
+  }),
+  reminderType: mysqlEnum("reminder_type", [
+    "pickup",
+    "return_soon",
+    "overdue",
+    "ai_followup",
+  ]).notNull(),
+  scheduledFor: datetime("scheduled_for").notNull(),
+  status: mysqlEnum("status", ["pending", "sent", "failed", "cancelled"])
+    .notNull()
+    .default("pending"),
+  attempts: int("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  sentAt: datetime("sent_at"),
+  createdAt: datetime("created_at").notNull(),
+});
+
+export const aiKnowledgeDocs = mysqlTable("ai_knowledge_docs", {
+  id: int("id").primaryKey().autoincrement(),
+  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  title: varchar("title", { length: 180 }).notNull(),
+  contentMd: longtext("content_md").notNull(),
+  version: int("version").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: datetime("created_at").notNull(),
+  updatedAt: datetime("updated_at").notNull(),
+});
+
+export const aiApiKeys = mysqlTable("ai_api_keys", {
+  id: int("id").primaryKey().autoincrement(),
+  slotOrder: int("slot_order").notNull().unique(),
+  label: varchar("label", { length: 80 }).notNull(),
+  encryptedKey: text("encrypted_key").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  cooldownUntil: datetime("cooldown_until"),
+  lastError: text("last_error"),
+  lastUsedAt: datetime("last_used_at"),
+  successCount: int("success_count").notNull().default(0),
+  errorCount: int("error_count").notNull().default(0),
+  updatedAt: datetime("updated_at").notNull(),
+});
+
+export const aiLogs = mysqlTable("ai_logs", {
+  id: int("id").primaryKey().autoincrement(),
+  conversationId: int("conversation_id").references(() => waConversations.id, {
+    onDelete: "set null",
+  }),
+  apiKeyId: int("api_key_id").references(() => aiApiKeys.id, {
+    onDelete: "set null",
+  }),
+  modelName: varchar("model_name", { length: 120 }).notNull(),
+  promptTokens: int("prompt_tokens"),
+  completionTokens: int("completion_tokens"),
+  latencyMs: int("latency_ms").notNull(),
+  status: mysqlEnum("status", ["success", "failover", "failed"]).notNull(),
+  errorMessage: text("error_message"),
+  createdAt: datetime("created_at").notNull(),
+});
+
+export const waConversationsRelations = relations(
+  waConversations,
+  ({ one, many }) => ({
+    customer: one(customers, {
+      fields: [waConversations.customerId],
+      references: [customers.id],
+    }),
+    messages: many(waMessages),
+    reminders: many(waScheduledReminders),
+    aiLogs: many(aiLogs),
+  })
+);
+
+export const waMessagesRelations = relations(waMessages, ({ one }) => ({
+  conversation: one(waConversations, {
+    fields: [waMessages.conversationId],
+    references: [waConversations.id],
+  }),
+}));
+
+export const waScheduledRemindersRelations = relations(
+  waScheduledReminders,
+  ({ one }) => ({
+    order: one(orders, {
+      fields: [waScheduledReminders.orderId],
+      references: [orders.id],
+    }),
+    conversation: one(waConversations, {
+      fields: [waScheduledReminders.conversationId],
+      references: [waConversations.id],
+    }),
+  })
+);
+
+export const aiLogsRelations = relations(aiLogs, ({ one }) => ({
+  conversation: one(waConversations, {
+    fields: [aiLogs.conversationId],
+    references: [waConversations.id],
+  }),
+  apiKey: one(aiApiKeys, {
+    fields: [aiLogs.apiKeyId],
+    references: [aiApiKeys.id],
+  }),
+}));
