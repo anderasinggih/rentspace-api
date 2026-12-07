@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
@@ -10,12 +11,14 @@ interface SettingsGroupPageProps {
   group: SettingGroup;
   title: string;
   subtitle: string;
+  extraContent?: ReactNode;
 }
 
 export async function SettingsGroupPage({
   group,
   title,
   subtitle,
+  extraContent,
 }: SettingsGroupPageProps) {
   const { user, allowed } = await requirePagePermission("settings.view");
   const initialTheme = await resolveInitialTheme(
@@ -50,7 +53,10 @@ export async function SettingsGroupPage({
       initialTheme={initialTheme}
     >
       <SettingsTabsNav permissions={user.permissions} />
-      <SettingsGroupForm items={items} />
+      <div className="space-y-4">
+        <SettingsGroupForm items={items} />
+        {extraContent}
+      </div>
     </AppShell>
   );
 }

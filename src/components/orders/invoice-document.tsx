@@ -124,7 +124,7 @@ export function InvoiceDocument({
                 </p>
                 <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                   <span className="font-mono">{item.unitCode}</span> ·{" "}
-                  {formatDurationLabel(item.quantityHours)}
+                  {item.color} · {formatDurationLabel(item.quantityHours)}
                 </p>
               </div>
               <span className="shrink-0 font-semibold tabular-nums">
@@ -299,16 +299,17 @@ export function InvoiceDocument({
         </section>
       )}
 
-      {business.termsConditions.trim().length > 0 && (
-        <footer className="space-y-1 border-t border-zinc-200 pt-4 dark:border-zinc-800 print:border-zinc-300">
-          <p className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-            Ketentuan
-          </p>
-          <p className="whitespace-pre-line text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-            {business.termsConditions}
-          </p>
-        </footer>
-      )}
+      {data.agreementClauses.length === 0 &&
+        business.termsConditions.trim().length > 0 && (
+          <footer className="space-y-1 border-t border-zinc-200 pt-4 dark:border-zinc-800 print:border-zinc-300">
+            <p className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+              Ketentuan
+            </p>
+            <p className="whitespace-pre-line text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+              {business.termsConditions}
+            </p>
+          </footer>
+        )}
     </article>
   );
 }

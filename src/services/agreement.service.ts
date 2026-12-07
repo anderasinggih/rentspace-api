@@ -31,9 +31,36 @@ import { generateAgreementPdfBuffer } from "./agreement-pdf.service";
 import { sendWaMediaMessage } from "./wa-gateway.service";
 
 const AGREEMENTS_DIR = path.join(process.cwd(), "storage", "agreements");
+const FIRST_PARTY_SIG_PATH = path.join(
+  AGREEMENTS_DIR,
+  "first-party-signature.png"
+);
 
 function ensureAgreementsDir(): void {
   fs.mkdirSync(AGREEMENTS_DIR, { recursive: true });
+}
+
+export function hasFirstPartySignature(): boolean {
+  return fs.existsSync(FIRST_PARTY_SIG_PATH);
+}
+
+export function getFirstPartySignatureBuffer(): Buffer | null {
+  if (!fs.existsSync(FIRST_PARTY_SIG_PATH)) {
+    return null;
+  }
+  return fs.readFileSync(FIRST_PARTY_SIG_PATH);
+}
+
+export function saveFirstPartySignature(signatureDataUrl: unknown): void {
+  const pngBuffer = parseSignaturePngDataUrl(signatureDataUrl);
+  ensureAgreementsDir();
+  fs.writeFileSync(FIRST_PARTY_SIG_PATH, pngBuffer);
+}
+
+export function deleteFirstPartySignature(): void {
+  if (fs.existsSync(FIRST_PARTY_SIG_PATH)) {
+    fs.unlinkSync(FIRST_PARTY_SIG_PATH);
+  }
 }
 
 function toAgreementSummary(
@@ -220,6 +247,8 @@ export async function signOrderAgreementPublic(input: {
           "business_phone",
           "city_name",
           "agreement_clauses",
+          "agreement_first_party_name",
+          "agreement_first_party_role",
         ])
       ),
   ]);
@@ -251,6 +280,11 @@ export async function signOrderAgreementPublic(input: {
   const businessAddress = requireSetting("business_address", "Alamat Utama");
   const businessPhone = requireSetting("business_phone", "Nomor WhatsApp Admin");
   const cityName = settingMap.get("city_name")?.trim() || "";
+  const firstPartyName =
+    settingMap.get("agreement_first_party_name")?.trim() || businessName;
+  const firstPartyRole =
+    settingMap.get("agreement_first_party_role")?.trim() || null;
+  const firstPartySignaturePngBuffer = getFirstPartySignatureBuffer();
   const rawClauses = requireSetting(
     "agreement_clauses",
     "Poin Surat Perjanjian Sewa (PDF)"
@@ -283,6 +317,11 @@ export async function signOrderAgreementPublic(input: {
       address: businessAddress,
       phone: businessPhone,
       city: cityName,
+    },
+    firstParty: {
+      name: firstPartyName,
+      role: firstPartyRole,
+      signaturePngBuffer: firstPartySignaturePngBuffer,
     },
     branch: {
       name: order.branch.name,

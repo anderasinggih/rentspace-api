@@ -74,6 +74,7 @@ export async function GET() {
 const OPTIONAL_SETTING_KEYS = new Set([
   "public_app_url",
   "notification_group_jid",
+  "agreement_first_party_role",
 ]);
 
 export async function PUT(request: NextRequest) {

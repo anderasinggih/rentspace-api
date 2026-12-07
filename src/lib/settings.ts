@@ -174,6 +174,26 @@ export const SETTING_CATALOG: SettingDefinition[] = [
     isEncrypted: false,
   },
   {
+    settingKey: "agreement_first_party_name",
+    settingGroup: "rental_rules",
+    label: "Nama Pihak Pertama (Surat Perjanjian)",
+    description:
+      "Nama pemilik atau penanggung jawab usaha yang tercantum di bawah tanda tangan Pihak Pertama pada PDF surat perjanjian.",
+    valueType: "string",
+    inputMode: "text",
+    isEncrypted: false,
+  },
+  {
+    settingKey: "agreement_first_party_role",
+    settingGroup: "rental_rules",
+    label: "Jabatan Pihak Pertama (Opsional)",
+    description:
+      "Keterangan jabatan di bawah nama Pihak Pertama (mis. Pemilik / Pengelola).",
+    valueType: "string",
+    inputMode: "text",
+    isEncrypted: false,
+  },
+  {
     settingKey: "agreement_clauses",
     settingGroup: "rental_rules",
     label: "Poin Surat Perjanjian Sewa (PDF)",

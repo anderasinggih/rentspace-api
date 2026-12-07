@@ -83,8 +83,8 @@ export function PublicInvoiceView({
   }, [fetchLatest]);
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] px-3 py-4 text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] sm:px-5 sm:py-6 print:bg-white print:p-0 print:text-black">
-      <div className="mx-auto max-w-xl space-y-3">
+    <div className="rp-safe-page min-h-screen bg-[#f5f5f7] px-4 text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] sm:px-6 print:bg-white print:p-0 print:text-black">
+      <div className="mx-auto max-w-xl space-y-3.5">
         <div className="flex items-center justify-end gap-1.5 print:hidden">
           <Button
             type="button"
