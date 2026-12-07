@@ -2,9 +2,11 @@ import { IosSpinner } from "@/components/ui/ios-spinner";
 
 export default function GlobalLoading() {
   return (
-    <div className="rp-safe-top flex min-h-screen flex-1 flex-col items-center justify-center gap-3 bg-[#f5f5f7] text-zinc-500 dark:bg-black dark:text-zinc-400">
-      <IosSpinner size="lg" label="Memuat halaman" />
-      <p className="text-xs font-medium tracking-tight">Memuat...</p>
+    <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-transparent">
+      <div className="flex items-center gap-2.5 rounded-full border border-zinc-200/80 bg-white/85 px-4 py-2 text-zinc-600 shadow-sm dark:border-zinc-800/80 dark:bg-zinc-900/85 dark:text-zinc-300">
+        <IosSpinner size="sm" label="Memuat halaman" />
+        <span className="text-xs font-medium tracking-tight">Memuat...</span>
+      </div>
     </div>
   );
 }

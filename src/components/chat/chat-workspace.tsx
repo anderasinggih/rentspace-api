@@ -223,6 +223,8 @@ export function ChatWorkspace({
   const [showStarredOnly, setShowStarredOnly] = useState(false);
   const [draftText, setDraftText] = useState("");
   const [replyTarget, setReplyTarget] = useState<WaMessageView | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<WaMessageView | null>(null);
+  const [deletingMessage, setDeletingMessage] = useState(false);
   const [pendingAttachment, setPendingAttachmentState] = useState<{
     file: File;
     previewUrl: string | null;
@@ -495,6 +497,53 @@ export function ChatWorkspace({
       return;
     }
     setDetail(payload.detail);
+  }
+
+  async function handleDeleteMessage(scope: "me" | "everyone") {
+    if (!deleteTarget) {
+      return;
+    }
+    setDeletingMessage(true);
+    setNotice(null);
+    try {
+      const response = await fetch(
+        `/api/whatsapp/messages/${deleteTarget.id}`,
+        {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scope }),
+        }
+      );
+      const payload = (await response.json()) as {
+        error?: string;
+        detail?: WaConversationDetailView;
+        conversations?: WaConversationSummaryView[];
+      };
+      if (!response.ok || !payload.detail) {
+        setNotice({
+          type: "error",
+          text: payload.error ?? "Gagal menghapus pesan.",
+        });
+        return;
+      }
+      if (replyTarget?.id === deleteTarget.id) {
+        setReplyTarget(null);
+      }
+      setDetail(payload.detail);
+      if (payload.conversations) {
+        setConversations(payload.conversations);
+      }
+      setDeleteTarget(null);
+      setNotice({
+        type: "ok",
+        text:
+          scope === "everyone"
+            ? "Pesan dihapus untuk semua orang."
+            : "Pesan dihapus dari dashboard.",
+      });
+    } finally {
+      setDeletingMessage(false);
+    }
   }
 
   async function uploadMediaMessage(input: {
@@ -1425,6 +1474,16 @@ export function ChatWorkspace({
                                   }
                                 />
                               </button>
+                              {canReply && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(msg)}
+                                  aria-label="Hapus pesan"
+                                  className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-red-500 dark:hover:bg-zinc-900 dark:hover:text-red-400"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
                           )}
 
@@ -1548,6 +1607,16 @@ export function ChatWorkspace({
                                   }
                                 />
                               </button>
+                              {canReply && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(msg)}
+                                  aria-label="Hapus pesan"
+                                  className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-red-500 dark:hover:bg-zinc-900 dark:hover:text-red-400"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -1943,6 +2012,77 @@ export function ChatWorkspace({
             </Button>
           </div>
         </form>
+      </FormSheet>
+
+      <FormSheet
+        isOpen={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingMessage) {
+            setDeleteTarget(null);
+          }
+        }}
+        title="Hapus Pesan"
+        subtitle="Pilih apakah pesan hanya dihapus di dashboard atau juga ditarik dari WhatsApp pelanggan."
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-zinc-200 bg-[#f5f5f7] px-3.5 py-2.5 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-black dark:text-zinc-300">
+              <p className="line-clamp-3 break-words">
+                {deleteTarget.body.trim()
+                  ? stripPreviewMarkup(deleteTarget.body)
+                  : deleteTarget.mediaFileName ?? `[${deleteTarget.messageType}]`}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {deleteTarget.direction === "outbound" &&
+                Boolean(deleteTarget.externalId) && (
+                  <Button
+                    type="button"
+                    isDisabled={deletingMessage}
+                    onPress={() => {
+                      void handleDeleteMessage("everyone");
+                    }}
+                    className="w-full cursor-pointer rounded-xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white data-[disabled]:opacity-50 dark:bg-red-600"
+                  >
+                    {deletingMessage
+                      ? "Menghapus..."
+                      : "Hapus untuk Semua Orang"}
+                  </Button>
+                )}
+
+              <Button
+                type="button"
+                isDisabled={deletingMessage}
+                onPress={() => {
+                  void handleDeleteMessage("me");
+                }}
+                className="w-full cursor-pointer rounded-xl border border-red-300 px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 data-[disabled]:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+              >
+                {deletingMessage ? "Menghapus..." : "Hapus untuk Saya"}
+              </Button>
+
+              {!(
+                deleteTarget.direction === "outbound" &&
+                Boolean(deleteTarget.externalId)
+              ) && (
+                <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Hapus untuk semua orang hanya tersedia untuk pesan keluar yang
+                  sudah terkirim ke WhatsApp.
+                </p>
+              )}
+
+              <Button
+                type="button"
+                isDisabled={deletingMessage}
+                onPress={() => setDeleteTarget(null)}
+                className="w-full cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+              >
+                Batal
+              </Button>
+            </div>
+          </div>
+        )}
       </FormSheet>
     </div>
   );

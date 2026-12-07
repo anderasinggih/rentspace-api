@@ -45,6 +45,7 @@ import { processIncomingPaymentProofOcr } from "./payment-proof.service";
 import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 import {
   fetchWaProfilePicture,
+  revokeWaMessage,
   sendWaImageMessage,
   sendWaMediaMessage,
   sendWaTextMessage,
@@ -601,6 +602,81 @@ export async function toggleMessageStar(
     id: existing.id,
     conversationId: existing.conversationId,
     isStarred,
+  };
+}
+
+export async function deleteWaMessage(
+  messageId: number,
+  scope: "me" | "everyone"
+): Promise<{ id: number; conversationId: number; scope: "me" | "everyone" }> {
+  const id = assertPositiveInt(messageId, "ID pesan");
+  const [existing] = await db
+    .select({
+      id: waMessages.id,
+      conversationId: waMessages.conversationId,
+      externalId: waMessages.externalId,
+      direction: waMessages.direction,
+    })
+    .from(waMessages)
+    .where(eq(waMessages.id, id))
+    .limit(1);
+
+  if (!existing) {
+    throw new Error("Pesan WhatsApp tidak ditemukan.");
+  }
+
+  if (scope === "everyone") {
+    if (existing.direction !== "outbound" || !existing.externalId) {
+      throw new Error(
+        "Hapus untuk semua orang hanya berlaku untuk pesan keluar yang sudah terkirim ke WhatsApp."
+      );
+    }
+
+    const [conv] = await db
+      .select({ waJid: waConversations.waJid })
+      .from(waConversations)
+      .where(eq(waConversations.id, existing.conversationId))
+      .limit(1);
+
+    if (!conv) {
+      throw new Error("Percakapan WhatsApp tidak ditemukan.");
+    }
+
+    await revokeWaMessage({
+      target: conv.waJid,
+      externalId: existing.externalId,
+      fromMe: true,
+    });
+  }
+
+  await db
+    .update(waMessages)
+    .set({ replyToMessageId: null })
+    .where(eq(waMessages.replyToMessageId, id));
+
+  await db.delete(waMessages).where(eq(waMessages.id, id));
+
+  const [latestRemaining] = await db
+    .select({ createdAt: waMessages.createdAt })
+    .from(waMessages)
+    .where(eq(waMessages.conversationId, existing.conversationId))
+    .orderBy(desc(waMessages.createdAt), desc(waMessages.id))
+    .limit(1);
+
+  if (latestRemaining) {
+    await db
+      .update(waConversations)
+      .set({
+        lastMessageAt: latestRemaining.createdAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(waConversations.id, existing.conversationId));
+  }
+
+  return {
+    id: existing.id,
+    conversationId: existing.conversationId,
+    scope,
   };
 }
 

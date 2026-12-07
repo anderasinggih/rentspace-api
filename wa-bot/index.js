@@ -767,6 +767,38 @@ app.post("/send-text", async (req, res) => {
   }
 });
 
+app.post("/delete-message", async (req, res) => {
+  try {
+    if (!sock || connectionStatus !== "open") {
+      res.status(503).json({ error: "WhatsApp Bot belum terhubung." });
+      return;
+    }
+    const { jid, externalId, fromMe } = req.body || {};
+    if (!jid || !externalId) {
+      res
+        .status(400)
+        .json({ error: "Parameter jid dan externalId wajib diisi." });
+      return;
+    }
+
+    await sock.sendMessage(String(jid), {
+      delete: {
+        remoteJid: String(jid),
+        fromMe: Boolean(fromMe),
+        id: String(externalId),
+      },
+    });
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal menghapus pesan di WhatsApp.",
+    });
+  }
+});
+
 app.post("/send-image", async (req, res) => {
   try {
     if (!sock || connectionStatus !== "open") {

@@ -63,6 +63,7 @@
 }
 
 html {
+  background-color: var(--rp-bg);
   -webkit-text-size-adjust: 100%;
   touch-action: manipulation;
 }
@@ -87,17 +88,6 @@ html.rp-lock-viewport body {
     font-size: 16px;
     line-height: 1.35;
   }
-}
-
-.rp-safe-top-shield {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: env(safe-area-inset-top, 0px);
-  background-color: var(--rp-bg);
-  z-index: 45;
-  pointer-events: none;
 }
 
 .rp-safe-top {
@@ -187,7 +177,7 @@ html.rp-lock-viewport body {
 
 .rp-nav-progress {
   position: fixed;
-  top: env(safe-area-inset-top, 0px);
+  top: 0;
   left: 0;
   right: 0;
   height: 2px;

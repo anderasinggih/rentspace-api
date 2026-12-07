@@ -33,19 +33,32 @@ export function MonitoringOrderBar({
     )
     .join(", ");
 
-  const containerClass =
-    countdown.urgency === "overdue"
-      ? "overflow-hidden rounded-xl border border-red-500/40 bg-red-500/[0.04] dark:border-red-500/35 dark:bg-red-950/20"
-      : countdown.urgency === "urgent"
-        ? "overflow-hidden rounded-xl border border-amber-500/35 bg-white dark:border-amber-500/30 dark:bg-[#1c1c1e]"
-        : "overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]";
+  let containerClass =
+    "overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]";
+  let countdownPillClass =
+    "shrink-0 rounded-lg border border-zinc-200 bg-zinc-100 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200";
 
-  const countdownPillClass =
-    countdown.urgency === "overdue"
-      ? "shrink-0 rounded-lg border border-red-500/30 bg-red-500/15 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-red-600 dark:text-red-400"
-      : countdown.urgency === "urgent"
-        ? "shrink-0 rounded-lg border border-amber-500/30 bg-amber-500/15 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-amber-700 dark:text-amber-300"
-        : "shrink-0 rounded-lg border border-zinc-200 bg-zinc-100 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200";
+  if (countdown.isOverdue) {
+    containerClass =
+      "overflow-hidden rounded-xl border border-red-500/45 bg-red-500/[0.08] dark:border-red-500/40 dark:bg-red-950/30";
+    countdownPillClass =
+      "shrink-0 animate-pulse rounded-lg border border-red-500/40 bg-red-500/20 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-red-600 dark:text-red-400";
+  } else if (order.status.code === "rent") {
+    containerClass =
+      "overflow-hidden rounded-xl border border-emerald-500/30 bg-emerald-500/[0.06] dark:border-emerald-500/25 dark:bg-emerald-950/20";
+    countdownPillClass =
+      "shrink-0 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-300";
+  } else if (order.status.code === "paid") {
+    containerClass =
+      "overflow-hidden rounded-xl border border-blue-500/30 bg-blue-500/[0.06] dark:border-blue-500/25 dark:bg-blue-950/20";
+    countdownPillClass =
+      "shrink-0 rounded-lg border border-blue-500/30 bg-blue-500/15 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-blue-700 dark:text-blue-300";
+  } else if (order.status.code === "pending") {
+    containerClass =
+      "overflow-hidden rounded-xl border border-amber-500/35 bg-amber-500/[0.07] dark:border-amber-500/25 dark:bg-amber-950/20";
+    countdownPillClass =
+      "shrink-0 rounded-lg border border-amber-500/30 bg-amber-500/15 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-amber-700 dark:text-amber-300";
+  }
 
   return (
     <div className={containerClass}>

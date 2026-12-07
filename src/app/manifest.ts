@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Aplikasi manajemen rental HP, WhatsApp API, kalender timeline, CRM, dan keuangan",
     start_url: "/dashboard",
     display: "standalone",
-    background_color: "#09090b",
-    theme_color: "#09090b",
+    background_color: "#000000",
+    theme_color: "#000000",
     orientation: "portrait-primary",
     icons: [
       {

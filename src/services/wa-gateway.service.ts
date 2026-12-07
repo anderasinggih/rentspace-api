@@ -201,6 +201,22 @@ export async function fetchWaProfilePicture(
   };
 }
 
+export async function revokeWaMessage(input: {
+  target: string;
+  externalId: string;
+  fromMe: boolean;
+}): Promise<void> {
+  const jid = phone08ToWaJid(input.target);
+  await callGateway("/delete-message", {
+    method: "POST",
+    body: {
+      jid,
+      externalId: input.externalId,
+      fromMe: input.fromMe,
+    },
+  });
+}
+
 export async function triggerWaBotAction(
   action: "reconnect" | "logout"
 ): Promise<WaBotStatusView> {
