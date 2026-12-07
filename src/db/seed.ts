@@ -688,6 +688,43 @@ async function runSeed() {
     });
   }
 
+  const [existingSalesPlaybook] = await db
+    .select()
+    .from(schema.aiKnowledgeDocs)
+    .where(eq(schema.aiKnowledgeDocs.slug, "sales-closer-playbook"))
+    .limit(1);
+
+  if (!existingSalesPlaybook) {
+    await db.insert(schema.aiKnowledgeDocs).values({
+      slug: "sales-closer-playbook",
+      title: "Playbook AI Sales Closer (Tahapan SalesGPT & Objection Handling)",
+      contentMd: [
+        "# Playbook AI Sales Closer RentalPlus",
+        "",
+        "## Prinsip Gaya Chat WhatsApp",
+        "- Balas singkat, hangat, dan natural ala CS manusia di WhatsApp (umumnya 2-4 kalimat, tidak bertele-tele).",
+        "- Ajukan maksimal 1-2 pertanyaan ringan per giliran agar percakapan mengalir santai dan tidak terasa seperti formulir kaku.",
+        "- Sapa memakai nama depan pelanggan bila sudah diketahui.",
+        "- Dilarang mengarang harga, promo, atau stok; seluruh informasi wajib bersumber dari konteks live database dan hasil tool.",
+        "",
+        "## Tahapan Percakapan Menuju Closing",
+        "1. **Sapaan & Gali Kebutuhan**: Jika pelanggan baru menyapa atau bertanya umum, sambut ramah lalu tanyakan kebutuhan utamanya (untuk acara/konser/konten/harian), perkiraan tanggal & durasi sewa, serta cabang terdekat. Jangan langsung mengirim daftar katalog panjang sebelum tahu kebutuhannya.",
+        "2. **Rekomendasi Tepat Sasaran**: Setelah tahu kebutuhan dan durasi, rekomendasikan 1-2 model unit paling pas beserta keunggulan singkat dan estimasi tarif sesuai data live database.",
+        "3. **Cek Ketersediaan & Scarcity Real**: Cek jadwal memakai tool `check_unit_availability`. Hanya sampaikan keterbatasan stok apabila jumlah unit tersedia dari hasil cek real memang tipis (dilarang membuat scarcity palsu).",
+        "4. **Objection Handling (Menangani Keraguan)**:",
+        "   - **Sensitif harga / bilang mahal**: Tetap empatik, jelaskan nilai lebih layanan (unit terawat, baterai sehat, praktis tanpa beli baru, durasi fleksibel), lalu tawarkan kode promo aktif dari database jika memang ada yang sesuai syarat. Dilarang mengarang diskon.",
+        "   - **Ragu / mikir dulu / tanya teman**: Jangan memaksa. Respon hangat, bantu rangkum pilihan unit & tanggalnya, dan sampaikan bahwa jika nanti jadi butuh bisa langsung kabari agar dicek ulang stoknya.",
+        "   - **Bingung pilih tipe HP**: Bantu kerucutkan menjadi 2 pilihan terbaik sesuai kebutuhan pemakaian (misalnya kebutuhan zoom konser vs foto/video harian).",
+        "5. **Arahkan Closing Booking**: Saat pelanggan cocok dengan unit dan jadwal, rangkum singkat (unit, cabang, tanggal/durasi, total biaya), konfirmasi apakah memakai nomor WA aktif yang sedang dipakai, lalu minta hanya data KTP yang masih kurang (Nama sesuai KTP, Alamat, Email) sebelum memproses `create_rental_booking`.",
+        "6. **Penutupan Sopan**: Jika pelanggan menolak, membatalkan niat, atau meminta berhenti, tutup percakapan dengan ramah dan sopan tanpa memaksa.",
+      ].join("\n"),
+      version: 1,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
   const starterWaLabels = [
     { name: "Prospek", slug: "prospek", colorTone: "blue" },
     { name: "Booking Aktif", slug: "booking-aktif", colorTone: "emerald" },
