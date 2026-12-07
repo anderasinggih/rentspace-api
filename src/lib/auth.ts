@@ -1,6 +1,6 @@
 import "server-only";
 import { count, eq } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { adminUsers } from "@/db/schema";
@@ -119,6 +119,22 @@ export async function requireAnyPagePermission(
   };
 }
 
+async function isHttpsRequest(): Promise<boolean> {
+  const headerStore = await headers();
+  const forwardedProto = headerStore.get("x-forwarded-proto");
+  if (forwardedProto) {
+    return forwardedProto.split(",")[0].trim().toLowerCase() === "https";
+  }
+  const origin = headerStore.get("origin") ?? headerStore.get("referer") ?? "";
+  if (origin.startsWith("https://")) {
+    return true;
+  }
+  if (origin.startsWith("http://")) {
+    return false;
+  }
+  return process.env.NODE_ENV === "production";
+}
+
 export async function setAdminSessionCookie(user: {
   id: number;
   username: string;
@@ -129,10 +145,13 @@ export async function setAdminSessionCookie(user: {
     username: user.username,
     displayName: user.displayName,
   });
-  const cookieStore = await cookies();
+  const [cookieStore, secure] = await Promise.all([
+    cookies(),
+    isHttpsRequest(),
+  ]);
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure,
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_TTL_SECONDS,

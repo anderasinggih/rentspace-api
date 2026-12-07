@@ -1,16 +1,21 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useSyncExternalStore } from "react";
 import { Button } from "react-aria-components";
+
+const emptySubscribe = () => () => {};
 
 interface AuthFormProps {
   mode: "setup" | "login";
 }
 
 export function AuthForm({ mode }: AuthFormProps) {
-  const router = useRouter();
+  const hydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -47,8 +52,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
-      router.replace(data.redirectTo || "/dashboard");
-      router.refresh();
+      window.location.assign(data.redirectTo || "/dashboard");
     } catch {
       setError("Koneksi ke server gagal.");
       setSubmitting(false);
@@ -160,14 +164,16 @@ export function AuthForm({ mode }: AuthFormProps) {
 
           <Button
             type="submit"
-            isDisabled={submitting}
+            isDisabled={!hydrated || submitting}
             className="w-full cursor-pointer rounded-xl bg-[#007aff] px-4 py-2.5 text-sm font-medium text-white transition-opacity data-[hovered]:opacity-90 data-[pressed]:scale-[0.99] data-[disabled]:opacity-50 dark:bg-[#0a84ff] focus:outline-none"
           >
-            {submitting
-              ? "Memproses..."
-              : isSetup
-                ? "Simpan Admin & Masuk"
-                : "Masuk"}
+            {!hydrated
+              ? "Menyiapkan..."
+              : submitting
+                ? "Memproses..."
+                : isSetup
+                  ? "Simpan Admin & Masuk"
+                  : "Masuk"}
           </Button>
         </form>
       </section>
