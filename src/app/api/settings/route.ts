@@ -77,6 +77,25 @@ const OPTIONAL_SETTING_KEYS = new Set([
   "agreement_first_party_role",
 ]);
 
+function normalizeSettingValue(key: string, rawValue: string): string {
+  const trimmed = rawValue.trim();
+  if (key === "public_app_url" && trimmed.length > 0) {
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new Error(
+        "URL Publik Aplikasi tidak valid. Contoh: https://domainkamu.com"
+      );
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("URL Publik Aplikasi harus diawali http:// atau https://.");
+    }
+    return parsed.origin;
+  }
+  return trimmed;
+}
+
 export async function PUT(request: NextRequest) {
   const { session, errorResponse } =
     await requireApiPermission("settings.write");
@@ -93,7 +112,7 @@ export async function PUT(request: NextRequest) {
         const record = entry as Record<string, unknown>;
         const key = assertNonEmpty(record.settingKey, "Kunci pengaturan");
         const val = OPTIONAL_SETTING_KEYS.has(key)
-          ? String(record.value ?? "").trim()
+          ? normalizeSettingValue(key, String(record.value ?? ""))
           : assertNonEmpty(record.value, "Nilai pengaturan");
         await saveOneSetting(key, val);
         updatedKeys.push(key);
@@ -101,7 +120,7 @@ export async function PUT(request: NextRequest) {
     } else {
       const settingKey = assertNonEmpty(body.settingKey, "Kunci pengaturan");
       const rawValue = OPTIONAL_SETTING_KEYS.has(settingKey)
-        ? String(body.value ?? "").trim()
+        ? normalizeSettingValue(settingKey, String(body.value ?? ""))
         : assertNonEmpty(body.value, "Nilai pengaturan");
       await saveOneSetting(settingKey, rawValue);
       updatedKeys.push(settingKey);

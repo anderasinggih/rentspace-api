@@ -282,8 +282,18 @@ export async function getOrderInvoiceData(
 
   const shareToken = createInvoiceShareToken(order.bookingCode);
   const publicPath = buildPublicInvoicePath(order.bookingCode, shareToken);
-  const configuredBaseUrl =
-    settingMap.get("public_app_url")?.trim().replace(/\/+$/, "") ?? "";
+  const rawConfiguredUrl = settingMap.get("public_app_url")?.trim() ?? "";
+  let configuredBaseUrl = "";
+  if (rawConfiguredUrl) {
+    try {
+      const parsed = new URL(rawConfiguredUrl);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        configuredBaseUrl = parsed.origin;
+      }
+    } catch {
+      configuredBaseUrl = rawConfiguredUrl.replace(/\/+$/, "");
+    }
+  }
   const dynamicOrigin =
     requestOrigin && /^https?:\/\//i.test(requestOrigin)
       ? requestOrigin.trim().replace(/\/+$/, "")
