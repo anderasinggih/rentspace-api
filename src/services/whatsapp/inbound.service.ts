@@ -23,6 +23,7 @@ import {
   resolveActiveSenderPhone08,
   splitForWhatsAppBubbles,
 } from "@/lib/whatsapp-format";
+import { scheduleConversationMemoryRefresh } from "../conversation-memory.service";
 import { generateRentalAiReply, getGeminiConfig } from "../gemini.service";
 import { getOrderInvoiceData } from "../invoice.service";
 import { processIncomingPaymentProofOcr } from "../payment-proof.service";
@@ -332,6 +333,10 @@ export async function handleInboundWaWebhook(input: {
         .where(eq(waConversations.id, conv.id)),
     ]);
 
+    if (!isWaGroupJid(waJid)) {
+      scheduleConversationMemoryRefresh(conv.id);
+    }
+
     return {
       conversationId: conv.id,
       shouldReply: false,
@@ -551,6 +556,10 @@ export async function handleInboundWaWebhook(input: {
   }
 
   if (effectiveMode !== "ai_auto") {
+    if (!isWaGroupJid(waJid)) {
+      scheduleConversationMemoryRefresh(conv.id);
+    }
+
     return {
       conversationId: conv.id,
       shouldReply: false,
@@ -631,6 +640,8 @@ export async function handleInboundWaWebhook(input: {
         bubbles: replyBubbles,
         replyToMessageId: primaryQuoteMessageId,
       });
+
+      scheduleConversationMemoryRefresh(conv.id);
 
       return {
         conversationId: conv.id,
@@ -848,7 +859,7 @@ export async function handleInboundWaWebhook(input: {
     .from(waMessages)
     .where(eq(waMessages.conversationId, conv.id))
     .orderBy(desc(waMessages.createdAt), desc(waMessages.id))
-    .limit(14 + batchItems.length);
+    .limit(16 + batchItems.length);
 
   const history = recentRows
     .slice(batchItems.length)
@@ -905,6 +916,8 @@ export async function handleInboundWaWebhook(input: {
       createdAt: new Date(replyNow.getTime() + replyBubbles.length + i + 1),
     });
   }
+
+  scheduleConversationMemoryRefresh(conv.id);
 
   return {
     conversationId: conv.id,

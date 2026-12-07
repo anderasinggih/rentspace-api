@@ -27,6 +27,8 @@ export interface WaConversationSummaryView {
   isPinned: boolean;
   isMarkedUnread: boolean;
   adminNotes: string | null;
+  aiMemoryNotes: string | null;
+  aiMemoryUpdatedAt: string | null;
   labels: WaLabelView[];
   lastMessageAt: string;
   unreadCount: number;

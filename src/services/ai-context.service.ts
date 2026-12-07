@@ -16,6 +16,7 @@ import {
   waConversations,
   waLabels,
 } from "@/db/schema";
+import { formatConversationMemoryForPrompt } from "@/lib/conversation-memory";
 import { resolveCustomerLevel } from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import {
@@ -187,6 +188,8 @@ export async function buildCustomerLiveOrdersMarkdown(
       customerId: waConversations.customerId,
       phone: waConversations.phone,
       displayName: waConversations.displayName,
+      adminNotes: waConversations.adminNotes,
+      aiMemoryNotes: waConversations.aiMemoryNotes,
     })
     .from(waConversations)
     .where(eq(waConversations.id, conversationId))
@@ -195,6 +198,11 @@ export async function buildCustomerLiveOrdersMarkdown(
   if (!conv) {
     return null;
   }
+
+  const memorySectionLines = formatConversationMemoryForPrompt({
+    aiMemoryNotes: conv.aiMemoryNotes,
+    adminNotes: conv.adminNotes,
+  });
 
   const [allLabels, assignedRows] = await Promise.all([
     db
@@ -258,6 +266,7 @@ export async function buildCustomerLiveOrdersMarkdown(
       "",
       "### Daftar Pesanan Milik Nomor Ini",
       "- Belum ada pesanan tercatat untuk nomor WhatsApp ini.",
+      ...memorySectionLines,
       ...chatGroupSectionLines,
     ].join("\n");
   }
@@ -351,6 +360,7 @@ export async function buildCustomerLiveOrdersMarkdown(
 
   if (orderRows.length === 0) {
     profileLines.push("- Belum ada pesanan tercatat untuk nomor WhatsApp ini.");
+    profileLines.push(...memorySectionLines);
     profileLines.push(...chatGroupSectionLines);
     return profileLines.join("\n");
   }
@@ -391,6 +401,7 @@ export async function buildCustomerLiveOrdersMarkdown(
     );
   }
 
+  profileLines.push(...memorySectionLines);
   profileLines.push(...chatGroupSectionLines);
   return profileLines.join("\n");
 }

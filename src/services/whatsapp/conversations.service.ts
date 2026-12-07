@@ -11,6 +11,7 @@ import {
 import { saveChatMediaBuffer } from "@/lib/media-storage";
 import { isWaGroupJid } from "@/lib/route-slugs";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import { updateConversationMemoryManual } from "../conversation-memory.service";
 import { fetchWaProfilePicture } from "../wa-gateway.service";
 import {
   formatMessagePreview,
@@ -169,6 +170,10 @@ export async function listWaConversations(): Promise<
     isPinned: row.isPinned,
     isMarkedUnread: row.isMarkedUnread,
     adminNotes: row.adminNotes ?? null,
+    aiMemoryNotes: row.aiMemoryNotes ?? null,
+    aiMemoryUpdatedAt: row.aiMemoryUpdatedAt
+      ? row.aiMemoryUpdatedAt.toISOString()
+      : null,
     labels: row.labels.map((item) => ({
       id: item.label.id,
       name: item.label.name,
@@ -240,6 +245,10 @@ export async function getWaConversationDetail(
       isPinned: row.isPinned,
       isMarkedUnread: markAsRead ? false : row.isMarkedUnread,
       adminNotes: row.adminNotes ?? null,
+      aiMemoryNotes: row.aiMemoryNotes ?? null,
+      aiMemoryUpdatedAt: row.aiMemoryUpdatedAt
+        ? row.aiMemoryUpdatedAt.toISOString()
+        : null,
       labels: row.labels.map((item) => ({
         id: item.label.id,
         name: item.label.name,
@@ -307,6 +316,7 @@ export async function updateConversationMeta(input: {
   isPinned?: boolean;
   isMarkedUnread?: boolean;
   adminNotes?: string | null;
+  aiMemoryNotes?: string | null;
   labelIds?: number[];
 }): Promise<void> {
   const id = assertPositiveInt(input.conversationId, "ID percakapan");
@@ -350,6 +360,10 @@ export async function updateConversationMeta(input: {
     .update(waConversations)
     .set(patch)
     .where(eq(waConversations.id, id));
+
+  if (input.aiMemoryNotes !== undefined) {
+    await updateConversationMemoryManual(id, input.aiMemoryNotes);
+  }
 
   if (input.labelIds !== undefined) {
     const uniqueIds = Array.from(

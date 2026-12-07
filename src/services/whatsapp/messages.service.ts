@@ -7,8 +7,10 @@ import {
   saveChatMediaBuffer,
   saveDataUrlAsChatMedia,
 } from "@/lib/media-storage";
+import { isWaGroupJid } from "@/lib/route-slugs";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import { parseAdminValidateCommand } from "@/lib/whatsapp-format";
+import { scheduleConversationMemoryRefresh } from "../conversation-memory.service";
 import { getOrderInvoiceData } from "../invoice.service";
 import {
   revokeWaMessage,
@@ -244,6 +246,10 @@ export async function sendAdminChatMessage(input: {
         .where(eq(waConversations.id, conversationId)),
     ]);
 
+    if (!isWaGroupJid(conv.waJid)) {
+      scheduleConversationMemoryRefresh(conversationId);
+    }
+
     return {
       id: inserted.id,
       conversationId,
@@ -381,6 +387,10 @@ export async function sendAdminMediaMessage(input: {
         })
         .where(eq(waConversations.id, conversationId)),
     ]);
+
+    if (!isWaGroupJid(conv.waJid)) {
+      scheduleConversationMemoryRefresh(conversationId);
+    }
 
     return {
       id: inserted.id,

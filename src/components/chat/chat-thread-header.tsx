@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   Bot,
+  Brain,
   CheckCircle2,
   FileText,
   MailWarning,
@@ -173,6 +174,16 @@ export function ChatThreadHeader({
                   <UserRound className="h-3.5 w-3.5 shrink-0" />
                   <span>Profil, Media & CRM</span>
                 </MenuItem>
+
+                {!detail.conversation.isGroup && (
+                  <MenuItem
+                    id="memory"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                  >
+                    <Brain className="h-3.5 w-3.5 shrink-0" />
+                    <span>Memori Konteks AI</span>
+                  </MenuItem>
+                )}
 
                 <MenuItem
                   id="starred"

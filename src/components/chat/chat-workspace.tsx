@@ -53,6 +53,7 @@ import {
   stripPreviewMarkup,
 } from "./chat-helpers";
 import { ChatLabelsSheet } from "./chat-labels-sheet";
+import { ChatMemorySheet } from "./chat-memory-sheet";
 import { ChatImageLightbox } from "./chat-media-content";
 import { ChatMessageBubble } from "./chat-message-bubble";
 import { ChatSidebar } from "./chat-sidebar";
@@ -125,6 +126,7 @@ export function ChatWorkspace({
   const [connectionSheetOpen, setConnectionSheetOpen] = useState(false);
   const [invoiceSheetOpen, setInvoiceSheetOpen] = useState(false);
   const [labelsSheetOpen, setLabelsSheetOpen] = useState(false);
+  const [memorySheetOpen, setMemorySheetOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string>(
     initialDetail?.customerOrders[0]
       ? String(initialDetail.customerOrders[0].id)
@@ -940,6 +942,8 @@ export function ChatWorkspace({
                     setLabelsSheetOpen(true);
                   } else if (action === "notes") {
                     router.push(getChatProfileHref(detail.conversation));
+                  } else if (action === "memory") {
+                    setMemorySheetOpen(true);
                   } else if (action === "starred") {
                     setShowStarredOnly((prev) => !prev);
                   } else if (action === "invoice") {
@@ -1369,6 +1373,17 @@ export function ChatWorkspace({
         sendingInvoice={sendingInvoice}
         onSelectOrder={setSelectedOrderId}
         onSubmit={handleSendInvoice}
+      />
+
+      <ChatMemorySheet
+        isOpen={memorySheetOpen}
+        onOpenChange={setMemorySheetOpen}
+        conversation={detail?.conversation ?? null}
+        onConversationUpdated={(nextDetail, nextConversations) => {
+          setConversations(nextConversations);
+          setDetail(nextDetail);
+        }}
+        onNotify={(type, text) => setNotice({ type, text })}
       />
 
       <ChatDeleteMessageSheet

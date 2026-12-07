@@ -114,6 +114,23 @@ async function loadFailoverKeyCandidates(): Promise<FailoverKeyCandidate[]> {
   }));
 }
 
+function formatCurrentWibDateTime(now: Date): string {
+  const wibLabel = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(now);
+  const wibIso = new Date(now.getTime() + 7 * 60 * 60 * 1000)
+    .toISOString()
+    .replace("Z", "+07:00");
+  return `${wibLabel} WIB (${wibIso})`;
+}
+
 async function loadBusinessName(): Promise<string> {
   const [row] = await db
     .select({ value: appSettings.value })
@@ -175,25 +192,13 @@ export async function generateRentalAiReply(input: {
         : Promise.resolve(null),
     ]);
 
-  const nowDate = new Date();
-  const wibLabel = new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(nowDate);
-
   const systemInstruction = buildKnowledgeSystemPrompt({
     businessName: liveContext.businessName,
     docs: activeDocs,
     liveContextMd: liveContext.contextMd,
     customerOrdersMd,
     senderPhone: input.senderPhone ?? null,
-    currentDateTimeIso: `${wibLabel} WIB (${nowDate.toISOString()})`,
+    currentDateTimeIso: formatCurrentWibDateTime(new Date()),
   });
 
   const historyContents: Content[] = (input.history ?? [])

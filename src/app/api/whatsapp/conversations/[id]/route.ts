@@ -48,6 +48,7 @@ export async function PATCH(
       isPinned?: unknown;
       isMarkedUnread?: unknown;
       adminNotes?: unknown;
+      aiMemoryNotes?: unknown;
       labelIds?: unknown;
     };
 
@@ -100,6 +101,20 @@ export async function PATCH(
       hasUpdate = true;
     }
 
+    if (body.aiMemoryNotes !== undefined) {
+      if (
+        body.aiMemoryNotes !== null &&
+        typeof body.aiMemoryNotes !== "string"
+      ) {
+        return NextResponse.json(
+          { error: "Catatan memori konteks AI harus berupa teks." },
+          { status: 400 }
+        );
+      }
+      patch.aiMemoryNotes = body.aiMemoryNotes;
+      hasUpdate = true;
+    }
+
     if (body.labelIds !== undefined) {
       if (!Array.isArray(body.labelIds)) {
         return NextResponse.json(
@@ -124,7 +139,11 @@ export async function PATCH(
       getWaConversationDetail(conversationId, false),
       listWaConversations(),
     ]);
-    if (patch.mode !== undefined || patch.adminNotes !== undefined) {
+    if (
+      patch.mode !== undefined ||
+      patch.adminNotes !== undefined ||
+      patch.aiMemoryNotes !== undefined
+    ) {
       const label =
         detail.conversation.customerName ??
         detail.conversation.displayName ??
@@ -135,7 +154,11 @@ export async function PATCH(
         actorName: session.displayName,
         module: "chat",
         action:
-          patch.mode !== undefined ? "chat.mode_changed" : "chat.notes_updated",
+          patch.mode !== undefined
+            ? "chat.mode_changed"
+            : patch.aiMemoryNotes !== undefined
+              ? "chat.memory_updated"
+              : "chat.notes_updated",
         entityType: "conversation",
         entityId: detail.conversation.phone,
         entityLabel: label,
@@ -143,7 +166,9 @@ export async function PATCH(
         summary:
           patch.mode !== undefined
             ? `Mengubah mode chat ${label} ke ${patch.mode === "ai_auto" ? "AI Auto" : "Mode Admin"}`
-            : `Memperbarui catatan internal chat ${label}`,
+            : patch.aiMemoryNotes !== undefined
+              ? `Memperbarui memori konteks AI chat ${label}`
+              : `Memperbarui catatan internal chat ${label}`,
       });
     }
     return NextResponse.json({ ok: true, detail, conversations });
