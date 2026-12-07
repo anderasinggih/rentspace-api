@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, lte, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   branches,
@@ -67,22 +67,12 @@ export async function getFinanceOverviewData(
   if (filter.branchId) {
     conditions.push(eq(financialTransactions.branchId, filter.branchId));
   }
-  if (filter.startDate) {
-    conditions.push(
-      gte(
-        financialTransactions.transactionDate,
-        parseDateBoundary(filter.startDate, "start")
-      )
-    );
-  }
-  if (filter.endDate) {
-    conditions.push(
-      lte(
-        financialTransactions.transactionDate,
-        parseDateBoundary(filter.endDate, "end")
-      )
-    );
-  }
+  const startBoundary = filter.startDate
+    ? parseDateBoundary(filter.startDate, "start")
+    : null;
+  const endBoundary = filter.endDate
+    ? parseDateBoundary(filter.endDate, "end")
+    : null;
 
   const [ledgerRows, branchRows, categoryRows] = await Promise.all([
     db.query.financialTransactions.findMany({
@@ -91,6 +81,7 @@ export async function getFinanceOverviewData(
         branch: true,
         financialCategory: true,
         order: true,
+        payment: true,
       },
       orderBy: [
         desc(financialTransactions.transactionDate),
@@ -131,7 +122,26 @@ export async function getFinanceOverviewData(
     });
   }
 
-  const entries = ledgerRows.map((row) => {
+  const effectiveLedgerRows = ledgerRows
+    .map((row) => ({
+      row,
+      effectiveDate: row.payment?.paidAt ?? row.transactionDate,
+    }))
+    .filter(({ effectiveDate }) => {
+      if (startBoundary && effectiveDate.getTime() < startBoundary.getTime()) {
+        return false;
+      }
+      if (endBoundary && effectiveDate.getTime() > endBoundary.getTime()) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const diff = b.effectiveDate.getTime() - a.effectiveDate.getTime();
+      return diff !== 0 ? diff : b.row.id - a.row.id;
+    });
+
+  const entries = effectiveLedgerRows.map(({ row, effectiveDate }) => {
     if (row.direction === "income") {
       totalIncome += row.amount;
     } else {
@@ -161,7 +171,7 @@ export async function getFinanceOverviewData(
       direction: row.direction,
       amount: row.amount,
       description: row.description,
-      transactionDate: row.transactionDate.toISOString(),
+      transactionDate: effectiveDate.toISOString(),
       orderId: row.orderId,
       paymentId: row.paymentId,
       bookingCode: row.order?.bookingCode ?? null,

@@ -1158,7 +1158,7 @@ export function ChatWorkspace({
                         void patchConversation(
                           detail.conversation.id,
                           { mode: "human_takeover" },
-                          "Chat diambil alih Admin."
+                          "Chat diambil alih Admin. AI aktif kembali otomatis jika idle."
                         );
                       }}
                       className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"

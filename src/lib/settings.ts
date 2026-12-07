@@ -303,8 +303,9 @@ export const SETTING_CATALOG: SettingDefinition[] = [
   {
     settingKey: "ai_human_takeover_minutes",
     settingGroup: "ai",
-    label: "Jeda AI Saat Admin Balas Manual (Menit)",
-    description: "Durasi bot AI diam otomatis ketika admin mengambil alih percakapan.",
+    label: "Jeda AI Saat Admin Ambil Alih (Menit)",
+    description:
+      "AI otomatis aktif kembali jika admin tidak mengirim pesan selama durasi ini (0 = tidak otomatis).",
     valueType: "number",
     inputMode: "number",
     isEncrypted: false,

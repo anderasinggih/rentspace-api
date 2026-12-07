@@ -223,8 +223,8 @@ async function runSeed() {
     {
       settingKey: "ai_human_takeover_minutes",
       settingGroup: "ai",
-      label: "Jeda AI Saat Admin Balas Manual (Menit)",
-      value: "5",
+      label: "Jeda AI Saat Admin Ambil Alih (Menit)",
+      value: "2",
       valueType: "number",
     },
     {

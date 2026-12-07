@@ -22,6 +22,7 @@ import {
 import { cancelOrderProcess } from "./order-process.service";
 import { sendWaTextMessage } from "./wa-gateway.service";
 import { sendGroupNotification } from "./wa-notification.service";
+import { expireStaleHumanTakeovers } from "./whatsapp.service";
 
 export interface ReminderRunSummary {
   queued: number;
@@ -40,6 +41,7 @@ export interface ReminderRunSummary {
 
 export async function processDueReminders(): Promise<ReminderRunSummary> {
   const now = new Date();
+  await expireStaleHumanTakeovers(now);
 
   const [settingRows, statusRows] = await Promise.all([
     db

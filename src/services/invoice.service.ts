@@ -191,7 +191,7 @@ export async function getOrderInvoiceData(
               dpAmount
             );
             qrisOptions.push({
-              label: `DP Minimal (${minDpPercent}%)`,
+              label: `DP ${minDpPercent}%`,
               amount: dpAmount,
               dataUrl: dpGenerated.dataUrl,
               dynamicPayload: dpGenerated.dynamicPayload,
@@ -205,7 +205,7 @@ export async function getOrderInvoiceData(
           remainingAmount
         );
         qrisOptions.push({
-          label: order.paidAmount > 0 ? "Pelunasan Sisa" : "Bayar Lunas",
+          label: order.paidAmount > 0 ? "Sisa Tagihan" : "Lunas",
           amount: remainingAmount,
           dataUrl: fullGenerated.dataUrl,
           dynamicPayload: fullGenerated.dynamicPayload,
@@ -282,7 +282,7 @@ export async function getOrderInvoiceData(
   }
 
   if (publicUrl) {
-    lines.push("", `*Pantau Invoice Real-Time:*`, publicUrl);
+    lines.push("", `*Link Invoice:*`, publicUrl);
   }
 
   return {

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   appSettings,
@@ -18,6 +18,12 @@ import {
   saveDataUrlAsChatMedia,
 } from "@/lib/media-storage";
 import type { PaymentProofForensicsInput } from "@/lib/payment-fraud-scorer";
+import { getRequiredSetting } from "@/lib/settings";
+import {
+  computeTakeoverDeadline,
+  isHumanTakeoverExpired,
+  parseTakeoverTimeoutMinutes,
+} from "@/lib/takeover";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import {
   detectQrisPaymentRequest,
@@ -236,9 +242,37 @@ export async function deleteWaLabel(labelId: number): Promise<void> {
   await db.delete(waLabels).where(eq(waLabels.id, id));
 }
 
+async function getTakeoverDeadlineFromSettings(
+  now: Date
+): Promise<Date | null> {
+  const raw = await getRequiredSetting("ai_human_takeover_minutes");
+  const minutes = parseTakeoverTimeoutMinutes(raw);
+  return computeTakeoverDeadline(now, minutes);
+}
+
+export async function expireStaleHumanTakeovers(
+  now = new Date()
+): Promise<void> {
+  await db
+    .update(waConversations)
+    .set({
+      mode: "ai_auto",
+      humanTakeoverUntil: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(waConversations.mode, "human_takeover"),
+        isNotNull(waConversations.humanTakeoverUntil),
+        lte(waConversations.humanTakeoverUntil, now)
+      )
+    );
+}
+
 export async function listWaConversations(): Promise<
   WaConversationSummaryView[]
 > {
+  await expireStaleHumanTakeovers();
   const rows = await db.query.waConversations.findMany({
     with: {
       customer: true,
@@ -289,6 +323,7 @@ export async function getWaConversationDetail(
   markAsRead = true
 ): Promise<WaConversationDetailView> {
   const id = assertPositiveInt(conversationId, "ID percakapan");
+  await expireStaleHumanTakeovers();
 
   const row = await db.query.waConversations.findFirst({
     where: eq(waConversations.id, id),
@@ -435,7 +470,10 @@ export async function updateConversationMeta(input: {
 
   if (input.mode !== undefined) {
     patch.mode = input.mode;
-    patch.humanTakeoverUntil = null;
+    patch.humanTakeoverUntil =
+      input.mode === "human_takeover"
+        ? await getTakeoverDeadlineFromSettings(now)
+        : null;
   }
   if (input.isPinned !== undefined) {
     patch.isPinned = input.isPinned;
@@ -842,6 +880,7 @@ export async function sendAdminChatMessage(input: {
           }
         : null,
     });
+    const takeoverUntil = await getTakeoverDeadlineFromSettings(now);
     await Promise.all([
       db
         .update(waMessages)
@@ -855,7 +894,7 @@ export async function sendAdminChatMessage(input: {
         .update(waConversations)
         .set({
           mode: "human_takeover",
-          humanTakeoverUntil: null,
+          humanTakeoverUntil: takeoverUntil,
           isMarkedUnread: false,
           lastMessageAt: now,
           unreadCount: 0,
@@ -1006,6 +1045,7 @@ export async function sendAdminMediaMessage(input: {
         : null,
     });
 
+    const takeoverUntil = await getTakeoverDeadlineFromSettings(now);
     await Promise.all([
       db
         .update(waMessages)
@@ -1019,7 +1059,7 @@ export async function sendAdminMediaMessage(input: {
         .update(waConversations)
         .set({
           mode: "human_takeover",
-          humanTakeoverUntil: null,
+          humanTakeoverUntil: takeoverUntil,
           isMarkedUnread: false,
           lastMessageAt: now,
           unreadCount: 0,
@@ -1289,6 +1329,10 @@ export async function handleInboundWaWebhook(input: {
       .where(eq(customers.phone, phone08))
       .limit(1);
 
+    const initialTakeoverUntil = input.fromMe
+      ? await getTakeoverDeadlineFromSettings(now)
+      : null;
+
     const [created] = await db
       .insert(waConversations)
       .values({
@@ -1297,9 +1341,7 @@ export async function handleInboundWaWebhook(input: {
         phone: phone08,
         displayName: input.pushName?.trim() || null,
         mode: input.fromMe ? "human_takeover" : "ai_auto",
-        humanTakeoverUntil: input.fromMe
-          ? new Date(now.getTime() + 30 * 60 * 1000)
-          : null,
+        humanTakeoverUntil: initialTakeoverUntil,
         lastMessageAt: now,
         unreadCount: input.fromMe ? 0 : 1,
         createdAt: now,
@@ -1400,7 +1442,7 @@ export async function handleInboundWaWebhook(input: {
       };
     }
 
-    const takeoverUntil = new Date(now.getTime() + 30 * 60 * 1000);
+    const takeoverUntil = await getTakeoverDeadlineFromSettings(now);
     await Promise.all([
       db.insert(waMessages).values({
         conversationId: conv.id,
@@ -1574,6 +1616,9 @@ export async function handleInboundWaWebhook(input: {
   }
 
   if (isAdminHandoffRequest(effectiveBody)) {
+    const handoffNow = new Date();
+    const handoffTakeoverUntil =
+      await getTakeoverDeadlineFromSettings(handoffNow);
     const handoffText =
       "Baik Kak, percakapan ini langsung kami alihkan ke Admin ya. Mohon tunggu sebentar, Admin segera membalas.";
     await Promise.all([
@@ -1581,8 +1626,8 @@ export async function handleInboundWaWebhook(input: {
         .update(waConversations)
         .set({
           mode: "human_takeover",
-          humanTakeoverUntil: null,
-          updatedAt: new Date(),
+          humanTakeoverUntil: handoffTakeoverUntil,
+          updatedAt: handoffNow,
         })
         .where(eq(waConversations.id, conv.id)),
       db.insert(waMessages).values({
@@ -1596,7 +1641,7 @@ export async function handleInboundWaWebhook(input: {
         mediaUrl: null,
         deliveryStatus: "sent",
         errorMessage: null,
-        createdAt: new Date(),
+        createdAt: handoffNow,
       }),
     ]);
 
@@ -1611,10 +1656,11 @@ export async function handleInboundWaWebhook(input: {
     };
   }
 
-  const takeoverExpired =
-    conv.mode === "human_takeover" &&
-    conv.humanTakeoverUntil !== null &&
-    conv.humanTakeoverUntil.getTime() <= now.getTime();
+  const takeoverExpired = isHumanTakeoverExpired(
+    conv.mode,
+    conv.humanTakeoverUntil,
+    now
+  );
 
   const effectiveMode: "ai_auto" | "human_takeover" = takeoverExpired
     ? "ai_auto"
