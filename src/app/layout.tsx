@@ -24,8 +24,12 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
   },
   icons: {
-    icon: "/images/pwa/icon-192.png",
-    apple: "/images/pwa/apple-touch-icon.png",
+    icon: [
+      { url: "/api/brand/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/api/brand/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/api/brand/icon-192.png",
+    apple: "/api/brand/apple-touch-icon.png",
   },
 };
 

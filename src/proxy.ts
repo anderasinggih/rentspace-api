@@ -9,6 +9,7 @@ export async function proxy(request: NextRequest) {
   if (
     PUBLIC_PATHS.has(pathname) ||
     pathname === "/api/theme" ||
+    pathname.startsWith("/api/brand/") ||
     pathname.startsWith("/invoice/") ||
     pathname.startsWith("/api/public/invoice/") ||
     pathname.startsWith("/api/auth/") ||

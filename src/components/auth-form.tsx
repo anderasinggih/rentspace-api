@@ -60,20 +60,22 @@ export function AuthForm({ mode }: AuthFormProps) {
       <section className="w-full max-w-sm rounded-[28px] border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-7">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <Image
-            src="/images/logo/LOGO RENTAL PLUS WHITE.png"
+            src="/api/brand/WHITE.png"
             alt="RentalPlus"
-            width={156}
-            height={42}
+            width={168}
+            height={29}
             priority
-            className="hidden dark:block"
+            unoptimized
+            className="hidden h-7 w-auto object-contain dark:block"
           />
           <Image
-            src="/images/logo/LOGO RENTAL PLUS BLACK TRANSPARENT.png"
+            src="/api/brand/BLACK.png"
             alt="RentalPlus"
-            width={156}
-            height={42}
+            width={168}
+            height={29}
             priority
-            className="block dark:hidden"
+            unoptimized
+            className="block h-7 w-auto object-contain dark:hidden"
           />
           <div>
             <h1 className="text-lg font-semibold tracking-tight">

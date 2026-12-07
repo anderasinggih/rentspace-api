@@ -50,10 +50,23 @@ export function InvoiceDocument({
   return (
     <article className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-5 text-zinc-900 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100 sm:p-6 print:border-0 print:bg-white print:p-0 print:text-black">
       <header className="flex items-start justify-between gap-4 border-b border-zinc-200 pb-4 dark:border-zinc-800 print:border-zinc-300">
-        <div className="min-w-0 space-y-0.5">
-          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-            {business.name}
-          </h1>
+        <div className="min-w-0 space-y-1">
+          <Image
+            src="/api/brand/WHITE.png"
+            alt={business.name}
+            width={136}
+            height={24}
+            unoptimized
+            className="hidden h-5 w-auto object-contain dark:block print:hidden"
+          />
+          <Image
+            src="/api/brand/BLACK.png"
+            alt={business.name}
+            width={136}
+            height={24}
+            unoptimized
+            className="block h-5 w-auto object-contain dark:hidden print:block"
+          />
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
             {order.branch.name} · {order.branch.phone || business.phone}
           </p>
