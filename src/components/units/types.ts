@@ -1,4 +1,4 @@
-export interface BranchLocationDto {
+interface BranchLocationDto {
   id: number;
   branchId: number;
   address: string;
@@ -17,6 +17,11 @@ export interface BranchDto {
   phone: string;
   isActive: boolean;
   location: BranchLocationDto | null;
+  usage?: {
+    unitCount: number;
+    orderCount: number;
+    financeCount: number;
+  };
 }
 
 export interface UnitCategoryDto {

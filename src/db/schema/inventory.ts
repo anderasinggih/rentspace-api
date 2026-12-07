@@ -3,6 +3,7 @@ import {
   boolean,
   datetime,
   decimal,
+  index,
   int,
   mysqlEnum,
   mysqlTable,
@@ -99,18 +100,29 @@ export const units = mysqlTable("units", {
   updatedAt: datetime("updated_at").notNull(),
 });
 
-export const unitMaintenances = mysqlTable("unit_maintenances", {
-  id: int("id").primaryKey().autoincrement(),
-  unitId: int("unit_id")
-    .notNull()
-    .references(() => units.id, { onDelete: "cascade" }),
-  title: varchar("title", { length: 160 }).notNull(),
-  notes: text("notes"),
-  startAt: datetime("start_at").notNull(),
-  endAt: datetime("end_at").notNull(),
-  isResolved: boolean("is_resolved").notNull().default(false),
-  createdAt: datetime("created_at").notNull(),
-});
+export const unitMaintenances = mysqlTable(
+  "unit_maintenances",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    unitId: int("unit_id")
+      .notNull()
+      .references(() => units.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 160 }).notNull(),
+    notes: text("notes"),
+    startAt: datetime("start_at").notNull(),
+    endAt: datetime("end_at").notNull(),
+    isResolved: boolean("is_resolved").notNull().default(false),
+    createdAt: datetime("created_at").notNull(),
+  },
+  (table) => [
+    index("unit_maint_unit_window_idx").on(
+      table.unitId,
+      table.isResolved,
+      table.startAt,
+      table.endAt
+    ),
+  ]
+);
 
 export const branchesRelations = relations(branches, ({ one, many }) => ({
   location: one(branchLocations),

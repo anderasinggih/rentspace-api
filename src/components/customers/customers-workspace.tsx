@@ -18,7 +18,7 @@ import {
   FilterSelect,
 } from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
-import type { CustomersSummaryDto } from "@/lib/crm";
+import type { CustomersSummaryDto } from "@/services/customer.service";
 import {
   CRM_STATUS_TONE_BADGE,
   type CrmStatusItem,

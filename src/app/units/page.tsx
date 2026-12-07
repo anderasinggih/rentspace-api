@@ -2,7 +2,7 @@ import { AppShell } from "@/components/app-shell";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { UnitsWorkspace } from "@/components/units/units-workspace";
 import { requirePagePermission } from "@/lib/auth";
-import { getUnitsOverviewData } from "@/lib/inventory";
+import { getUnitsOverviewData } from "@/services/inventory.service";
 import { resolveInitialTheme } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";

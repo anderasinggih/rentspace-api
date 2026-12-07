@@ -1,13 +1,8 @@
-import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
-import { customers } from "@/db/schema";
-import {
-  getMysqlErrorMessage,
-  requireApiPermission,
-} from "@/lib/api-auth";
+import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import { getCustomerProfileHref } from "@/lib/route-slugs";
 import { recordActivity } from "@/services/activity.service";
+import { getCustomerIdentityById } from "@/services/customer.service";
 import {
   analyzeCustomerPersonalizationWithAi,
   generatePersonalizedMarketingDraft,
@@ -39,11 +34,7 @@ export async function PATCH(
       personalizationSummary: body.personalizationSummary,
       marketingAngle: body.marketingAngle,
     });
-    const [cust] = await db
-      .select({ fullNameKtp: customers.fullNameKtp, phone: customers.phone })
-      .from(customers)
-      .where(eq(customers.id, customerId))
-      .limit(1);
+    const cust = await getCustomerIdentityById(customerId);
     await recordActivity({
       actorType: "admin",
       actorUserId: session.userId,
@@ -89,11 +80,7 @@ export async function POST(
     if (action === "analyze") {
       const personalization =
         await analyzeCustomerPersonalizationWithAi(customerId);
-      const [cust] = await db
-        .select({ fullNameKtp: customers.fullNameKtp, phone: customers.phone })
-        .from(customers)
-        .where(eq(customers.id, customerId))
-        .limit(1);
+      const cust = await getCustomerIdentityById(customerId);
       await recordActivity({
         actorType: "ai",
         actorUserId: session.userId,
@@ -111,7 +98,7 @@ export async function POST(
 
     if (action === "draft_message") {
       const result = await generatePersonalizedMarketingDraft(
-        Number(id),
+        customerId,
         body.goal
       );
       return NextResponse.json({ ok: true, ...result });
@@ -124,10 +111,10 @@ export async function POST(
   } catch (error) {
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Gagal memproses personalisasi AI.",
+        error: getMysqlErrorMessage(
+          error,
+          "Gagal memproses personalisasi AI."
+        ),
       },
       { status: 400 }
     );

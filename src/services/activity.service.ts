@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, desc, eq, gte, like, lte, or } from "drizzle-orm";
 import { db } from "@/db";
-import { activityLogs, orderHistories, orders } from "@/db/schema";
+import { activityLogs } from "@/db/schema";
 import {
   type ActivityActorType,
   type ActivityChangeItem,
@@ -9,7 +9,6 @@ import {
   type ActivityModule,
   parseActivityChangesJson,
 } from "@/lib/activity";
-import { getOrderInvoiceHref } from "@/lib/route-slugs";
 import { getRequiredSetting } from "@/lib/settings";
 
 export interface RecordActivityInput {
@@ -203,50 +202,4 @@ export async function listActivityFeed(
       aiSystemCount: Math.max(0, total - adminCount),
     },
   };
-}
-
-export async function backfillOrderHistoriesToActivity(): Promise<number> {
-  const [existing] = await db.select({ total: count() }).from(activityLogs);
-  if (Number(existing?.total ?? 0) > 0) {
-    return 0;
-  }
-
-  const historyRows = await db
-    .select({
-      id: orderHistories.id,
-      orderId: orderHistories.orderId,
-      bookingCode: orders.bookingCode,
-      actorType: orderHistories.actorType,
-      actorName: orderHistories.actorName,
-      action: orderHistories.action,
-      diffJson: orderHistories.diffJson,
-      createdAt: orderHistories.createdAt,
-    })
-    .from(orderHistories)
-    .innerJoin(orders, eq(orderHistories.orderId, orders.id))
-    .orderBy(desc(orderHistories.createdAt))
-    .limit(200);
-
-  if (historyRows.length === 0) {
-    return 0;
-  }
-
-  await db.insert(activityLogs).values(
-    historyRows.map((row) => ({
-      actorType: row.actorType,
-      actorUserId: null,
-      actorName: row.actorName,
-      module: "orders",
-      action: `order.${row.action}`,
-      entityType: "order",
-      entityId: row.bookingCode,
-      entityLabel: row.bookingCode,
-      entityHref: getOrderInvoiceHref(row.bookingCode),
-      summary: `Riwayat transaksi ${row.bookingCode}: ${row.action.replace(/_/g, " ")}`,
-      changesJson: null,
-      createdAt: row.createdAt,
-    }))
-  );
-
-  return historyRows.length;
 }

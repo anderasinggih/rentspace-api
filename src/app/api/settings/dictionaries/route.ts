@@ -1,9 +1,10 @@
-import { asc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
-import { paymentMethods } from "@/db/schema";
 import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
-import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import {
+  createPaymentMethod,
+  listPaymentMethods,
+  updatePaymentMethod,
+} from "@/services/dictionary.service";
 
 export async function GET() {
   const { errorResponse } = await requireApiPermission("settings.view");
@@ -11,11 +12,7 @@ export async function GET() {
     return errorResponse;
   }
 
-  const methods = await db
-    .select()
-    .from(paymentMethods)
-    .orderBy(asc(paymentMethods.sortOrder));
-
+  const methods = await listPaymentMethods();
   return NextResponse.json({ methods });
 }
 
@@ -27,37 +24,13 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const name = assertNonEmpty(body.name, "Nama metode pembayaran");
-    const accountInfo = assertNonEmpty(body.accountInfo, "Informasi rekening/instruksi");
-    const code = name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "_")
-      .replace(/^_|_$/g, "");
-    if (!code) {
-      return NextResponse.json(
-        { error: "Nama metode tidak valid." },
-        { status: 400 }
-      );
-    }
-
-    const existing = await db.select().from(paymentMethods);
-    await db.insert(paymentMethods).values({
-      code,
-      name,
-      accountInfo,
-      isActive: body.isActive !== false,
-      sortOrder: existing.length + 1,
-    });
-
-    const methods = await db
-      .select()
-      .from(paymentMethods)
-      .orderBy(asc(paymentMethods.sortOrder));
-
+    const methods = await createPaymentMethod(body);
     return NextResponse.json({ ok: true, methods }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
-      { error: getMysqlErrorMessage(error, "Gagal menambah metode pembayaran.") },
+      {
+        error: getMysqlErrorMessage(error, "Gagal menambah metode pembayaran."),
+      },
       { status: 400 }
     );
   }
@@ -71,31 +44,16 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const id = assertPositiveInt(body.id, "ID metode pembayaran");
-    const name = assertNonEmpty(body.name, "Nama metode");
-    const accountInfo = assertNonEmpty(
-      body.accountInfo,
-      "Informasi rekening/instruksi"
-    );
-
-    await db
-      .update(paymentMethods)
-      .set({
-        name,
-        accountInfo,
-        isActive: Boolean(body.isActive),
-      })
-      .where(eq(paymentMethods.id, id));
-
-    const methods = await db
-      .select()
-      .from(paymentMethods)
-      .orderBy(asc(paymentMethods.sortOrder));
-
+    const methods = await updatePaymentMethod(body);
     return NextResponse.json({ ok: true, methods });
   } catch (error) {
     return NextResponse.json(
-      { error: getMysqlErrorMessage(error, "Gagal memperbarui metode pembayaran.") },
+      {
+        error: getMysqlErrorMessage(
+          error,
+          "Gagal memperbarui metode pembayaran."
+        ),
+      },
       { status: 400 }
     );
   }

@@ -27,21 +27,21 @@ const ALLOWED_LANDING_PATHS = new Set<string>(
   LANDING_PATH_OPTIONS.map((item) => item.path)
 );
 
-export function assertChatFontSize(value: unknown): ChatFontSize {
+function assertChatFontSize(value: unknown): ChatFontSize {
   if (typeof value !== "string" || !ALLOWED_FONT_SIZES.has(value)) {
     throw new Error("Ukuran chat harus salah satu dari: xs, sm, md, lg.");
   }
   return value as ChatFontSize;
 }
 
-export function assertThemePreference(value: unknown): ThemePreference {
+function assertThemePreference(value: unknown): ThemePreference {
   if (typeof value !== "string" || !ALLOWED_THEMES.has(value)) {
     throw new Error("Tema akun harus salah satu dari: system, dark, light.");
   }
   return value as ThemePreference;
 }
 
-export function assertDefaultDashboardTimeframe(
+function assertDefaultDashboardTimeframe(
   value: unknown
 ): DefaultDashboardTimeframe {
   if (typeof value !== "string" || !ALLOWED_TIMEFRAMES.has(value)) {
@@ -52,7 +52,7 @@ export function assertDefaultDashboardTimeframe(
   return value as DefaultDashboardTimeframe;
 }
 
-export function assertTableDensity(value: unknown): TableDensity {
+function assertTableDensity(value: unknown): TableDensity {
   if (typeof value !== "string" || !ALLOWED_DENSITIES.has(value)) {
     throw new Error(
       "Kepadatan tampilan harus bernilai 'comfortable' atau 'compact'."
@@ -61,7 +61,7 @@ export function assertTableDensity(value: unknown): TableDensity {
   return value as TableDensity;
 }
 
-export function assertLandingPath(value: unknown): string {
+function assertLandingPath(value: unknown): string {
   if (typeof value !== "string" || !ALLOWED_LANDING_PATHS.has(value)) {
     throw new Error("Halaman awal setelah login tidak valid.");
   }

@@ -3,7 +3,7 @@ import { PromosWorkspace } from "@/components/promos/promos-workspace";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
-import { getPromosOverviewData } from "@/lib/crm";
+import { getPromosOverviewData } from "@/services/promo.service";
 import { resolveInitialTheme } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";

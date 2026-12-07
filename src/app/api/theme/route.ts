@@ -1,9 +1,7 @@
-import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
-import { adminUsers } from "@/db/schema";
 import { getAdminSession } from "@/lib/auth";
 import { THEME_COOKIE_NAME } from "@/lib/theme";
+import { updateUserThemePreference } from "@/services/auth.service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,10 +16,7 @@ export async function POST(request: NextRequest) {
 
     const session = await getAdminSession();
     if (session) {
-      await db
-        .update(adminUsers)
-        .set({ themePreference: theme, updatedAt: new Date() })
-        .where(eq(adminUsers.id, session.userId));
+      await updateUserThemePreference(session.userId, theme);
     }
 
     const response = NextResponse.json({ ok: true, theme });

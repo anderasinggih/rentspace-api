@@ -5,7 +5,7 @@ import { requirePagePermission } from "@/lib/auth";
 import {
   getCustomersOverviewData,
   summarizeCustomersOverview,
-} from "@/lib/crm";
+} from "@/services/customer.service";
 import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
 import {

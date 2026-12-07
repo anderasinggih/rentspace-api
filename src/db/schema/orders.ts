@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import {
   boolean,
   datetime,
+  index,
   int,
   longtext,
   mysqlEnum,
@@ -31,46 +32,58 @@ export const paymentMethods = mysqlTable("payment_methods", {
   sortOrder: int("sort_order").notNull().default(0),
 });
 
-export const orders = mysqlTable("orders", {
-  id: int("id").primaryKey().autoincrement(),
-  bookingCode: varchar("booking_code", { length: 40 }).notNull().unique(),
-  customerId: int("customer_id")
-    .notNull()
-    .references(() => customers.id, { onDelete: "restrict" }),
-  branchId: int("branch_id")
-    .notNull()
-    .references(() => branches.id, { onDelete: "restrict" }),
-  statusId: int("status_id")
-    .notNull()
-    .references(() => orderStatuses.id, { onDelete: "restrict" }),
-  promoId: int("promo_id").references(() => promos.id, {
-    onDelete: "restrict",
-  }),
-  rentalPurposeCode: varchar("rental_purpose_code", { length: 40 }).references(
-    () => rentalPurposes.code,
-    {
-      onUpdate: "cascade",
-      onDelete: "set null",
-    }
-  ),
-  rentalPurposeDetail: varchar("rental_purpose_detail", { length: 200 }),
-  source: mysqlEnum("source", ["whatsapp", "admin"]).notNull(),
-  startAt: datetime("start_at").notNull(),
-  endAt: datetime("end_at").notNull(),
-  subtotalAmount: int("subtotal_amount").notNull(),
-  discountAmount: int("discount_amount").notNull().default(0),
-  penaltyAmount: int("penalty_amount").notNull().default(0),
-  extraFeeAmount: int("extra_fee_amount").notNull().default(0),
-  totalAmount: int("total_amount").notNull(),
-  paidAmount: int("paid_amount").notNull().default(0),
-  notes: text("notes"),
-  handedOverAt: datetime("handed_over_at"),
-  returnedAt: datetime("returned_at"),
-  invoiceDueAt: datetime("invoice_due_at"),
-  invoiceSentAt: datetime("invoice_sent_at"),
-  createdAt: datetime("created_at").notNull(),
-  updatedAt: datetime("updated_at").notNull(),
-});
+export const orders = mysqlTable(
+  "orders",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    bookingCode: varchar("booking_code", { length: 40 }).notNull().unique(),
+    customerId: int("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "restrict" }),
+    branchId: int("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    statusId: int("status_id")
+      .notNull()
+      .references(() => orderStatuses.id, { onDelete: "restrict" }),
+    promoId: int("promo_id").references(() => promos.id, {
+      onDelete: "restrict",
+    }),
+    rentalPurposeCode: varchar("rental_purpose_code", { length: 40 }).references(
+      () => rentalPurposes.code,
+      {
+        onUpdate: "cascade",
+        onDelete: "set null",
+      }
+    ),
+    rentalPurposeDetail: varchar("rental_purpose_detail", { length: 200 }),
+    source: mysqlEnum("source", ["whatsapp", "admin"]).notNull(),
+    startAt: datetime("start_at").notNull(),
+    endAt: datetime("end_at").notNull(),
+    subtotalAmount: int("subtotal_amount").notNull(),
+    discountAmount: int("discount_amount").notNull().default(0),
+    penaltyAmount: int("penalty_amount").notNull().default(0),
+    extraFeeAmount: int("extra_fee_amount").notNull().default(0),
+    totalAmount: int("total_amount").notNull(),
+    paidAmount: int("paid_amount").notNull().default(0),
+    notes: text("notes"),
+    handedOverAt: datetime("handed_over_at"),
+    returnedAt: datetime("returned_at"),
+    invoiceDueAt: datetime("invoice_due_at"),
+    invoiceSentAt: datetime("invoice_sent_at"),
+    createdAt: datetime("created_at").notNull(),
+    updatedAt: datetime("updated_at").notNull(),
+  },
+  (table) => [
+    index("orders_branch_schedule_idx").on(
+      table.branchId,
+      table.startAt,
+      table.endAt
+    ),
+    index("orders_status_start_idx").on(table.statusId, table.startAt),
+    index("orders_customer_created_idx").on(table.customerId, table.createdAt),
+  ]
+);
 
 export const orderItems = mysqlTable("order_items", {
   id: int("id").primaryKey().autoincrement(),
@@ -124,28 +137,32 @@ export const promoUsages = mysqlTable("promo_usages", {
   usedAt: datetime("used_at").notNull(),
 });
 
-export const payments = mysqlTable("payments", {
-  id: int("id").primaryKey().autoincrement(),
-  orderId: int("order_id")
-    .notNull()
-    .references(() => orders.id, { onDelete: "cascade" }),
-  paymentMethodId: int("payment_method_id")
-    .notNull()
-    .references(() => paymentMethods.id, { onDelete: "restrict" }),
-  paymentType: mysqlEnum("payment_type", [
-    "dp",
-    "settlement",
-    "penalty",
-    "refund",
-  ]).notNull(),
-  amount: int("amount").notNull(),
-  referenceNumber: varchar("reference_number", { length: 120 }),
-  proofImageHash: varchar("proof_image_hash", { length: 32 }),
-  fraudRiskScore: int("fraud_risk_score"),
-  notes: text("notes"),
-  paidAt: datetime("paid_at").notNull(),
-  createdAt: datetime("created_at").notNull(),
-});
+export const payments = mysqlTable(
+  "payments",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    orderId: int("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    paymentMethodId: int("payment_method_id")
+      .notNull()
+      .references(() => paymentMethods.id, { onDelete: "restrict" }),
+    paymentType: mysqlEnum("payment_type", [
+      "dp",
+      "settlement",
+      "penalty",
+      "refund",
+    ]).notNull(),
+    amount: int("amount").notNull(),
+    referenceNumber: varchar("reference_number", { length: 120 }),
+    proofImageHash: varchar("proof_image_hash", { length: 32 }),
+    fraudRiskScore: int("fraud_risk_score"),
+    notes: text("notes"),
+    paidAt: datetime("paid_at").notNull(),
+    createdAt: datetime("created_at").notNull(),
+  },
+  (table) => [index("payments_proof_hash_idx").on(table.proofImageHash)]
+);
 
 export const orderInspections = mysqlTable("order_inspections", {
   id: int("id").primaryKey().autoincrement(),

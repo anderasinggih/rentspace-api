@@ -116,6 +116,28 @@ export function BranchesTab({
     }
   }
 
+  async function handleToggleActive(branch: BranchDto) {
+    const response = await fetch("/api/units/branches", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: branch.id,
+        toggleOnly: true,
+        isActive: !branch.isActive,
+      }),
+    });
+    const data = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      onNotify("error", data.error ?? "Gagal mengubah status cabang.");
+      return;
+    }
+    await onRefresh();
+    onNotify(
+      "ok",
+      branch.isActive ? "Cabang dinonaktifkan." : "Cabang diaktifkan."
+    );
+  }
+
   async function handleDelete(id: number) {
     const response = await fetch(`/api/units/branches?id=${id}`, {
       method: "DELETE",
@@ -159,9 +181,19 @@ export function BranchesTab({
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   WA/Telp: {branch.phone} ·{" "}
                   {branch.isActive ? "Aktif" : "Nonaktif"}
+                  {branch.usage
+                    ? ` · ${branch.usage.unitCount} unit · ${branch.usage.orderCount} transaksi · ${branch.usage.financeCount} keuangan`
+                    : ""}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  onPress={() => handleToggleActive(branch)}
+                  className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                >
+                  {branch.isActive ? "Nonaktifkan" : "Aktifkan"}
+                </Button>
                 <Button
                   type="button"
                   onPress={() => openEdit(branch)}

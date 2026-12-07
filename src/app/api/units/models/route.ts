@@ -1,9 +1,10 @@
-import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
-import { unitModels } from "@/db/schema";
 import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
-import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import {
+  createUnitModel,
+  deleteUnitModel,
+  updateUnitModel,
+} from "@/services/inventory.service";
 
 export async function POST(request: NextRequest) {
   const { errorResponse } = await requireApiPermission("units.write");
@@ -13,33 +14,8 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const categoryId = assertPositiveInt(body.categoryId, "Kategori");
-    const brand = assertNonEmpty(body.brand, "Merek");
-    const name = assertNonEmpty(body.name, "Nama model");
-    const storageSpec = assertNonEmpty(body.storageSpec, "Kapasitas penyimpanan");
-    const colorDefault = assertNonEmpty(body.colorDefault, "Warna bawaan");
-    const photoUrl =
-      typeof body.photoUrl === "string" && body.photoUrl.trim().length > 0
-        ? body.photoUrl.trim()
-        : null;
-    const now = new Date();
-
-    const [inserted] = await db
-      .insert(unitModels)
-      .values({
-        categoryId,
-        brand,
-        name,
-        storageSpec,
-        colorDefault,
-        photoUrl,
-        isActive: body.isActive !== false,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .$returningId();
-
-    return NextResponse.json({ ok: true, id: inserted.id }, { status: 201 });
+    const id = await createUnitModel(body);
+    return NextResponse.json({ ok: true, id }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
       { error: getMysqlErrorMessage(error, "Gagal menambah model unit.") },
@@ -56,31 +32,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const id = assertPositiveInt(body.id, "ID model");
-    const categoryId = assertPositiveInt(body.categoryId, "Kategori");
-    const brand = assertNonEmpty(body.brand, "Merek");
-    const name = assertNonEmpty(body.name, "Nama model");
-    const storageSpec = assertNonEmpty(body.storageSpec, "Kapasitas penyimpanan");
-    const colorDefault = assertNonEmpty(body.colorDefault, "Warna bawaan");
-    const photoUrl =
-      typeof body.photoUrl === "string" && body.photoUrl.trim().length > 0
-        ? body.photoUrl.trim()
-        : null;
-
-    await db
-      .update(unitModels)
-      .set({
-        categoryId,
-        brand,
-        name,
-        storageSpec,
-        colorDefault,
-        photoUrl,
-        isActive: Boolean(body.isActive),
-        updatedAt: new Date(),
-      })
-      .where(eq(unitModels.id, id));
-
+    await updateUnitModel(body);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
@@ -97,8 +49,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    const id = assertPositiveInt(request.nextUrl.searchParams.get("id"), "ID model");
-    await db.delete(unitModels).where(eq(unitModels.id, id));
+    await deleteUnitModel(request.nextUrl.searchParams.get("id"));
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(

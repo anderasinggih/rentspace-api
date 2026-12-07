@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
 import {
+  AnyMySqlColumn,
   boolean,
   datetime,
   index,
@@ -48,7 +49,10 @@ export const waMessages = mysqlTable(
       .notNull()
       .references(() => waConversations.id, { onDelete: "cascade" }),
     externalId: varchar("external_id", { length: 160 }),
-    replyToMessageId: int("reply_to_message_id"),
+    replyToMessageId: int("reply_to_message_id").references(
+      (): AnyMySqlColumn => waMessages.id,
+      { onDelete: "set null" }
+    ),
     direction: mysqlEnum("direction", ["inbound", "outbound"]).notNull(),
     senderType: mysqlEnum("sender_type", [
       "customer",
@@ -127,29 +131,35 @@ export const waConversationLabels = mysqlTable(
   ]
 );
 
-export const waScheduledReminders = mysqlTable("wa_scheduled_reminders", {
-  id: int("id").primaryKey().autoincrement(),
-  orderId: int("order_id")
-    .notNull()
-    .references(() => orders.id, { onDelete: "cascade" }),
-  conversationId: int("conversation_id").references(() => waConversations.id, {
-    onDelete: "set null",
-  }),
-  reminderType: mysqlEnum("reminder_type", [
-    "pickup",
-    "return_soon",
-    "overdue",
-    "ai_followup",
-  ]).notNull(),
-  scheduledFor: datetime("scheduled_for").notNull(),
-  status: mysqlEnum("status", ["pending", "sent", "failed", "cancelled"])
-    .notNull()
-    .default("pending"),
-  attempts: int("attempts").notNull().default(0),
-  lastError: text("last_error"),
-  sentAt: datetime("sent_at"),
-  createdAt: datetime("created_at").notNull(),
-});
+export const waScheduledReminders = mysqlTable(
+  "wa_scheduled_reminders",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    orderId: int("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    conversationId: int("conversation_id").references(() => waConversations.id, {
+      onDelete: "set null",
+    }),
+    reminderType: mysqlEnum("reminder_type", [
+      "pickup",
+      "return_soon",
+      "overdue",
+      "ai_followup",
+    ]).notNull(),
+    scheduledFor: datetime("scheduled_for").notNull(),
+    status: mysqlEnum("status", ["pending", "sent", "failed", "cancelled"])
+      .notNull()
+      .default("pending"),
+    attempts: int("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    sentAt: datetime("sent_at"),
+    createdAt: datetime("created_at").notNull(),
+  },
+  (table) => [
+    index("wa_reminders_status_sched_idx").on(table.status, table.scheduledFor),
+  ]
+);
 
 export const aiKnowledgeDocs = mysqlTable("ai_knowledge_docs", {
   id: int("id").primaryKey().autoincrement(),
@@ -176,22 +186,26 @@ export const aiApiKeys = mysqlTable("ai_api_keys", {
   updatedAt: datetime("updated_at").notNull(),
 });
 
-export const aiLogs = mysqlTable("ai_logs", {
-  id: int("id").primaryKey().autoincrement(),
-  conversationId: int("conversation_id").references(() => waConversations.id, {
-    onDelete: "set null",
-  }),
-  apiKeyId: int("api_key_id").references(() => aiApiKeys.id, {
-    onDelete: "set null",
-  }),
-  modelName: varchar("model_name", { length: 120 }).notNull(),
-  promptTokens: int("prompt_tokens"),
-  completionTokens: int("completion_tokens"),
-  latencyMs: int("latency_ms").notNull(),
-  status: mysqlEnum("status", ["success", "failover", "failed"]).notNull(),
-  errorMessage: text("error_message"),
-  createdAt: datetime("created_at").notNull(),
-});
+export const aiLogs = mysqlTable(
+  "ai_logs",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    conversationId: int("conversation_id").references(() => waConversations.id, {
+      onDelete: "set null",
+    }),
+    apiKeyId: int("api_key_id").references(() => aiApiKeys.id, {
+      onDelete: "set null",
+    }),
+    modelName: varchar("model_name", { length: 120 }).notNull(),
+    promptTokens: int("prompt_tokens"),
+    completionTokens: int("completion_tokens"),
+    latencyMs: int("latency_ms").notNull(),
+    status: mysqlEnum("status", ["success", "failover", "failed"]).notNull(),
+    errorMessage: text("error_message"),
+    createdAt: datetime("created_at").notNull(),
+  },
+  (table) => [index("ai_logs_created_idx").on(table.createdAt)]
+);
 
 export const waConversationsRelations = relations(
   waConversations,
@@ -229,6 +243,11 @@ export const waMessagesRelations = relations(waMessages, ({ one }) => ({
   conversation: one(waConversations, {
     fields: [waMessages.conversationId],
     references: [waConversations.id],
+  }),
+  replyToMessage: one(waMessages, {
+    fields: [waMessages.replyToMessageId],
+    references: [waMessages.id],
+    relationName: "wa_message_replies",
   }),
 }));
 

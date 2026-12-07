@@ -1,35 +1,18 @@
 "use client";
 
 import {
-  ArrowLeft,
-  Bot,
-  CheckCircle2,
   FileText,
   ImageIcon,
-  MailWarning,
   MessageCircle,
   Mic,
-  MoreVertical,
   Paperclip,
-  Pin,
-  PinOff,
   QrCode,
-  Reply,
-  Search,
   Send,
-  Star,
-  StickyNote,
-  Tag,
   Trash2,
-  UserCheck,
-  UserRound,
   Video,
-  Wifi,
-  WifiOff,
   X,
 } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ChangeEvent,
@@ -46,12 +29,8 @@ import {
   MenuItem,
   MenuTrigger,
   Popover,
-  Separator,
 } from "react-aria-components";
-import { CustomerAvatar } from "@/components/shared/customer-avatar";
-import { FormSheet } from "@/components/ui/form-sheet";
 import { IosSpinner } from "@/components/ui/ios-spinner";
-import { formatRupiah } from "@/lib/format";
 import { getChatProfileHref, getChatThreadHref } from "@/lib/route-slugs";
 import type { ChatFontSize } from "@/services/admin-preference.service";
 import type { WaBotStatusView } from "@/services/wa-gateway.service";
@@ -61,15 +40,28 @@ import type {
   WaLabelView,
   WaMessageView,
 } from "@/services/whatsapp.service";
-import { getLabelDotClass, getLabelToneClass } from "./chat-label-utils";
+import {
+  ChatDeleteMessageSheet,
+  ChatInvoiceSheet,
+} from "./chat-action-sheets";
+import {
+  CHAT_FONT_SIZE_OPTIONS,
+  formatDurationSeconds,
+  formatFileSize,
+  getSenderDisplayName,
+  pickAudioRecorderMime,
+  stripPreviewMarkup,
+} from "./chat-helpers";
 import { ChatLabelsSheet } from "./chat-labels-sheet";
-import { ChatImageLightbox, ChatMediaContent } from "./chat-media-content";
+import { ChatImageLightbox } from "./chat-media-content";
+import { ChatMessageBubble } from "./chat-message-bubble";
+import { ChatSidebar } from "./chat-sidebar";
+import { ChatThreadHeader } from "./chat-thread-header";
 import {
   QuickRepliesSheet,
   type QuickReplyItem,
 } from "./quick-replies-sheet";
 import { WaConnectionSheet } from "./wa-connection-sheet";
-import { WaFormattedText } from "./wa-formatted-text";
 
 interface ChatWorkspaceProps {
   initialBotStatus: WaBotStatusView;
@@ -81,117 +73,6 @@ interface ChatWorkspaceProps {
   initialOpenThread?: boolean;
   initialHighlightMessageId?: number | null;
   canReply?: boolean;
-}
-
-const CHAT_FONT_SIZE_OPTIONS: Array<{
-  id: ChatFontSize;
-  label: string;
-  bubbleClass: string;
-  inputClass: string;
-}> = [
-  {
-    id: "xs",
-    label: "Kecil",
-    bubbleClass: "text-[11px] leading-relaxed",
-    inputClass: "text-xs",
-  },
-  {
-    id: "sm",
-    label: "Standar",
-    bubbleClass: "text-[13px] leading-relaxed",
-    inputClass: "text-xs sm:text-sm",
-  },
-  {
-    id: "md",
-    label: "Besar",
-    bubbleClass: "text-[15px] leading-relaxed",
-    inputClass: "text-sm sm:text-base",
-  },
-  {
-    id: "lg",
-    label: "Ekstra",
-    bubbleClass: "text-[17px] leading-relaxed",
-    inputClass: "text-base",
-  },
-];
-
-const SENDER_BADGE: Record<string, string> = {
-  ai: "AI",
-  admin: "Admin",
-  system: "Sistem",
-};
-
-function formatChatTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  const now = new Date();
-  const sameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate();
-
-  if (sameDay) {
-    return new Intl.DateTimeFormat("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(date);
-  }
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function stripPreviewMarkup(text: string): string {
-  return text.replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim();
-}
-
-function getSenderDisplayName(
-  senderType: WaMessageView["senderType"],
-  customerName: string
-): string {
-  if (senderType === "customer") {
-    return customerName;
-  }
-  return SENDER_BADGE[senderType] ?? "Admin";
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatDurationSeconds(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
-
-function pickAudioRecorderMime(): string {
-  if (typeof MediaRecorder === "undefined") {
-    return "";
-  }
-  const candidates = [
-    "audio/ogg;codecs=opus",
-    "audio/mp4",
-    "audio/webm;codecs=opus",
-    "audio/webm",
-  ];
-  for (const mime of candidates) {
-    if (MediaRecorder.isTypeSupported(mime)) {
-      return mime;
-    }
-  }
-  return "";
 }
 
 export function ChatWorkspace({
@@ -992,235 +873,20 @@ export function ChatWorkspace({
       )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <aside
-          className={
-            mobileShowThread
-              ? "hidden h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-black md:flex md:w-80 lg:w-96"
-              : "flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden border-r border-zinc-200 bg-white dark:border-zinc-800/80 dark:bg-black md:w-80 lg:w-96"
-          }
-        >
-          <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3.5 py-2.5 dark:border-zinc-800/80">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold tracking-tight">Live Chat</p>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                {botStatus.status === "open" ? (
-                  <Wifi className="h-3 w-3 shrink-0 text-emerald-500" />
-                ) : (
-                  <WifiOff className="h-3 w-3 shrink-0 text-amber-500" />
-                )}
-                <span className="truncate">
-                  {botStatus.status === "open"
-                    ? (botStatus.phone ?? "WA Online")
-                    : botStatus.status === "connecting"
-                      ? "Scan QR"
-                      : "Bot Offline"}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Button
-                type="button"
-                onPress={() => setLabelsSheetOpen(true)}
-                aria-label="Kelola grup dan label"
-                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
-              >
-                <Tag className="h-3.5 w-3.5" />
-                <span>Grup</span>
-              </Button>
-
-              <Button
-                type="button"
-                onPress={() => setConnectionSheetOpen(true)}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-2.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-              >
-                <QrCode className="h-3.5 w-3.5" />
-                <span>QR</span>
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800/80">
-            <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-[#f5f5f7] px-3 py-1.5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-              <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Cari nama, nomor, catatan, grup..."
-                className="w-full bg-transparent text-xs focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  aria-label="Hapus pencarian"
-                  className="cursor-pointer text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {[
-                { id: "all", label: "Semua" },
-                { id: "personal", label: "Pribadi" },
-                { id: "groups", label: "Grup WA" },
-                { id: "unread", label: "Belum Dibaca" },
-                { id: "pinned", label: "Pin" },
-                { id: "ai", label: "AI" },
-                { id: "admin", label: "Admin" },
-              ].map((pill) => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setActiveFilter(pill.id)}
-                  className={
-                    activeFilter === pill.id
-                      ? "shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                      : "shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                  }
-                >
-                  {pill.label}
-                </button>
-              ))}
-
-              {labels.map((label) => {
-                const filterId = `label:${label.id}`;
-                const active = activeFilter === filterId;
-                return (
-                  <button
-                    key={label.id}
-                    type="button"
-                    onClick={() => setActiveFilter(filterId)}
-                    className={
-                      active
-                        ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                        : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
-                    }
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${getLabelDotClass(label.colorTone)}`}
-                    />
-                    <span>{label.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {botStatus.historySync?.status === "syncing" && (
-            <div className="flex items-center justify-between gap-2 border-b border-zinc-200 bg-sky-500/10 px-3.5 py-2 text-[11px] font-medium text-sky-700 dark:border-zinc-800 dark:text-sky-300">
-              <span>Menyinkronkan riwayat WhatsApp...</span>
-              <span className="tabular-nums">
-                {botStatus.historySync.progress !== null
-                  ? `${botStatus.historySync.progress}%`
-                  : `${botStatus.historySync.totalChatsSynced} chat`}
-              </span>
-            </div>
-          )}
-
-          <div className="rp-safe-chat-list min-h-0 flex-1 divide-y divide-zinc-200/70 overflow-y-auto overscroll-y-contain touch-pan-y dark:divide-zinc-900">
-            {filteredConversations.map((conv) => {
-              const active = conv.id === selectedId;
-              const label = conv.customerName ?? conv.displayName ?? conv.phone;
-              const hasUnread = conv.unreadCount > 0 || conv.isMarkedUnread;
-              return (
-                <button
-                  key={conv.id}
-                  type="button"
-                  onClick={() => {
-                    void selectConversation(conv.id);
-                  }}
-                  className={
-                    active
-                      ? "flex w-full cursor-pointer items-start gap-3 bg-zinc-100 px-3.5 py-3 text-left transition-colors dark:bg-[#1c1c1e]"
-                      : "flex w-full cursor-pointer items-start gap-3 px-3.5 py-3 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
-                  }
-                >
-                  <CustomerAvatar
-                    name={label}
-                    avatarUrl={conv.avatarUrl}
-                    size="md"
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1">
-                        {conv.isPinned && (
-                          <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
-                        )}
-                        <p className="truncate text-xs font-semibold">{label}</p>
-                        {conv.adminNotes && (
-                          <StickyNote className="h-3 w-3 shrink-0 text-amber-500" />
-                        )}
-                      </div>
-                      <span
-                        className={
-                          conv.isGroup
-                            ? "shrink-0 rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300"
-                            : conv.mode === "ai_auto"
-                              ? "shrink-0 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
-                              : "shrink-0 rounded-md bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                        }
-                      >
-                        {conv.isGroup
-                          ? "Grup"
-                          : conv.mode === "ai_auto"
-                            ? "AI"
-                            : "Admin"}
-                      </span>
-                    </div>
-
-                    <div className="mt-0.5 flex items-center justify-between gap-2">
-                      <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {conv.lastMessagePreview
-                          ? stripPreviewMarkup(conv.lastMessagePreview)
-                          : conv.phone}
-                      </p>
-                      {conv.unreadCount > 0 ? (
-                        <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[#007aff] px-1 text-[10px] font-semibold text-white dark:bg-[#0a84ff]">
-                          {conv.unreadCount}
-                        </span>
-                      ) : hasUnread ? (
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#007aff] dark:bg-[#0a84ff]" />
-                      ) : null}
-                    </div>
-
-                    {conv.labels.length > 0 && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                        {conv.labels.slice(0, 2).map((tag) => (
-                          <span
-                            key={tag.id}
-                            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-medium ${getLabelToneClass(tag.colorTone)}`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${getLabelDotClass(tag.colorTone)}`}
-                            />
-                            <span>{tag.name}</span>
-                          </span>
-                        ))}
-                        {conv.labels.length > 2 && (
-                          <span className="text-[9px] text-zinc-500">
-                            +{conv.labels.length - 2}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-
-            {filteredConversations.length === 0 && (
-              <div className="flex flex-col items-center justify-center px-6 py-16 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                <MessageCircle className="mb-2 h-6 w-6 opacity-40" />
-                <p>Tidak ada percakapan yang cocok.</p>
-              </div>
-            )}
-          </div>
-        </aside>
+        <ChatSidebar
+          mobileShowThread={mobileShowThread}
+          botStatus={botStatus}
+          labels={labels}
+          conversations={filteredConversations}
+          selectedId={selectedId}
+          searchQuery={searchQuery}
+          activeFilter={activeFilter}
+          onSearchChange={setSearchQuery}
+          onFilterChange={setActiveFilter}
+          onSelectConversation={(id) => void selectConversation(id)}
+          onOpenLabels={() => setLabelsSheetOpen(true)}
+          onOpenConnection={() => setConnectionSheetOpen(true)}
+        />
 
         <section
           className={
@@ -1231,261 +897,73 @@ export function ChatWorkspace({
         >
           {detail ? (
             <>
-              <div className="flex items-center justify-between gap-2 border-b border-zinc-200 bg-white px-2.5 py-2 dark:border-zinc-800/80 dark:bg-black sm:px-5 sm:py-2.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    onPress={() => {
-                      setMobileShowThread(false);
-                      if (typeof window !== "undefined") {
-                        window.history.replaceState(null, "", "/chat");
+              <ChatThreadHeader
+                detail={detail}
+                activeName={activeName}
+                togglingMode={togglingMode}
+                showStarredOnly={showStarredOnly}
+                starredCount={starredCount}
+                onBackToList={() => {
+                  setMobileShowThread(false);
+                  if (typeof window !== "undefined") {
+                    window.history.replaceState(null, "", "/chat");
+                  }
+                }}
+                onAvatarClick={() => {
+                  if (detail.conversation.avatarUrl) {
+                    setLightboxMedia({
+                      url: detail.conversation.avatarUrl,
+                      caption: activeName,
+                    });
+                    return;
+                  }
+                  router.push(getChatProfileHref(detail.conversation));
+                }}
+                onToggleMode={(nextMode) =>
+                  void patchConversation(
+                    detail.conversation.id,
+                    { mode: nextMode },
+                    nextMode === "ai_auto"
+                      ? "AI Auto aktif untuk chat ini."
+                      : "Chat diambil alih Admin. AI aktif kembali otomatis jika idle."
+                  )
+                }
+                onMenuAction={(action) => {
+                  if (action === "pin") {
+                    const nextPin = !detail.conversation.isPinned;
+                    void patchConversation(
+                      detail.conversation.id,
+                      { isPinned: nextPin },
+                      nextPin ? "Chat disematkan." : "Pin dilepas."
+                    );
+                  } else if (action === "labels") {
+                    setLabelsSheetOpen(true);
+                  } else if (action === "notes") {
+                    router.push(getChatProfileHref(detail.conversation));
+                  } else if (action === "starred") {
+                    setShowStarredOnly((prev) => !prev);
+                  } else if (action === "invoice") {
+                    if (detail.customerOrders[0]) {
+                      setSelectedOrderId(String(detail.customerOrders[0].id));
+                    }
+                    setInvoiceSheetOpen(true);
+                  } else if (action === "validate") {
+                    setDraftText("/validate");
+                    composerInputRef.current?.focus();
+                  } else if (action === "unread") {
+                    void patchConversation(
+                      detail.conversation.id,
+                      { isMarkedUnread: true },
+                      "Ditandai belum dibaca."
+                    ).then((ok) => {
+                      if (ok) {
+                        setMobileShowThread(false);
                       }
-                    }}
-                    aria-label="Kembali ke daftar chat"
-                    className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-900 md:hidden"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </Button>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (detail.conversation.avatarUrl) {
-                          setLightboxMedia({
-                            url: detail.conversation.avatarUrl,
-                            caption: activeName,
-                          });
-                          return;
-                        }
-                        router.push(getChatProfileHref(detail.conversation));
-                      }}
-                      aria-label={`Lihat foto profil ${activeName}`}
-                      className="shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-85"
-                    >
-                      <CustomerAvatar
-                        name={activeName}
-                        avatarUrl={detail.conversation.avatarUrl}
-                        size="sm"
-                      />
-                    </button>
-                    <Link
-                      href={getChatProfileHref(detail.conversation)}
-                      className="min-w-0 rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <p className="truncate text-sm font-semibold">
-                          {activeName}
-                        </p>
-                        {detail.conversation.isGroup && (
-                          <span className="shrink-0 rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
-                            Grup
-                          </span>
-                        )}
-                        {detail.conversation.isPinned && (
-                          <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
-                        )}
-                      </div>
-                      <p className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {detail.conversation.isGroup
-                          ? "Grup WhatsApp · Mode Manual"
-                          : detail.conversation.phone}
-                      </p>
-                    </Link>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {!detail.conversation.isGroup &&
-                    (detail.conversation.mode === "ai_auto" ? (
-                      <Button
-                        type="button"
-                        isDisabled={togglingMode}
-                        onPress={() => {
-                          void patchConversation(
-                            detail.conversation.id,
-                            { mode: "human_takeover" },
-                            "Chat diambil alih Admin. AI aktif kembali otomatis jika idle."
-                          );
-                        }}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-                      >
-                        <UserCheck className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Ambil Alih</span>
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        isDisabled={togglingMode}
-                        onPress={() => {
-                          void patchConversation(
-                            detail.conversation.id,
-                            { mode: "ai_auto" },
-                            "AI Auto aktif untuk chat ini."
-                          );
-                        }}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-2.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
-                      >
-                        <Bot className="h-3.5 w-3.5" />
-                        <span>AI Auto</span>
-                      </Button>
-                    ))}
-
-                  <MenuTrigger>
-                    <Button
-                      aria-label="Menu opsi percakapan"
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-zinc-200 text-zinc-700 hover:bg-zinc-100 focus:outline-none dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
-                    <Popover
-                      placement="bottom end"
-                      offset={8}
-                      className="z-50 w-56 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e]"
-                    >
-                      <Menu
-                        onAction={(key) => {
-                          const action = String(key);
-                          if (action === "pin") {
-                            const nextPin = !detail.conversation.isPinned;
-                            void patchConversation(
-                              detail.conversation.id,
-                              { isPinned: nextPin },
-                              nextPin ? "Chat disematkan." : "Pin dilepas."
-                            );
-                          } else if (action === "labels") {
-                            setLabelsSheetOpen(true);
-                          } else if (action === "notes") {
-                            router.push(getChatProfileHref(detail.conversation));
-                          } else if (action === "starred") {
-                            setShowStarredOnly((prev) => !prev);
-                          } else if (action === "invoice") {
-                            if (detail.customerOrders[0]) {
-                              setSelectedOrderId(
-                                String(detail.customerOrders[0].id)
-                              );
-                            }
-                            setInvoiceSheetOpen(true);
-                          } else if (action === "validate") {
-                            setDraftText("/validate");
-                            composerInputRef.current?.focus();
-                          } else if (action === "unread") {
-                            void patchConversation(
-                              detail.conversation.id,
-                              { isMarkedUnread: true },
-                              "Ditandai belum dibaca."
-                            ).then((ok) => {
-                              if (ok) {
-                                setMobileShowThread(false);
-                              }
-                            });
-                          }
-                        }}
-                        className="outline-none"
-                      >
-                        <MenuItem
-                          id="pin"
-                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
-                        >
-                          {detail.conversation.isPinned ? (
-                            <PinOff className="h-3.5 w-3.5 shrink-0" />
-                          ) : (
-                            <Pin className="h-3.5 w-3.5 shrink-0" />
-                          )}
-                          <span>
-                            {detail.conversation.isPinned
-                              ? "Lepas Pin Chat"
-                              : "Pin Chat ke Atas"}
-                          </span>
-                        </MenuItem>
-
-                        <MenuItem
-                          id="labels"
-                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
-                        >
-                          <Tag className="h-3.5 w-3.5 shrink-0" />
-                          <span>Grup & Label Pelanggan</span>
-                        </MenuItem>
-
-                        <MenuItem
-                          id="notes"
-                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
-                        >
-                          <UserRound className="h-3.5 w-3.5 shrink-0" />
-                          <span>Profil, Media & CRM</span>
-                        </MenuItem>
-
-                        <MenuItem
-                          id="starred"
-                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
-                        >
-                          <Star className="h-3.5 w-3.5 shrink-0" />
-                          <span>
-                            {showStarredOnly
-                              ? "Tampilkan Semua Pesan"
-                              : `Pesan Berbintang (${starredCount})`}
-                          </span>
-                        </MenuItem>
-
-                        <Separator className="my-1 h-px bg-zinc-200 dark:bg-zinc-800" />
-
-                        {detail.customerOrders.length > 0 && (
-                          <MenuItem
-                            id="invoice"
-                            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
-                          >
-                            <FileText className="h-3.5 w-3.5 shrink-0" />
-                            <span>Kirim Invoice & QRIS</span>
-                          </MenuItem>
-                        )}
-
-                        <MenuItem
-                          id="validate"
-                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-emerald-700 outline-none data-[focused]:bg-emerald-50 dark:text-emerald-400 dark:data-[focused]:bg-emerald-950/50"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          <span>Validasi Bayar (/validate)</span>
-                        </MenuItem>
-
-                        <MenuItem
-                          id="unread"
-                          className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
-                        >
-                          <MailWarning className="h-3.5 w-3.5 shrink-0" />
-                          <span>Tandai Belum Dibaca</span>
-                        </MenuItem>
-                      </Menu>
-                    </Popover>
-                  </MenuTrigger>
-                </div>
-              </div>
-
-              {detail.conversation.adminNotes && (
-                <Link
-                  href={getChatProfileHref(detail.conversation)}
-                  className="flex w-full items-center gap-2 border-b border-zinc-200 bg-amber-500/8 px-3.5 py-1.5 text-left text-[11px] text-amber-800 transition-colors hover:bg-amber-500/12 dark:border-zinc-800/80 dark:bg-[#1c1c1e] dark:text-amber-300 sm:px-5"
-                >
-                  <StickyNote className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">
-                    {detail.conversation.adminNotes}
-                  </span>
-                </Link>
-              )}
-
-              {showStarredOnly && (
-                <div className="flex items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-100 px-3.5 py-1.5 text-[11px] dark:border-zinc-800/80 dark:bg-[#1c1c1e] sm:px-5">
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                    <span>Pesan berbintang ({starredCount})</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowStarredOnly(false)}
-                    className="cursor-pointer font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
-                  >
-                    Tampilkan semua
-                  </button>
-                </div>
-              )}
+                    });
+                  }
+                }}
+                onClearStarredFilter={() => setShowStarredOnly(false)}
+              />
 
               <div
                 ref={threadScrollRef}
@@ -1512,9 +990,7 @@ export function ChatWorkspace({
                           <Button
                             type="button"
                             isDisabled={syncingOlder}
-                            onPress={() => {
-                              void handleLoadOlderFromWa();
-                            }}
+                            onPress={() => void handleLoadOlderFromWa()}
                             className="cursor-pointer rounded-full border border-zinc-200 bg-white px-3 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50 data-[disabled]:opacity-50 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-300 dark:hover:bg-zinc-900"
                           >
                             {syncingOlder
@@ -1523,213 +999,23 @@ export function ChatWorkspace({
                           </Button>
                         </div>
                       )}
-                    {visibleMessages.map((msg) => {
-                      const isOutbound = msg.direction === "outbound";
-                      const hasStoredImage =
-                        msg.messageType === "image" &&
-                        Boolean(
-                          msg.mediaUrl &&
-                            msg.mediaUrl.startsWith("/api/whatsapp/media/")
-                        );
-                      const isFramelessImage =
-                        hasStoredImage &&
-                        msg.body.trim().length === 0 &&
-                        !msg.replyTo;
-                      const senderLabel = isOutbound
-                        ? SENDER_BADGE[msg.senderType] ?? null
-                        : null;
-
-                      return (
-                        <div
-                          key={msg.id}
-                          id={`wa-msg-${msg.id}`}
-                          className={
-                            isOutbound
-                              ? "group flex items-end justify-end gap-1.5"
-                              : "group flex items-end justify-start gap-1.5"
-                          }
-                        >
-                          {isOutbound && (
-                            <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 sm:opacity-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setReplyTarget(msg);
-                                  composerInputRef.current?.focus();
-                                }}
-                                aria-label="Balas pesan"
-                                className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
-                              >
-                                <Reply className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  void handleToggleStar(msg);
-                                }}
-                                aria-label={
-                                  msg.isStarred
-                                    ? "Hapus bintang"
-                                    : "Bintangi pesan"
-                                }
-                                className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-amber-500 dark:hover:bg-zinc-900"
-                              >
-                                <Star
-                                  className={
-                                    msg.isStarred
-                                      ? "h-3.5 w-3.5 fill-amber-400 text-amber-400"
-                                      : "h-3.5 w-3.5"
-                                  }
-                                />
-                              </button>
-                              {canReply && (
-                                <button
-                                  type="button"
-                                  onClick={() => setDeleteTarget(msg)}
-                                  aria-label="Hapus pesan"
-                                  className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-red-500 dark:hover:bg-zinc-900 dark:hover:text-red-400"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          )}
-
-                          {isFramelessImage ? (
-                            <div className="max-w-[78vw] sm:max-w-sm">
-                              <ChatMediaContent
-                                msg={msg}
-                                isOutbound={isOutbound}
-                                frameless
-                                onPreviewImage={setLightboxMedia}
-                              />
-                              <div
-                                className={
-                                  isOutbound
-                                    ? "mt-1 flex items-center justify-end gap-1.5 px-1 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400"
-                                    : "mt-1 flex items-center justify-start gap-1.5 px-1 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400"
-                                }
-                              >
-                                {msg.isStarred && (
-                                  <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
-                                )}
-                                <span>{formatChatTime(msg.createdAt)}</span>
-                                {senderLabel && <span>· {senderLabel}</span>}
-                                {isOutbound && msg.deliveryStatus === "failed" && (
-                                  <span className="font-semibold text-red-500">
-                                    Gagal
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ) : (
-                            <div
-                              className={
-                                isOutbound
-                                  ? `max-w-[82%] rounded-2xl rounded-br-sm bg-[#1d4078] text-[#f5f8fc] dark:bg-[#19355c] dark:text-[#eef4fc] sm:max-w-xl ${hasStoredImage ? "p-1.5" : "px-3.5 py-2"} ${activeFontPreset.bubbleClass}`
-                                  : `max-w-[82%] rounded-2xl rounded-bl-sm border border-zinc-200/90 bg-white text-zinc-900 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100 sm:max-w-xl ${hasStoredImage ? "p-1.5" : "px-3.5 py-2"} ${activeFontPreset.bubbleClass}`
-                              }
-                            >
-                              {msg.replyTo && (
-                                <button
-                                  type="button"
-                                  onClick={() => scrollToMessage(msg.replyTo!.id)}
-                                  className={
-                                    isOutbound
-                                      ? "mb-1.5 block w-full cursor-pointer rounded-lg border-l-2 border-blue-200/80 bg-black/20 px-2.5 py-1.5 text-left text-[11px]"
-                                      : "mb-1.5 block w-full cursor-pointer rounded-lg border-l-2 border-[#1d4078] bg-zinc-100 px-2.5 py-1.5 text-left text-[11px] dark:border-blue-400 dark:bg-black/60"
-                                  }
-                                >
-                                  <p className="font-semibold opacity-90">
-                                    {getSenderDisplayName(
-                                      msg.replyTo.senderType,
-                                      activeName
-                                    )}
-                                  </p>
-                                  <p className="line-clamp-2 opacity-80">
-                                    {stripPreviewMarkup(msg.replyTo.body)}
-                                  </p>
-                                </button>
-                              )}
-
-                              <ChatMediaContent
-                                msg={msg}
-                                isOutbound={isOutbound}
-                                onPreviewImage={setLightboxMedia}
-                              />
-
-                              <div className={hasStoredImage ? "px-2 pt-1.5 pb-0.5" : ""}>
-                                {msg.body.trim().length > 0 && (
-                                  <WaFormattedText
-                                    text={msg.body}
-                                    isOutbound={isOutbound}
-                                  />
-                                )}
-
-                                <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] tabular-nums opacity-70">
-                                  {msg.isStarred && (
-                                    <Star className="h-2.5 w-2.5 fill-current" />
-                                  )}
-                                  <span>{formatChatTime(msg.createdAt)}</span>
-                                  {senderLabel && <span>· {senderLabel}</span>}
-                                  {isOutbound && msg.deliveryStatus === "failed" && (
-                                    <span className="font-semibold text-red-200">
-                                      Gagal
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {!isOutbound && (
-                            <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 sm:opacity-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setReplyTarget(msg);
-                                  composerInputRef.current?.focus();
-                                }}
-                                aria-label="Balas pesan"
-                                className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
-                              >
-                                <Reply className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  void handleToggleStar(msg);
-                                }}
-                                aria-label={
-                                  msg.isStarred
-                                    ? "Hapus bintang"
-                                    : "Bintangi pesan"
-                                }
-                                className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-amber-500 dark:hover:bg-zinc-900"
-                              >
-                                <Star
-                                  className={
-                                    msg.isStarred
-                                      ? "h-3.5 w-3.5 fill-amber-400 text-amber-400"
-                                      : "h-3.5 w-3.5"
-                                  }
-                                />
-                              </button>
-                              {canReply && (
-                                <button
-                                  type="button"
-                                  onClick={() => setDeleteTarget(msg)}
-                                  aria-label="Hapus pesan"
-                                  className="cursor-pointer rounded-full p-1.5 text-zinc-400 hover:bg-zinc-200 hover:text-red-500 dark:hover:bg-zinc-900 dark:hover:text-red-400"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                    {visibleMessages.map((msg) => (
+                      <ChatMessageBubble
+                        key={msg.id}
+                        msg={msg}
+                        activeName={activeName}
+                        bubbleFontClass={activeFontPreset.bubbleClass}
+                        canReply={canReply}
+                        onReply={(target) => {
+                          setReplyTarget(target);
+                          composerInputRef.current?.focus();
+                        }}
+                        onToggleStar={(target) => void handleToggleStar(target)}
+                        onDelete={setDeleteTarget}
+                        onScrollToMessage={scrollToMessage}
+                        onPreviewImage={setLightboxMedia}
+                      />
+                    ))}
                   </div>
                 )}
               </div>
@@ -2075,123 +1361,22 @@ export function ChatWorkspace({
         onUpdated={setQuickReplies}
       />
 
-      <FormSheet
+      <ChatInvoiceSheet
         isOpen={invoiceSheetOpen}
         onOpenChange={setInvoiceSheetOpen}
-        title="Kirim Invoice & QRIS"
-        subtitle="Pilih order untuk mengirim ringkasan tagihan + gambar QRIS Dinamis."
-      >
-        <form onSubmit={handleSendInvoice} className="space-y-4">
-          <div className="space-y-1">
-            <label className="text-xs text-zinc-500 dark:text-zinc-400">
-              Transaksi
-            </label>
-            <select
-              required
-              value={selectedOrderId}
-              onChange={(event) => setSelectedOrderId(event.target.value)}
-              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
-            >
-              {(detail?.customerOrders ?? []).map((order) => (
-                <option key={order.id} value={order.id}>
-                  {order.bookingCode} · {order.statusLabel} · Sisa{" "}
-                  {formatRupiah(
-                    Math.max(0, order.totalAmount - order.paidAmount)
-                  )}
-                </option>
-              ))}
-            </select>
-          </div>
+        orders={detail?.customerOrders ?? []}
+        selectedOrderId={selectedOrderId}
+        sendingInvoice={sendingInvoice}
+        onSelectOrder={setSelectedOrderId}
+        onSubmit={handleSendInvoice}
+      />
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              onPress={() => setInvoiceSheetOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              isDisabled={sendingInvoice || !selectedOrderId}
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
-            >
-              {sendingInvoice ? "Mengirim..." : "Kirim"}
-            </Button>
-          </div>
-        </form>
-      </FormSheet>
-
-      <FormSheet
-        isOpen={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open && !deletingMessage) {
-            setDeleteTarget(null);
-          }
-        }}
-        title="Hapus Pesan"
-        subtitle="Pilih apakah pesan hanya dihapus di dashboard atau juga ditarik dari WhatsApp pelanggan."
-      >
-        {deleteTarget && (
-          <div className="space-y-4">
-            <div className="rounded-xl border border-zinc-200 bg-[#f5f5f7] px-3.5 py-2.5 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-black dark:text-zinc-300">
-              <p className="line-clamp-3 break-words">
-                {deleteTarget.body.trim()
-                  ? stripPreviewMarkup(deleteTarget.body)
-                  : deleteTarget.mediaFileName ?? `[${deleteTarget.messageType}]`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              {deleteTarget.direction === "outbound" &&
-                Boolean(deleteTarget.externalId) && (
-                  <Button
-                    type="button"
-                    isDisabled={deletingMessage}
-                    onPress={() => {
-                      void handleDeleteMessage("everyone");
-                    }}
-                    className="w-full cursor-pointer rounded-xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white data-[disabled]:opacity-50 dark:bg-red-600"
-                  >
-                    {deletingMessage
-                      ? "Menghapus..."
-                      : "Hapus untuk Semua Orang"}
-                  </Button>
-                )}
-
-              <Button
-                type="button"
-                isDisabled={deletingMessage}
-                onPress={() => {
-                  void handleDeleteMessage("me");
-                }}
-                className="w-full cursor-pointer rounded-xl border border-red-300 px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 data-[disabled]:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
-              >
-                {deletingMessage ? "Menghapus..." : "Hapus untuk Saya"}
-              </Button>
-
-              {!(
-                deleteTarget.direction === "outbound" &&
-                Boolean(deleteTarget.externalId)
-              ) && (
-                <p className="text-center text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Hapus untuk semua orang hanya tersedia untuk pesan keluar yang
-                  sudah terkirim ke WhatsApp.
-                </p>
-              )}
-
-              <Button
-                type="button"
-                isDisabled={deletingMessage}
-                onPress={() => setDeleteTarget(null)}
-                className="w-full cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
-              >
-                Batal
-              </Button>
-            </div>
-          </div>
-        )}
-      </FormSheet>
+      <ChatDeleteMessageSheet
+        target={deleteTarget}
+        deleting={deletingMessage}
+        onClose={() => setDeleteTarget(null)}
+        onDelete={(scope) => void handleDeleteMessage(scope)}
+      />
     </div>
   );
 }
