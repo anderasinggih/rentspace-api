@@ -9,7 +9,16 @@ import {
   type CrmStatusTone,
   type CustomerLevelProgress,
 } from "@/lib/crm-level";
-import { listCrmLevels, listCrmStatuses } from "./crm-config.service";
+import type {
+  CommunicationStyle,
+  RentalPurposeItem,
+} from "@/lib/rental-purpose";
+import {
+  listCrmLevels,
+  listCrmStatuses,
+  listRentalPurposes,
+} from "./crm-config.service";
+import type { CustomerPersonalizationView } from "./personalization.service";
 import { listWaLabels, type WaLabelView } from "./whatsapp.service";
 
 export interface CustomerProfileMediaItem {
@@ -55,6 +64,9 @@ export interface CustomerProfileOrderItem {
   paidAmount: number;
   remainingAmount: number;
   source: "admin" | "whatsapp";
+  rentalPurposeCode: string | null;
+  rentalPurposeLabel: string | null;
+  rentalPurposeDetail: string | null;
 }
 
 export interface CustomerFullProfileView {
@@ -74,6 +86,8 @@ export interface CustomerFullProfileView {
     };
     createdAt: string;
   } | null;
+  personalization: CustomerPersonalizationView | null;
+  availablePurposes: RentalPurposeItem[];
   level: CustomerLevelProgress;
   availableStatuses: CrmStatusItem[];
   stats: {
@@ -110,11 +124,14 @@ export async function getCustomerFullProfile(input: {
   customerId?: number | null;
   conversationId?: number | null;
 }): Promise<CustomerFullProfileView> {
-  const [availableLabels, availableStatuses, levelRules] = await Promise.all([
-    listWaLabels(),
-    listCrmStatuses(false),
-    listCrmLevels(),
-  ]);
+  const [availableLabels, availableStatuses, levelRules, availablePurposes] =
+    await Promise.all([
+      listWaLabels(),
+      listCrmStatuses(false),
+      listCrmLevels(),
+      listRentalPurposes(false),
+    ]);
+  const purposeByCode = new Map(availablePurposes.map((p) => [p.code, p]));
 
   let customerRow: typeof customers.$inferSelect | null = null;
   let conversationRow:
@@ -243,6 +260,12 @@ export async function getCustomerFullProfile(input: {
       paidAmount: ord.paidAmount,
       remainingAmount,
       source: ord.source,
+      rentalPurposeCode: ord.rentalPurposeCode ?? null,
+      rentalPurposeLabel: ord.rentalPurposeCode
+        ? purposeByCode.get(ord.rentalPurposeCode)?.label ??
+          ord.rentalPurposeCode
+        : null,
+      rentalPurposeDetail: ord.rentalPurposeDetail ?? null,
     };
   });
 
@@ -310,6 +333,9 @@ export async function getCustomerFullProfile(input: {
   const matchedStatus = customerRow
     ? availableStatuses.find((st) => st.code === customerRow.status)
     : null;
+  const matchedPurpose = customerRow?.primaryPurposeCode
+    ? purposeByCode.get(customerRow.primaryPurposeCode) ?? null
+    : null;
   const level = resolveCustomerLevel(totalSpent, levelRules);
 
   return {
@@ -331,6 +357,23 @@ export async function getCustomerFullProfile(input: {
           createdAt: customerRow.createdAt.toISOString(),
         }
       : null,
+    personalization: customerRow
+      ? {
+          primaryPurposeCode: customerRow.primaryPurposeCode ?? null,
+          primaryPurposeLabel: matchedPurpose?.label ?? null,
+          primaryPurposeTone: matchedPurpose?.colorTone ?? null,
+          preferredCommunicationStyle:
+            (customerRow.preferredCommunicationStyle as CommunicationStyle | null) ??
+            null,
+          preferredModelHint: customerRow.preferredModelHint ?? null,
+          personalizationSummary: customerRow.personalizationSummary ?? null,
+          marketingAngle: customerRow.marketingAngle ?? null,
+          lastPersonalizedAt: customerRow.lastPersonalizedAt
+            ? customerRow.lastPersonalizedAt.toISOString()
+            : null,
+        }
+      : null,
+    availablePurposes,
     level,
     availableStatuses,
     stats: {

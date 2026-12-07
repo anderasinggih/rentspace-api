@@ -6,29 +6,39 @@ import {
 } from "@/lib/api-auth";
 import {
   createCrmStatus,
+  createRentalPurpose,
   deleteCrmLevel,
   deleteCrmStatus,
+  deleteRentalPurpose,
   listCrmLevels,
   listCrmStatuses,
+  listRentalPurposes,
   resetProgressiveCrmLevels,
   updateCrmStatus,
+  updateRentalPurpose,
   upsertCrmLevel,
 } from "@/services/crm-config.service";
+
+async function loadCrmConfigPayload() {
+  const [statuses, levels, purposes] = await Promise.all([
+    listCrmStatuses(true),
+    listCrmLevels(),
+    listRentalPurposes(true),
+  ]);
+  return { statuses, levels, purposes };
+}
 
 export async function GET() {
   const { errorResponse } = await requireApiAnyPermission([
     "settings.view",
     "customers.view",
+    "orders.view",
   ]);
   if (errorResponse) {
     return errorResponse;
   }
 
-  const [statuses, levels] = await Promise.all([
-    listCrmStatuses(true),
-    listCrmLevels(),
-  ]);
-  return NextResponse.json({ statuses, levels });
+  return NextResponse.json(await loadCrmConfigPayload());
 }
 
 export async function POST(request: NextRequest) {
@@ -66,6 +76,15 @@ export async function POST(request: NextRequest) {
       });
     } else if (kind === "generate_levels") {
       await resetProgressiveCrmLevels(Number(body.maxLevel ?? 100));
+    } else if (kind === "purpose") {
+      await createRentalPurpose({
+        code: body.code,
+        label: body.label,
+        colorTone: body.colorTone ?? "zinc",
+        aiHint: body.aiHint,
+        sortOrder:
+          body.sortOrder !== undefined ? Number(body.sortOrder) : undefined,
+      });
     } else {
       return NextResponse.json(
         { error: "Jenis aksi CRM tidak dikenali." },
@@ -73,11 +92,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const [statuses, levels] = await Promise.all([
-      listCrmStatuses(true),
-      listCrmLevels(),
-    ]);
-    return NextResponse.json({ ok: true, statuses, levels });
+    return NextResponse.json({ ok: true, ...(await loadCrmConfigPayload()) });
   } catch (error) {
     return NextResponse.json(
       { error: getMysqlErrorMessage(error, "Gagal menyimpan pengaturan CRM.") },
@@ -119,6 +134,15 @@ export async function PATCH(request: NextRequest) {
         maxSpent,
         isActive: body.isActive !== false,
       });
+    } else if (kind === "purpose") {
+      await updateRentalPurpose({
+        id: body.id,
+        label: body.label,
+        colorTone: body.colorTone ?? "zinc",
+        aiHint: body.aiHint,
+        isActive: body.isActive !== false,
+        sortOrder: Number(body.sortOrder ?? 0),
+      });
     } else {
       return NextResponse.json(
         { error: "Jenis aksi CRM tidak dikenali." },
@@ -126,14 +150,12 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const [statuses, levels] = await Promise.all([
-      listCrmStatuses(true),
-      listCrmLevels(),
-    ]);
-    return NextResponse.json({ ok: true, statuses, levels });
+    return NextResponse.json({ ok: true, ...(await loadCrmConfigPayload()) });
   } catch (error) {
     return NextResponse.json(
-      { error: getMysqlErrorMessage(error, "Gagal memperbarui pengaturan CRM.") },
+      {
+        error: getMysqlErrorMessage(error, "Gagal memperbarui pengaturan CRM."),
+      },
       { status: 400 }
     );
   }
@@ -152,18 +174,16 @@ export async function DELETE(request: NextRequest) {
       await deleteCrmStatus(id);
     } else if (kind === "level") {
       await deleteCrmLevel(id);
+    } else if (kind === "purpose") {
+      await deleteRentalPurpose(id);
     } else {
       return NextResponse.json(
-        { error: "Parameter kind wajib 'status' atau 'level'." },
+        { error: "Parameter kind wajib 'status', 'level', atau 'purpose'." },
         { status: 400 }
       );
     }
 
-    const [statuses, levels] = await Promise.all([
-      listCrmStatuses(true),
-      listCrmLevels(),
-    ]);
-    return NextResponse.json({ ok: true, statuses, levels });
+    return NextResponse.json({ ok: true, ...(await loadCrmConfigPayload()) });
   } catch (error) {
     return NextResponse.json(
       { error: getMysqlErrorMessage(error, "Gagal menghapus data CRM.") },

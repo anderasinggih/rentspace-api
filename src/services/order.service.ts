@@ -19,6 +19,11 @@ import {
 } from "@/db/schema";
 import { evaluatePromoDiscount, type PromoSnapshot } from "@/lib/promo-engine";
 import { assertUnitsAvailable, type DbExecutor } from "./availability.service";
+import {
+  assertValidRentalPurposeCode,
+  listRentalPurposes,
+} from "./crm-config.service";
+import { syncCustomerPrimaryPurpose } from "./personalization.service";
 import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 
 export function calculateTierPriceForHours(
@@ -204,6 +209,8 @@ export async function createOrder(input: {
   endAt: Date;
   source: "whatsapp" | "admin";
   promoCode?: string | null;
+  rentalPurposeCode?: string | null;
+  rentalPurposeDetail?: string | null;
   extraFeeAmount?: number;
   notes?: string | null;
   actorType: "admin" | "ai" | "system";
@@ -211,6 +218,14 @@ export async function createOrder(input: {
 }): Promise<{ id: number; bookingCode: string }> {
   const uniqueUnitIds = Array.from(new Set(input.unitIds));
   const extraFeeAmount = input.extraFeeAmount ?? 0;
+  const validatedPurposeCode = await assertValidRentalPurposeCode(
+    input.rentalPurposeCode
+  );
+  const cleanPurposeDetail =
+    typeof input.rentalPurposeDetail === "string" &&
+    input.rentalPurposeDetail.trim().length > 0
+      ? input.rentalPurposeDetail.trim().slice(0, 200)
+      : null;
 
   const created = await db.transaction(async (tx) => {
     const [customerRow] = await tx
@@ -268,6 +283,8 @@ export async function createOrder(input: {
         branchId: input.branchId,
         statusId,
         promoId: promoSnapshot?.promoId ?? null,
+        rentalPurposeCode: validatedPurposeCode,
+        rentalPurposeDetail: cleanPurposeDetail,
         source: input.source,
         startAt: input.startAt,
         endAt: input.endAt,
@@ -332,6 +349,10 @@ export async function createOrder(input: {
     return { id: inserted.id, bookingCode };
   });
 
+  if (validatedPurposeCode) {
+    await syncCustomerPrimaryPurpose(input.customerId);
+  }
+
   void notifyOrderLifecycleEvent({
     orderId: created.id,
     event: "order_created",
@@ -350,12 +371,25 @@ export async function updateOrder(input: {
   endAt: Date;
   promoAction: "keep" | "apply" | "remove";
   promoCode?: string | null;
+  rentalPurposeCode?: string | null;
+  rentalPurposeDetail?: string | null;
   extraFeeAmount: number;
   penaltyAmount: number;
   notes?: string | null;
   actorName: string;
 }): Promise<void> {
   const uniqueUnitIds = Array.from(new Set(input.unitIds));
+  const validatedPurposeCode =
+    input.rentalPurposeCode !== undefined
+      ? await assertValidRentalPurposeCode(input.rentalPurposeCode)
+      : undefined;
+  const cleanPurposeDetail =
+    input.rentalPurposeDetail !== undefined
+      ? typeof input.rentalPurposeDetail === "string" &&
+        input.rentalPurposeDetail.trim().length > 0
+        ? input.rentalPurposeDetail.trim().slice(0, 200)
+        : null
+      : undefined;
 
   await db.transaction(async (tx) => {
     const [existing] = await tx
@@ -455,6 +489,12 @@ export async function updateOrder(input: {
         customerId: input.customerId,
         branchId: input.branchId,
         promoId: nextPromoId,
+        ...(validatedPurposeCode !== undefined
+          ? { rentalPurposeCode: validatedPurposeCode }
+          : {}),
+        ...(cleanPurposeDetail !== undefined
+          ? { rentalPurposeDetail: cleanPurposeDetail }
+          : {}),
         startAt: input.startAt,
         endAt: input.endAt,
         subtotalAmount,
@@ -501,42 +541,50 @@ export async function updateOrder(input: {
       createdAt: now,
     });
   });
+
+  if (validatedPurposeCode !== undefined) {
+    await syncCustomerPrimaryPurpose(input.customerId);
+  }
 }
 
 export async function listOrdersWithRelations() {
-  const [orderRows, statusRows, paymentMethodRows] = await Promise.all([
-    db.query.orders.findMany({
-      with: {
-        customer: true,
-        branch: true,
-        status: true,
-        promo: true,
-        promoUsages: true,
-        items: {
-          with: {
-            unit: { with: { unitModel: true } },
+  const [orderRows, statusRows, paymentMethodRows, purposeRows] =
+    await Promise.all([
+      db.query.orders.findMany({
+        with: {
+          customer: true,
+          branch: true,
+          status: true,
+          promo: true,
+          rentalPurpose: true,
+          promoUsages: true,
+          items: {
+            with: {
+              unit: { with: { unitModel: true } },
+            },
+          },
+          payments: {
+            with: { paymentMethod: true },
+          },
+          histories: {
+            orderBy: [desc(orderHistories.createdAt)],
           },
         },
-        payments: {
-          with: { paymentMethod: true },
-        },
-        histories: {
-          orderBy: [desc(orderHistories.createdAt)],
-        },
-      },
-      orderBy: [desc(orders.id)],
-    }),
-    db.select().from(orderStatuses).orderBy(asc(orderStatuses.sortOrder)),
-    db.query.paymentMethods.findMany({
-      where: (pm, { eq: eqOp }) => eqOp(pm.isActive, true),
-      orderBy: (pm, { asc: ascOp }) => [ascOp(pm.sortOrder)],
-    }),
-  ]);
+        orderBy: [desc(orders.id)],
+      }),
+      db.select().from(orderStatuses).orderBy(asc(orderStatuses.sortOrder)),
+      db.query.paymentMethods.findMany({
+        where: (pm, { eq: eqOp }) => eqOp(pm.isActive, true),
+        orderBy: (pm, { asc: ascOp }) => [ascOp(pm.sortOrder)],
+      }),
+      listRentalPurposes(false),
+    ]);
 
   return {
     orders: orderRows,
     statuses: statusRows,
     paymentMethods: paymentMethodRows,
+    rentalPurposes: purposeRows,
   };
 }
 

@@ -9,6 +9,7 @@ import {
   orders,
   promoUsages,
   promos,
+  rentalPurposes,
   unitModels,
   waConversations,
 } from "@/db/schema";
@@ -18,35 +19,46 @@ import {
 } from "./crm-level";
 
 export async function getCustomersOverviewData() {
-  const [customerRows, orderRows, conversationRows, statusRows, levelRows] =
-    await Promise.all([
-      db.select().from(customers).orderBy(desc(customers.id)),
-      db.query.orders.findMany({
-        with: {
-          status: true,
-          branch: true,
-          items: {
-            with: {
-              unit: { with: { unitModel: true } },
-            },
+  const [
+    customerRows,
+    orderRows,
+    conversationRows,
+    statusRows,
+    levelRows,
+    purposeRows,
+  ] = await Promise.all([
+    db.select().from(customers).orderBy(desc(customers.id)),
+    db.query.orders.findMany({
+      with: {
+        status: true,
+        branch: true,
+        items: {
+          with: {
+            unit: { with: { unitModel: true } },
           },
         },
-        orderBy: [desc(orders.id)],
-      }),
-      db.query.waConversations.findMany({
-        with: {
-          labels: { with: { label: true } },
-        },
-        orderBy: [desc(waConversations.lastMessageAt)],
-      }),
-      db
-        .select()
-        .from(crmStatuses)
-        .orderBy(asc(crmStatuses.sortOrder), asc(crmStatuses.id)),
-      db.select().from(crmLevels).orderBy(asc(crmLevels.levelNumber)),
-    ]);
+      },
+      orderBy: [desc(orders.id)],
+    }),
+    db.query.waConversations.findMany({
+      with: {
+        labels: { with: { label: true } },
+      },
+      orderBy: [desc(waConversations.lastMessageAt)],
+    }),
+    db
+      .select()
+      .from(crmStatuses)
+      .orderBy(asc(crmStatuses.sortOrder), asc(crmStatuses.id)),
+    db.select().from(crmLevels).orderBy(asc(crmLevels.levelNumber)),
+    db
+      .select()
+      .from(rentalPurposes)
+      .orderBy(asc(rentalPurposes.sortOrder), asc(rentalPurposes.id)),
+  ]);
 
   const statusByCode = new Map(statusRows.map((row) => [row.code, row]));
+  const purposeByCode = new Map(purposeRows.map((row) => [row.code, row]));
   const convByCustomerId = new Map<number, (typeof conversationRows)[number]>();
   const convByPhone = new Map<string, (typeof conversationRows)[number]>();
   for (const conv of conversationRows) {
@@ -97,6 +109,9 @@ export async function getCustomersOverviewData() {
       convByPhone.get(customer.phone) ??
       null;
     const matchedStatus = statusByCode.get(customer.status);
+    const matchedPurpose = customer.primaryPurposeCode
+      ? purposeByCode.get(customer.primaryPurposeCode) ?? null
+      : null;
     const level = resolveCustomerLevel(totalSpent, levelRows);
 
     return {
@@ -113,6 +128,15 @@ export async function getCustomersOverviewData() {
         colorTone: (matchedStatus?.colorTone ?? "zinc") as CrmStatusTone,
         blocksBooking: matchedStatus?.blocksBooking ?? false,
       },
+      primaryPurpose: matchedPurpose
+        ? {
+            code: matchedPurpose.code,
+            label: matchedPurpose.label,
+            colorTone: matchedPurpose.colorTone as CrmStatusTone,
+          }
+        : null,
+      preferredCommunicationStyle: customer.preferredCommunicationStyle ?? null,
+      personalizationSummary: customer.personalizationSummary ?? null,
       level,
       createdAt: customer.createdAt.toISOString(),
       orderCount: custOrders.length,

@@ -9,6 +9,7 @@ import {
   customers,
   orders,
   promos,
+  rentalPurposes,
   unitModels,
   units,
   waConversationLabels,
@@ -29,8 +30,14 @@ export async function buildLiveRentalContextMarkdown(): Promise<{
 }> {
   const now = new Date();
 
-  const [settingRows, branchRows, modelRows, unitRows, activePromos] =
-    await Promise.all([
+  const [
+    settingRows,
+    branchRows,
+    modelRows,
+    unitRows,
+    activePromos,
+    purposeRows,
+  ] = await Promise.all([
       db
         .select()
         .from(appSettings)
@@ -76,6 +83,11 @@ export async function buildLiveRentalContextMarkdown(): Promise<{
           )
         )
         .orderBy(asc(promos.code)),
+      db
+        .select()
+        .from(rentalPurposes)
+        .where(eq(rentalPurposes.isActive, true))
+        .orderBy(asc(rentalPurposes.sortOrder), asc(rentalPurposes.id)),
     ]);
 
   const settingsMap = new Map(
@@ -145,6 +157,17 @@ export async function buildLiveRentalContextMarkdown(): Promise<{
           : formatRupiah(promo.discountValue);
       lines.push(
         `- Kode ${promo.code} (${promo.name}): diskon ${valueText}, min order ${formatRupiah(promo.minOrderAmount)}, min durasi ${promo.minDurationHours} jam.`
+      );
+    }
+  }
+
+  lines.push("", "### Daftar Tujuan Sewa (Database)");
+  if (purposeRows.length === 0) {
+    lines.push("- Belum ada kategori tujuan sewa aktif.");
+  } else {
+    for (const purpose of purposeRows) {
+      lines.push(
+        `- \`${purpose.code}\` (${purpose.label})${purpose.aiHint ? ` — ${purpose.aiHint}` : ""}`
       );
     }
   }
@@ -239,7 +262,7 @@ export async function buildCustomerLiveOrdersMarkdown(
     ].join("\n");
   }
 
-  const [orderRows, [urlSetting], [crmStatusRow], levelRows] =
+  const [orderRows, [urlSetting], [crmStatusRow], levelRows, purposeRows] =
     await Promise.all([
       db.query.orders.findMany({
         where: eq(orders.customerId, customer.id),
@@ -262,8 +285,14 @@ export async function buildCustomerLiveOrdersMarkdown(
         .where(eq(crmStatuses.code, customer.status))
         .limit(1),
       db.select().from(crmLevels).orderBy(asc(crmLevels.levelNumber)),
+      db
+        .select({ code: rentalPurposes.code, label: rentalPurposes.label })
+        .from(rentalPurposes),
     ]);
 
+  const purposeLabelByCode = new Map(
+    purposeRows.map((row) => [row.code, row.label])
+  );
   const totalSpent = orderRows.reduce(
     (sum, ord) => (ord.status.code !== "cancel" ? sum + ord.paidAmount : sum),
     0
@@ -271,6 +300,10 @@ export async function buildCustomerLiveOrdersMarkdown(
   const customerLevel = resolveCustomerLevel(totalSpent, levelRows);
   const firstName =
     extractFirstName(customer.fullNameKtp) ?? customer.fullNameKtp;
+  const primaryPurposeLabel = customer.primaryPurposeCode
+    ? purposeLabelByCode.get(customer.primaryPurposeCode) ??
+      customer.primaryPurposeCode
+    : null;
   const profileLines = [
     "### Profil Penyewa (CRM)",
     `- Panggilan (nama depan): kak ${firstName}`,
@@ -280,6 +313,13 @@ export async function buildCustomerLiveOrdersMarkdown(
     `- Alamat: ${customer.address}`,
     `- Status CRM: ${crmStatusRow?.label ?? customer.status}`,
     `- Peringkat Level: ${customerLevel.levelName} (Total bayar: ${formatRupiah(totalSpent)})`,
+    "",
+    "### Personalisasi Individu",
+    `- Tujuan Sewa Utama: ${primaryPurposeLabel ? `${primaryPurposeLabel} (\`${customer.primaryPurposeCode}\`)` : "Belum teridentifikasi"}`,
+    `- Gaya Komunikasi Disukai: ${customer.preferredCommunicationStyle ?? "Belum dicatat"}`,
+    `- Preferensi Unit/Model: ${customer.preferredModelHint ?? "Belum dicatat"}`,
+    `- Ringkasan Profil: ${customer.personalizationSummary ?? "Belum ada ringkasan personalisasi."}`,
+    `- Angle Marketing Individu: ${customer.marketingAngle ?? "Sesuaikan dengan kebutuhan saat ini."}`,
     "",
     "### Daftar Pesanan Milik Nomor Ini",
   ];
@@ -307,8 +347,12 @@ export async function buildCustomerLiveOrdersMarkdown(
     const path = buildPublicInvoicePath(order.bookingCode, token);
     const link = baseUrl ? `${baseUrl}${path}` : null;
 
+    const purposeText = order.rentalPurposeCode
+      ? ` | Tujuan: ${purposeLabelByCode.get(order.rentalPurposeCode) ?? order.rentalPurposeCode}${order.rentalPurposeDetail ? ` (${order.rentalPurposeDetail})` : ""}`
+      : "";
+
     profileLines.push(
-      `- Kode *${order.bookingCode}* | Status LIVE: *${order.status.label}* (${order.status.code}) | Unit: ${unitNames} | Cabang: ${order.branch.name} | Jadwal: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)} | Total: ${formatRupiah(order.totalAmount)} | Dibayar: ${formatRupiah(order.paidAmount)} | Sisa: ${formatRupiah(remaining)}${link ? ` | Link Invoice: ${link}` : ""}`
+      `- Kode *${order.bookingCode}* | Status LIVE: *${order.status.label}* (${order.status.code}) | Unit: ${unitNames} | Cabang: ${order.branch.name}${purposeText} | Jadwal: ${formatDateTimeId(order.startAt)} s/d ${formatDateTimeId(order.endAt)} | Total: ${formatRupiah(order.totalAmount)} | Dibayar: ${formatRupiah(order.paidAmount)} | Sisa: ${formatRupiah(remaining)}${link ? ` | Link Invoice: ${link}` : ""}`
     );
   }
 

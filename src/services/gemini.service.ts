@@ -394,3 +394,101 @@ export async function generateRentalAiReply(input: {
     toolsUsed: execution.result.toolsUsed,
   };
 }
+
+export async function runGeminiPromptWithFailover(input: {
+  systemInstruction: string;
+  prompt: string;
+  responseMimeType?: "text/plain" | "application/json";
+  conversationId?: number | null;
+}): Promise<{ text: string; modelName: string }> {
+  const config = await getGeminiConfig();
+  if (!config.modelName) {
+    throw new Error(
+      "Nama Model Gemini AI belum dikonfigurasi. Atur terlebih dahulu di Pengaturan > Gemini AI."
+    );
+  }
+  const modelName = config.modelName;
+  const candidates = await loadFailoverKeyCandidates();
+
+  const execution = await executeWithKeyFailover({
+    keys: candidates,
+    invoke: async (candidate) => {
+      const client = new GoogleGenAI({ apiKey: candidate.apiKey });
+      const response = await client.models.generateContent({
+        model: modelName,
+        contents: [{ role: "user", parts: [{ text: input.prompt }] }],
+        config: {
+          systemInstruction: input.systemInstruction,
+          responseMimeType: input.responseMimeType,
+        },
+      });
+      const text = response.text?.trim() ?? "";
+      if (!text) {
+        throw new Error("Gemini AI tidak mengembalikan teks respons.");
+      }
+      return {
+        text,
+        promptTokens: response.usageMetadata?.promptTokenCount ?? null,
+        completionTokens: response.usageMetadata?.candidatesTokenCount ?? null,
+      };
+    },
+    onAttemptSuccess: async (candidate, result, latencyMs) => {
+      const now = new Date();
+      await Promise.all([
+        db
+          .update(aiApiKeys)
+          .set({
+            successCount: sql`${aiApiKeys.successCount} + 1`,
+            lastUsedAt: now,
+            lastError: null,
+            cooldownUntil: null,
+            updatedAt: now,
+          })
+          .where(eq(aiApiKeys.id, candidate.id)),
+        db.insert(aiLogs).values({
+          conversationId: input.conversationId ?? null,
+          apiKeyId: candidate.id,
+          modelName,
+          promptTokens: result.promptTokens,
+          completionTokens: result.completionTokens,
+          latencyMs,
+          status: "success",
+          errorMessage: null,
+          createdAt: now,
+        }),
+      ]);
+    },
+    onAttemptFailure: async (candidate, classified, latencyMs, willFailover) => {
+      const now = new Date();
+      const cooldownUntil =
+        classified.cooldownMs > 0
+          ? new Date(now.getTime() + classified.cooldownMs)
+          : null;
+      await Promise.all([
+        db
+          .update(aiApiKeys)
+          .set({
+            errorCount: sql`${aiApiKeys.errorCount} + 1`,
+            lastUsedAt: now,
+            lastError: classified.reason.slice(0, 1000),
+            cooldownUntil,
+            updatedAt: now,
+          })
+          .where(eq(aiApiKeys.id, candidate.id)),
+        db.insert(aiLogs).values({
+          conversationId: input.conversationId ?? null,
+          apiKeyId: candidate.id,
+          modelName,
+          promptTokens: null,
+          completionTokens: null,
+          latencyMs,
+          status: willFailover ? "failover" : "failed",
+          errorMessage: classified.reason.slice(0, 1000),
+          createdAt: now,
+        }),
+      ]);
+    },
+  });
+
+  return { text: execution.result.text, modelName };
+}

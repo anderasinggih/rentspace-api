@@ -8,7 +8,10 @@ import {
 } from "@/lib/crm";
 import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
-import { listCrmStatuses } from "@/services/crm-config.service";
+import {
+  listCrmStatuses,
+  listRentalPurposes,
+} from "@/services/crm-config.service";
 import { listWaLabels } from "@/services/whatsapp.service";
 
 export const dynamic = "force-dynamic";
@@ -34,11 +37,13 @@ export default async function CustomersPage() {
     );
   }
 
-  const [initialCustomers, initialLabels, initialStatuses] = await Promise.all([
-    getCustomersOverviewData(),
-    listWaLabels(),
-    listCrmStatuses(false),
-  ]);
+  const [initialCustomers, initialLabels, initialStatuses, initialPurposes] =
+    await Promise.all([
+      getCustomersOverviewData(),
+      listWaLabels(),
+      listCrmStatuses(false),
+      listRentalPurposes(false),
+    ]);
   const initialSummary = summarizeCustomersOverview(initialCustomers);
 
   return (
@@ -54,6 +59,7 @@ export default async function CustomersPage() {
         initialSummary={initialSummary}
         initialLabels={initialLabels}
         initialStatuses={initialStatuses}
+        initialPurposes={initialPurposes}
         canWrite={hasPermission(user.permissions, "customers.write")}
       />
     </AppShell>

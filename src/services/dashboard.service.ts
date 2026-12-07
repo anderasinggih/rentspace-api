@@ -7,9 +7,11 @@ import {
   financialTransactions,
   payments,
   promos,
+  rentalPurposes,
   units,
   waConversations,
 } from "@/db/schema";
+import type { CrmStatusTone } from "@/lib/crm-level";
 import {
   aggregateCashflowMetrics,
   getTimeframeDaySpan,
@@ -18,6 +20,10 @@ import {
   type DashboardPeriodSummary,
   type DashboardTimeframe,
 } from "@/lib/dashboard-metrics";
+import {
+  aggregatePurposeAnalytics,
+  type PurposeAnalyticsRow,
+} from "@/lib/rental-purpose";
 import { getRequiredSetting } from "@/lib/settings";
 
 export interface DashboardOperationsSnapshot {
@@ -54,6 +60,12 @@ export interface DashboardOverviewData {
   period: DashboardPeriodSummary;
   operations: DashboardOperationsSnapshot;
   topModels: DashboardTopModelItem[];
+  purposeAnalytics: {
+    totalTaggedOrders: number;
+    totalUntaggedOrders: number;
+    totalRevenue: number;
+    rows: PurposeAnalyticsRow[];
+  };
   branches: Array<{ id: number; name: string; code: string }>;
   activePromos: Array<{
     id: number;
@@ -102,6 +114,7 @@ export async function getDashboardOverviewData(input?: {
     customerRows,
     conversationRows,
     activePromoRows,
+    purposeRows,
   ] = await Promise.all([
     db
       .select({
@@ -180,6 +193,10 @@ export async function getDashboardOverviewData(input?: {
       .from(promos)
       .where(eq(promos.isActive, true))
       .orderBy(asc(promos.id)),
+    db
+      .select()
+      .from(rentalPurposes)
+      .orderBy(asc(rentalPurposes.sortOrder), asc(rentalPurposes.id)),
   ]);
 
   const records: CashLedgerRecord[] = ledgerRows.map((row) => ({
@@ -272,6 +289,7 @@ export async function getDashboardOverviewData(input?: {
     number,
     { modelId: number; modelName: string; orderIds: Set<number>; revenueAmount: number }
   >();
+  const orderPeriodRevenue = new Map<number, number>();
 
   for (const record of records) {
     if (branchId && record.branchId !== branchId) {
@@ -291,6 +309,11 @@ export async function getDashboardOverviewData(input?: {
     if (!order || order.items.length === 0) {
       continue;
     }
+
+    orderPeriodRevenue.set(
+      order.id,
+      (orderPeriodRevenue.get(order.id) ?? 0) + record.amount
+    );
 
     const totalItemSubtotal = order.items.reduce(
       (sum, item) => sum + Math.max(0, item.subtotal),
@@ -333,6 +356,27 @@ export async function getDashboardOverviewData(input?: {
     (row) => row.mode === "human_takeover"
   ).length;
 
+  const purposeAnalytics = aggregatePurposeAnalytics(
+    Array.from(orderPeriodRevenue.entries()).flatMap(([ordId, rev]) => {
+      const ord = orderById.get(ordId);
+      if (!ord) {
+        return [];
+      }
+      return [
+        {
+          purposeCode: ord.rentalPurposeCode ?? null,
+          revenue: rev,
+          modelNames: ord.items.map((item) => item.unit.unitModel.name),
+        },
+      ];
+    }),
+    purposeRows.map((p) => ({
+      code: p.code,
+      label: p.label,
+      colorTone: p.colorTone as CrmStatusTone,
+    }))
+  );
+
   return {
     timeframe,
     startDate: period.rangeStartDate,
@@ -358,6 +402,7 @@ export async function getDashboardOverviewData(input?: {
       activePromoCount: activePromoRows.length,
     },
     topModels,
+    purposeAnalytics,
     branches: branchRows
       .filter((b) => b.isActive)
       .map((b) => ({ id: b.id, name: b.name, code: b.code })),

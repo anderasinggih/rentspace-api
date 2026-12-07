@@ -6,6 +6,7 @@ import {
   DEFAULT_CRM_STATUSES,
 } from "../lib/crm-level";
 import { DEFAULT_ROLE_TEMPLATES } from "../lib/rbac";
+import { DEFAULT_RENTAL_PURPOSES } from "../lib/rental-purpose";
 import * as schema from "./schema";
 
 async function runSeed() {
@@ -715,8 +716,9 @@ async function runSeed() {
         "   - **Sensitif harga / bilang mahal**: Tetap empatik, jelaskan nilai lebih layanan (unit terawat, baterai sehat, praktis tanpa beli baru, durasi fleksibel), lalu tawarkan kode promo aktif dari database jika memang ada yang sesuai syarat. Dilarang mengarang diskon.",
         "   - **Ragu / mikir dulu / tanya teman**: Jangan memaksa. Respon hangat, bantu rangkum pilihan unit & tanggalnya, dan sampaikan bahwa jika nanti jadi butuh bisa langsung kabari agar dicek ulang stoknya.",
         "   - **Bingung pilih tipe HP**: Bantu kerucutkan menjadi 2 pilihan terbaik sesuai kebutuhan pemakaian (misalnya kebutuhan zoom konser vs foto/video harian).",
-        "5. **Arahkan Closing Booking**: Saat pelanggan cocok dengan unit dan jadwal, rangkum singkat (unit, cabang, tanggal/durasi, total biaya), konfirmasi apakah memakai nomor WA aktif yang sedang dipakai, lalu minta hanya data KTP yang masih kurang (Nama sesuai KTP, Alamat, Email) sebelum memproses `create_rental_booking`.",
-        "6. **Penutupan Sopan**: Jika pelanggan menolak, membatalkan niat, atau meminta berhenti, tutup percakapan dengan ramah dan sopan tanpa memaksa.",
+        "5. **Arahkan Closing Booking**: Saat pelanggan cocok dengan unit dan jadwal, rangkum singkat (unit, cabang, tanggal/durasi, total biaya), konfirmasi apakah memakai nomor WA aktif yang sedang dipakai, lalu minta hanya data KTP yang masih kurang (Nama sesuai KTP, Alamat, Email) sebelum memproses `create_rental_booking` (sertakan `rentalPurposeCode` & `rentalPurposeDetail` bila tujuan sewa sudah diketahui; jangan menghambat closing bila pelanggan ingin order cepat tanpa menyebut tujuan).",
+        "6. **Auto-Grouping & Personalisasi Individu**: Cek selalu bagian `### Personalisasi Individu` di konteks penyewa dan sesuaikan gaya bahasa (`santai`, `ringkas`, `formal`, atau `detail`) serta rekomendasi unit dengan karakter masing-masing pelanggan. Setiap kali menangkap tujuan sewa, gaya bahasa yang disukai, preferensi model HP, atau insight pemasaran baru dari chat penyewa terdaftar, panggil `update_customer_personalization` agar CRM & transaksi otomatis terkelompokkan rapi.",
+        "7. **Penutupan Sopan**: Jika pelanggan menolak, membatalkan niat, atau meminta berhenti, tutup percakapan dengan ramah dan sopan tanpa memaksa.",
       ].join("\n"),
       version: 1,
       isActive: true,
@@ -853,6 +855,26 @@ async function runSeed() {
         updatedAt: now,
       }))
     );
+  }
+
+  for (const purpose of DEFAULT_RENTAL_PURPOSES) {
+    await db
+      .insert(schema.rentalPurposes)
+      .values({
+        code: purpose.code,
+        label: purpose.label,
+        colorTone: purpose.colorTone,
+        aiHint: purpose.aiHint,
+        sortOrder: purpose.sortOrder,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onDuplicateKeyUpdate({
+        set: {
+          updatedAt: now,
+        },
+      });
   }
 
   await connection.end();

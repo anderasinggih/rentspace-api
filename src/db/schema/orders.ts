@@ -8,7 +8,7 @@ import {
   text,
   varchar,
 } from "drizzle-orm/mysql-core";
-import { customers, promos } from "./crm";
+import { customers, promos, rentalPurposes } from "./crm";
 import { branches, unitPricingTiers, units } from "./inventory";
 
 export const orderStatuses = mysqlTable("order_statuses", {
@@ -45,6 +45,14 @@ export const orders = mysqlTable("orders", {
   promoId: int("promo_id").references(() => promos.id, {
     onDelete: "restrict",
   }),
+  rentalPurposeCode: varchar("rental_purpose_code", { length: 40 }).references(
+    () => rentalPurposes.code,
+    {
+      onUpdate: "cascade",
+      onDelete: "set null",
+    }
+  ),
+  rentalPurposeDetail: varchar("rental_purpose_detail", { length: 200 }),
   source: mysqlEnum("source", ["whatsapp", "admin"]).notNull(),
   startAt: datetime("start_at").notNull(),
   endAt: datetime("end_at").notNull(),
@@ -169,6 +177,10 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
   promo: one(promos, {
     fields: [orders.promoId],
     references: [promos.id],
+  }),
+  rentalPurpose: one(rentalPurposes, {
+    fields: [orders.rentalPurposeCode],
+    references: [rentalPurposes.code],
   }),
   items: many(orderItems),
   histories: many(orderHistories),

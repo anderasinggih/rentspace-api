@@ -1,3 +1,5 @@
+import type { CrmStatusTone } from "@/lib/crm-level";
+
 export interface OrderStatusDto {
   id: number;
   code: string;
@@ -82,6 +84,8 @@ export interface OrderRowDto {
   totalAmount: number;
   paidAmount: number;
   notes: string | null;
+  rentalPurposeCode: string | null;
+  rentalPurposeDetail: string | null;
   handedOverAt: string | Date | null;
   returnedAt: string | Date | null;
   customer: {
@@ -93,6 +97,11 @@ export interface OrderRowDto {
   };
   branch: { id: number; code: string; name: string };
   status: OrderStatusDto;
+  rentalPurpose?: {
+    code: string;
+    label: string;
+    colorTone: CrmStatusTone | string;
+  } | null;
   promo: { id: number; code: string; name: string } | null;
   promoUsages: PromoUsageDto[];
   items: OrderItemDto[];

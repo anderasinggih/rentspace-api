@@ -46,6 +46,7 @@ export default async function OrdersPage() {
         branches={data.branches}
         units={data.units}
         promos={data.promos}
+        rentalPurposes={data.rentalPurposes}
         canWrite={hasPermission(user.permissions, "orders.write")}
         canProcess={hasPermission(user.permissions, "orders.process")}
       />

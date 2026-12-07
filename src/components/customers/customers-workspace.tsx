@@ -26,6 +26,7 @@ import {
   type CustomerLevelProgress,
 } from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import type { RentalPurposeItem } from "@/lib/rental-purpose";
 import type { WaLabelView } from "@/services/whatsapp.service";
 
 export interface CustomerRowDto {
@@ -42,6 +43,13 @@ export interface CustomerRowDto {
     colorTone: CrmStatusTone;
     blocksBooking: boolean;
   };
+  primaryPurpose: {
+    code: string;
+    label: string;
+    colorTone: CrmStatusTone;
+  } | null;
+  preferredCommunicationStyle: string | null;
+  personalizationSummary: string | null;
   level: CustomerLevelProgress;
   createdAt: string;
   orderCount: number;
@@ -72,6 +80,7 @@ interface CustomersWorkspaceProps {
   initialSummary: CustomersSummaryDto;
   initialLabels: WaLabelView[];
   initialStatuses: CrmStatusItem[];
+  initialPurposes: RentalPurposeItem[];
   canWrite: boolean;
 }
 
@@ -80,6 +89,7 @@ export function CustomersWorkspace({
   initialSummary,
   initialLabels,
   initialStatuses,
+  initialPurposes,
   canWrite,
 }: CustomersWorkspaceProps) {
   const defaultStatusCode =
@@ -91,6 +101,7 @@ export function CustomersWorkspace({
   const [summary, setSummary] = useState<CustomersSummaryDto>(initialSummary);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [purposeFilter, setPurposeFilter] = useState<string>("all");
   const [levelFilter, setLevelFilter] = useState<string>("all");
   const [labelFilter, setLabelFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("latest");
@@ -118,6 +129,16 @@ export function CustomersWorkspace({
       if (statusFilter !== "all" && item.status !== statusFilter) {
         return false;
       }
+      if (purposeFilter === "__untagged__" && item.primaryPurpose !== null) {
+        return false;
+      }
+      if (
+        purposeFilter !== "all" &&
+        purposeFilter !== "__untagged__" &&
+        item.primaryPurpose?.code !== purposeFilter
+      ) {
+        return false;
+      }
       if (levelFilter === "leveled" && item.level.levelNumber === null) {
         return false;
       }
@@ -141,6 +162,8 @@ export function CustomersWorkspace({
         item.address.toLowerCase().includes(q) ||
         item.level.levelName.toLowerCase().includes(q) ||
         item.statusMeta.label.toLowerCase().includes(q) ||
+        (item.primaryPurpose?.label ?? "").toLowerCase().includes(q) ||
+        (item.personalizationSummary ?? "").toLowerCase().includes(q) ||
         (item.notes ?? "").toLowerCase().includes(q) ||
         (item.chatNotes ?? "").toLowerCase().includes(q) ||
         (item.lastOrder?.bookingCode ?? "").toLowerCase().includes(q) ||
@@ -331,6 +354,20 @@ export function CustomersWorkspace({
             </FilterSelect>
 
             <FilterSelect
+              aria-label="Filter tujuan sewa utama"
+              value={purposeFilter}
+              onChange={(event) => setPurposeFilter(event.target.value)}
+            >
+              <option value="all">Semua Tujuan</option>
+              {initialPurposes.map((purpose) => (
+                <option key={purpose.code} value={purpose.code}>
+                  {purpose.label}
+                </option>
+              ))}
+              <option value="__untagged__">Belum Dikategorikan</option>
+            </FilterSelect>
+
+            <FilterSelect
               aria-label="Filter level CRM"
               value={levelFilter}
               onChange={(event) => setLevelFilter(event.target.value)}
@@ -408,6 +445,13 @@ export function CustomersWorkspace({
                           className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${CRM_STATUS_TONE_BADGE[customer.statusMeta.colorTone]}`}
                         >
                           {customer.statusMeta.label}
+                        </span>
+                      )}
+                      {customer.primaryPurpose && (
+                        <span
+                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${CRM_STATUS_TONE_BADGE[customer.primaryPurpose.colorTone]}`}
+                        >
+                          {customer.primaryPurpose.label}
                         </span>
                       )}
                     </div>
@@ -529,6 +573,13 @@ export function CustomersWorkspace({
                               className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${CRM_STATUS_TONE_BADGE[customer.statusMeta.colorTone]}`}
                             >
                               {customer.statusMeta.label}
+                            </span>
+                          )}
+                          {customer.primaryPurpose && (
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${CRM_STATUS_TONE_BADGE[customer.primaryPurpose.colorTone]}`}
+                            >
+                              {customer.primaryPurpose.label}
                             </span>
                           )}
                         </div>

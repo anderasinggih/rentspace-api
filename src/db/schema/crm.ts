@@ -33,6 +33,18 @@ export const crmLevels = mysqlTable("crm_levels", {
   updatedAt: datetime("updated_at").notNull(),
 });
 
+export const rentalPurposes = mysqlTable("rental_purposes", {
+  id: int("id").primaryKey().autoincrement(),
+  code: varchar("code", { length: 40 }).notNull().unique(),
+  label: varchar("label", { length: 80 }).notNull(),
+  colorTone: varchar("color_tone", { length: 24 }).notNull().default("zinc"),
+  aiHint: text("ai_hint"),
+  sortOrder: int("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: datetime("created_at").notNull(),
+  updatedAt: datetime("updated_at").notNull(),
+});
+
 export const customers = mysqlTable("customers", {
   id: int("id").primaryKey().autoincrement(),
   fullNameKtp: varchar("full_name_ktp", { length: 160 }).notNull(),
@@ -47,6 +59,20 @@ export const customers = mysqlTable("customers", {
       onUpdate: "cascade",
       onDelete: "restrict",
     }),
+  primaryPurposeCode: varchar("primary_purpose_code", { length: 40 }).references(
+    () => rentalPurposes.code,
+    {
+      onUpdate: "cascade",
+      onDelete: "set null",
+    }
+  ),
+  preferredCommunicationStyle: varchar("preferred_communication_style", {
+    length: 40,
+  }),
+  preferredModelHint: varchar("preferred_model_hint", { length: 140 }),
+  personalizationSummary: text("personalization_summary"),
+  marketingAngle: text("marketing_angle"),
+  lastPersonalizedAt: datetime("last_personalized_at"),
   createdAt: datetime("created_at").notNull(),
   updatedAt: datetime("updated_at").notNull(),
 });
@@ -86,10 +112,21 @@ export const crmStatusesRelations = relations(crmStatuses, ({ many }) => ({
   customers: many(customers),
 }));
 
+export const rentalPurposesRelations = relations(
+  rentalPurposes,
+  ({ many }) => ({
+    customers: many(customers),
+  })
+);
+
 export const customersRelations = relations(customers, ({ one }) => ({
   crmStatus: one(crmStatuses, {
     fields: [customers.status],
     references: [crmStatuses.code],
+  }),
+  primaryPurpose: one(rentalPurposes, {
+    fields: [customers.primaryPurposeCode],
+    references: [rentalPurposes.code],
   }),
 }));
 

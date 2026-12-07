@@ -69,6 +69,16 @@ export async function POST(request: NextRequest) {
       typeof body.notes === "string" && body.notes.trim().length > 0
         ? body.notes.trim()
         : null;
+    const rentalPurposeCode =
+      typeof body.rentalPurposeCode === "string" &&
+      body.rentalPurposeCode.trim().length > 0
+        ? body.rentalPurposeCode.trim()
+        : null;
+    const rentalPurposeDetail =
+      typeof body.rentalPurposeDetail === "string" &&
+      body.rentalPurposeDetail.trim().length > 0
+        ? body.rentalPurposeDetail.trim()
+        : null;
 
     const created = await createOrder({
       customerId,
@@ -78,6 +88,8 @@ export async function POST(request: NextRequest) {
       endAt,
       source: "admin",
       promoCode,
+      rentalPurposeCode,
+      rentalPurposeDetail,
       extraFeeAmount,
       notes,
       actorType: "admin",
@@ -132,6 +144,20 @@ export async function PATCH(request: NextRequest) {
       typeof body.notes === "string" && body.notes.trim().length > 0
         ? body.notes.trim()
         : null;
+    const rentalPurposeCode =
+      body.rentalPurposeCode !== undefined
+        ? typeof body.rentalPurposeCode === "string" &&
+          body.rentalPurposeCode.trim().length > 0
+          ? body.rentalPurposeCode.trim()
+          : null
+        : undefined;
+    const rentalPurposeDetail =
+      body.rentalPurposeDetail !== undefined
+        ? typeof body.rentalPurposeDetail === "string" &&
+          body.rentalPurposeDetail.trim().length > 0
+          ? body.rentalPurposeDetail.trim()
+          : null
+        : undefined;
 
     await updateOrder({
       orderId,
@@ -142,6 +168,8 @@ export async function PATCH(request: NextRequest) {
       endAt,
       promoAction,
       promoCode,
+      rentalPurposeCode,
+      rentalPurposeDetail,
       extraFeeAmount,
       penaltyAmount,
       notes,

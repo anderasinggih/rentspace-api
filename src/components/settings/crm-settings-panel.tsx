@@ -11,10 +11,12 @@ import {
   type CrmStatusTone,
 } from "@/lib/crm-level";
 import { formatRupiah } from "@/lib/format";
+import type { RentalPurposeItem } from "@/lib/rental-purpose";
 
 interface CrmSettingsPanelProps {
   initialStatuses: CrmStatusItem[];
   initialLevels: Array<CrmLevelRule & { id: number }>;
+  initialPurposes: RentalPurposeItem[];
   canWrite: boolean;
 }
 
@@ -30,11 +32,15 @@ const TONE_OPTIONS: Array<{ value: CrmStatusTone; label: string }> = [
 export function CrmSettingsPanel({
   initialStatuses,
   initialLevels,
+  initialPurposes,
   canWrite,
 }: CrmSettingsPanelProps) {
-  const [activeTab, setActiveTab] = useState<"levels" | "statuses">("levels");
+  const [activeTab, setActiveTab] = useState<
+    "levels" | "statuses" | "purposes"
+  >("levels");
   const [statuses, setStatuses] = useState(initialStatuses);
   const [levels, setLevels] = useState(initialLevels);
+  const [purposes, setPurposes] = useState(initialPurposes);
   const [levelRangeFilter, setLevelRangeFilter] = useState<
     "1-20" | "21-50" | "51-100" | "all"
   >("1-20");
@@ -61,6 +67,15 @@ export function CrmSettingsPanel({
   const [levelMaxSpent, setLevelMaxSpent] = useState("500000");
   const [levelIsActive, setLevelIsActive] = useState(true);
   const [generateMaxLevel, setGenerateMaxLevel] = useState("100");
+
+  const [purposeSheetOpen, setPurposeSheetOpen] = useState(false);
+  const [editingPurposeId, setEditingPurposeId] = useState<number | null>(null);
+  const [purposeCode, setPurposeCode] = useState("");
+  const [purposeLabel, setPurposeLabel] = useState("");
+  const [purposeTone, setPurposeTone] = useState<CrmStatusTone>("blue");
+  const [purposeAiHint, setPurposeAiHint] = useState("");
+  const [purposeSortOrder, setPurposeSortOrder] = useState("10");
+  const [purposeIsActive, setPurposeIsActive] = useState(true);
 
   const visibleLevels = levels.filter((item) => {
     if (levelRangeFilter === "1-20") {
@@ -120,6 +135,28 @@ export function CrmSettingsPanel({
     setLevelMaxSpent(nextNum === 100 ? "" : String(prevMax + 1_000_000));
     setLevelIsActive(true);
     setLevelSheetOpen(true);
+  }
+
+  function openNewPurpose() {
+    setEditingPurposeId(null);
+    setPurposeCode("");
+    setPurposeLabel("");
+    setPurposeTone("blue");
+    setPurposeAiHint("");
+    setPurposeSortOrder(String(purposes.length + 1));
+    setPurposeIsActive(true);
+    setPurposeSheetOpen(true);
+  }
+
+  function openEditPurpose(item: RentalPurposeItem) {
+    setEditingPurposeId(item.id);
+    setPurposeCode(item.code);
+    setPurposeLabel(item.label);
+    setPurposeTone(item.colorTone);
+    setPurposeAiHint(item.aiHint ?? "");
+    setPurposeSortOrder(String(item.sortOrder));
+    setPurposeIsActive(item.isActive);
+    setPurposeSheetOpen(true);
   }
 
   async function handleSaveStatus(event: FormEvent<HTMLFormElement>) {
@@ -281,6 +318,69 @@ export function CrmSettingsPanel({
     }
   }
 
+  async function handleSavePurpose(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const response = await fetch("/api/settings/crm", {
+        method: editingPurposeId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "purpose",
+          id: editingPurposeId ?? undefined,
+          code: purposeCode,
+          label: purposeLabel,
+          colorTone: purposeTone,
+          aiHint: purposeAiHint,
+          sortOrder: Number(purposeSortOrder),
+          isActive: purposeIsActive,
+        }),
+      });
+      const data = (await response.json()) as {
+        error?: string;
+        purposes?: RentalPurposeItem[];
+      };
+      if (!response.ok || !data.purposes) {
+        setFeedback({
+          type: "error",
+          text: data.error ?? "Gagal menyimpan kategori tujuan sewa.",
+        });
+        return;
+      }
+      setPurposes(data.purposes);
+      setPurposeSheetOpen(false);
+      setFeedback({ type: "ok", text: "Kategori tujuan sewa tersimpan." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeletePurpose(id: number) {
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(`/api/settings/crm?kind=purpose&id=${id}`, {
+        method: "DELETE",
+      });
+      const data = (await response.json()) as {
+        error?: string;
+        purposes?: RentalPurposeItem[];
+      };
+      if (!response.ok || !data.purposes) {
+        setFeedback({
+          type: "error",
+          text: data.error ?? "Gagal menghapus kategori tujuan sewa.",
+        });
+        return;
+      }
+      setPurposes(data.purposes);
+      setFeedback({ type: "ok", text: "Kategori tujuan sewa dihapus." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       {feedback && (
@@ -317,6 +417,17 @@ export function CrmSettingsPanel({
           }
         >
           Status CRM ({statuses.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("purposes")}
+          className={
+            activeTab === "purposes"
+              ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+              : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400"
+          }
+        >
+          Tujuan Sewa ({purposes.length})
         </button>
       </div>
 
@@ -517,6 +628,84 @@ export function CrmSettingsPanel({
         </div>
       )}
 
+      {activeTab === "purposes" && (
+        <div className="rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]">
+          <div className="flex items-center justify-between gap-2 border-b border-zinc-200 p-4 dark:border-zinc-800">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Kategori tujuan sewa dipakai untuk pengelompokan order, CRM, dan
+              panduan rekomendasi Gemini AI.
+            </p>
+            {canWrite && (
+              <Button
+                type="button"
+                onPress={openNewPurpose}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Tambah Tujuan</span>
+              </Button>
+            )}
+          </div>
+
+          <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {purposes.map((purpose) => (
+              <div
+                key={purpose.id}
+                className="flex items-start justify-between gap-3 px-4 py-3 text-xs"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${CRM_STATUS_TONE_BADGE[purpose.colorTone]}`}
+                    >
+                      {purpose.label}
+                    </span>
+                    <span className="font-mono text-[11px] text-zinc-500">
+                      {purpose.code}
+                    </span>
+                    {!purpose.isActive && (
+                      <span className="text-[11px] text-zinc-400">Nonaktif</span>
+                    )}
+                  </div>
+                  {purpose.aiHint && (
+                    <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                      {purpose.aiHint}
+                    </p>
+                  )}
+                </div>
+
+                {canWrite && (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      type="button"
+                      onPress={() => openEditPurpose(purpose)}
+                      aria-label={`Edit tujuan ${purpose.label}`}
+                      className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      isDisabled={saving}
+                      onPress={() => void handleDeletePurpose(purpose.id)}
+                      aria-label={`Hapus tujuan ${purpose.label}`}
+                      className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 text-red-600 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/30"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {purposes.length === 0 && (
+              <p className="px-4 py-8 text-center text-xs text-zinc-500">
+                Belum ada kategori tujuan sewa.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       <FormSheet
         isOpen={statusSheetOpen}
         onOpenChange={setStatusSheetOpen}
@@ -710,6 +899,110 @@ export function CrmSettingsPanel({
               className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
             >
               {saving ? "Menyimpan..." : "Simpan Level"}
+            </Button>
+          </div>
+        </form>
+      </FormSheet>
+
+      <FormSheet
+        isOpen={purposeSheetOpen}
+        onOpenChange={setPurposeSheetOpen}
+        title={editingPurposeId ? "Edit Tujuan Sewa" : "Tambah Tujuan Sewa"}
+        subtitle="Dipakai untuk grouping order, profil CRM, dan konteks rekomendasi AI."
+      >
+        <form onSubmit={handleSavePurpose} className="space-y-3">
+          {!editingPurposeId && (
+            <div className="space-y-1">
+              <label className="text-xs text-zinc-500">Kode Unik</label>
+              <input
+                type="text"
+                required
+                value={purposeCode}
+                onChange={(event) => setPurposeCode(event.target.value)}
+                placeholder="mis. konser"
+                className="h-9 w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 font-mono text-xs dark:border-zinc-700 dark:bg-black"
+              />
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500">Label Tujuan</label>
+            <input
+              type="text"
+              required
+              value={purposeLabel}
+              onChange={(event) => setPurposeLabel(event.target.value)}
+              placeholder="mis. Konser / Festival"
+              className="h-9 w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1">
+              <label className="text-xs text-zinc-500">Warna</label>
+              <select
+                value={purposeTone}
+                onChange={(event) =>
+                  setPurposeTone(event.target.value as CrmStatusTone)
+                }
+                className="h-9 w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
+              >
+                {TONE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-zinc-500">Urutan</label>
+              <input
+                type="number"
+                value={purposeSortOrder}
+                onChange={(event) => setPurposeSortOrder(event.target.value)}
+                className="h-9 w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-black"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs text-zinc-500">
+              Panduan AI (Opsional)
+            </label>
+            <textarea
+              rows={3}
+              value={purposeAiHint}
+              onChange={(event) => setPurposeAiHint(event.target.value)}
+              placeholder="Jelaskan kata kunci dan unit yang cocok direkomendasikan AI untuk tujuan ini..."
+              className="w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+            />
+          </div>
+
+          {editingPurposeId && (
+            <label className="flex cursor-pointer items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={purposeIsActive}
+                onChange={(event) => setPurposeIsActive(event.target.checked)}
+              />
+              <span>Kategori aktif</span>
+            </label>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              onPress={() => setPurposeSheetOpen(false)}
+              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs dark:border-zinc-700"
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              isDisabled={saving}
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+            >
+              {saving ? "Menyimpan..." : "Simpan"}
             </Button>
           </div>
         </form>

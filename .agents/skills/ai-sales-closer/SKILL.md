@@ -28,9 +28,9 @@ Always identify the current conversation stage before responding, advancing natu
 - Never fabricate prices, promos, policies, or stock outside live database context and tools.
 - Escalate cleanly to human admin when requests fall outside automated tools.
 
-## 3. Adaptive Sales Brain Knobs (Configurable Strategy Dimensions)
-When designing configurable AI sales settings in an application, model these cleanly in the database:
-- **Tone & Empathy**: Consultative & warm (default for rental/service) vs concise vs assertive.
-- **Active Strategies**: Real inventory scarcity, objection handling, promo trigger on price sensitivity, and social proof.
-- **Intent Classification**: `interested`, `confused`, `price_sensitive`, `ready_to_book`, `not_interested`, `stop`.
-- **Lead Scoring & Recovery**: Track Hot/Warm/Cold engagement signals and schedule gentle, auto-cancelling follow-ups (cancels immediately once customer replies or completes a booking).
+## 3. Adaptive Sales Brain & Individual Personalization
+When designing or running personalized AI sales conversations, persist individual customer memory in the database (never generic one-size-fits-all replies):
+- **Rental Purpose Auto-Grouping**: Map each order and customer to a dynamic `rental_purposes` category (`konser`, `konten`, `liburan`, `event`, `backup_kerja`, `wisuda`, `wedding`, etc.) from natural conversation cues. Never block a fast-track booking if the customer skips mentioning a purpose.
+- **Individual Personalization Profile**: Maintain per-customer `primaryPurposeCode`, `preferredCommunicationStyle` (`santai`, `ringkas`, `formal`, `detail`), `preferredModelHint`, `personalizationSummary`, and `marketingAngle`.
+- **Personalized Marketing & Replies**: Inject the individual's profile and active DB promos into AI context so returning customers receive tone-matched recommendations and relevant value angles grounded in real inventory.
+- **Active Strategies**: Real inventory scarcity, objection handling, promo trigger on price sensitivity, and respectful opt-out handling.

@@ -8,6 +8,7 @@ import {
   FilterToolbar,
 } from "@/components/ui/filter-controls";
 import { IosSpinner } from "@/components/ui/ios-spinner";
+import { CRM_STATUS_TONE_BADGE } from "@/lib/crm-level";
 import type { DashboardTimeframe } from "@/lib/dashboard-metrics";
 import { formatRupiah } from "@/lib/format";
 import type { DashboardOverviewData } from "@/services/dashboard.service";
@@ -801,6 +802,64 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
             )}
           </div>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+          <div>
+            <h2 className="text-xs font-semibold tracking-tight sm:text-sm">
+              Analisis Tujuan Sewa ({periodShort})
+            </h2>
+            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+              {data.purposeAnalytics.totalTaggedOrders} order terkategori
+              {data.purposeAnalytics.totalUntaggedOrders > 0
+                ? ` · ${data.purposeAnalytics.totalUntaggedOrders} belum dikategorikan`
+                : ""}
+            </p>
+          </div>
+          <Link
+            href="/settings/crm"
+            className="shrink-0 text-xs font-medium text-[#007aff] dark:text-[#0a84ff]"
+          >
+            Atur Kategori
+          </Link>
+        </div>
+
+        {data.purposeAnalytics.rows.length > 0 ? (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {data.purposeAnalytics.rows.map((row) => (
+              <div
+                key={row.code}
+                className="space-y-1.5 rounded-xl bg-[#f5f5f7] p-3 dark:bg-black"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`truncate rounded-md px-2 py-0.5 text-[11px] font-semibold ${CRM_STATUS_TONE_BADGE[row.colorTone]}`}
+                  >
+                    {row.label}
+                  </span>
+                  <span className="shrink-0 text-xs font-semibold tabular-nums">
+                    {formatRupiah(row.revenue)}
+                  </span>
+                </div>
+                <ProportionBar percent={row.sharePercent} />
+                <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <span>{row.orderCount} order</span>
+                  <span className="tabular-nums">{row.sharePercent}%</span>
+                </div>
+                {row.topModelName && (
+                  <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Unit favorit: {row.topModelName}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="py-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            Belum ada data tujuan sewa pada periode ini.
+          </p>
+        )}
       </section>
     </div>
   );

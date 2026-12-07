@@ -10,7 +10,9 @@ import {
   FilterSelect,
 } from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
+import { CRM_STATUS_TONE_BADGE, type CrmStatusTone } from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import type { RentalPurposeItem } from "@/lib/rental-purpose";
 import { OrderProcessPanel } from "./order-process-panel";
 import {
   ORDER_STATUS_TONE,
@@ -33,6 +35,7 @@ interface OrdersWorkspaceProps {
     unitModel: { name: string; storageSpec: string };
   }>;
   promos: Array<{ id: number; code: string; name: string }>;
+  rentalPurposes: RentalPurposeItem[];
   canWrite?: boolean;
   canProcess?: boolean;
 }
@@ -51,11 +54,13 @@ export function OrdersWorkspace({
   branches,
   units,
   promos,
+  rentalPurposes,
   canWrite = true,
   canProcess = true,
 }: OrdersWorkspaceProps) {
   const [orders, setOrders] = useState<OrderRowDto[]>(initialOrders);
   const [statusFilter, setStatusFilter] = useState("all");
+  const [purposeFilter, setPurposeFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [processOrderId, setProcessOrderId] = useState<number | null>(null);
 
@@ -76,6 +81,8 @@ export function OrdersWorkspace({
   const [promoCode, setPromoCode] = useState("");
   const [extraFeeAmount, setExtraFeeAmount] = useState("0");
   const [penaltyAmount, setPenaltyAmount] = useState("0");
+  const [rentalPurposeCode, setRentalPurposeCode] = useState("");
+  const [rentalPurposeDetail, setRentalPurposeDetail] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{
@@ -91,6 +98,16 @@ export function OrdersWorkspace({
     if (statusFilter !== "all" && order.status.code !== statusFilter) {
       return false;
     }
+    if (purposeFilter === "__untagged__" && order.rentalPurposeCode !== null) {
+      return false;
+    }
+    if (
+      purposeFilter !== "all" &&
+      purposeFilter !== "__untagged__" &&
+      order.rentalPurposeCode !== purposeFilter
+    ) {
+      return false;
+    }
     const q = search.trim().toLowerCase();
     if (!q) {
       return true;
@@ -98,7 +115,9 @@ export function OrdersWorkspace({
     return (
       order.bookingCode.toLowerCase().includes(q) ||
       order.customer.fullNameKtp.toLowerCase().includes(q) ||
-      order.customer.phone.includes(q)
+      order.customer.phone.includes(q) ||
+      (order.rentalPurpose?.label ?? "").toLowerCase().includes(q) ||
+      (order.rentalPurposeDetail ?? "").toLowerCase().includes(q)
     );
   });
 
@@ -116,6 +135,8 @@ export function OrdersWorkspace({
     setPromoCode("");
     setExtraFeeAmount("0");
     setPenaltyAmount("0");
+    setRentalPurposeCode("");
+    setRentalPurposeDetail("");
     setNotes("");
     setFormOpen(true);
   }
@@ -132,6 +153,8 @@ export function OrdersWorkspace({
     setPromoCode(order.promoUsages[0]?.promoCodeSnapshot ?? "");
     setExtraFeeAmount(String(order.extraFeeAmount));
     setPenaltyAmount(String(order.penaltyAmount));
+    setRentalPurposeCode(order.rentalPurposeCode ?? "");
+    setRentalPurposeDetail(order.rentalPurposeDetail ?? "");
     setNotes(order.notes ?? "");
     setFormOpen(true);
   }
@@ -172,6 +195,8 @@ export function OrdersWorkspace({
           promoCode: promoCode || null,
           extraFeeAmount: Number(extraFeeAmount || 0),
           penaltyAmount: Number(penaltyAmount || 0),
+          rentalPurposeCode: rentalPurposeCode || null,
+          rentalPurposeDetail: rentalPurposeDetail.trim() || null,
           notes,
         }),
       });
@@ -236,6 +261,19 @@ export function OrdersWorkspace({
                 </option>
               ))}
             </FilterSelect>
+            <FilterSelect
+              aria-label="Filter tujuan sewa"
+              value={purposeFilter}
+              onChange={(event) => setPurposeFilter(event.target.value)}
+            >
+              <option value="all">Semua Tujuan</option>
+              {rentalPurposes.map((purpose) => (
+                <option key={purpose.code} value={purpose.code}>
+                  {purpose.label}
+                </option>
+              ))}
+              <option value="__untagged__">Belum Dikategorikan</option>
+            </FilterSelect>
           </div>
 
           {canWrite && (
@@ -262,6 +300,16 @@ export function OrdersWorkspace({
                   >
                     {order.status.label}
                   </span>
+                  {order.rentalPurpose && (
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-medium ${CRM_STATUS_TONE_BADGE[(order.rentalPurpose.colorTone as CrmStatusTone) in CRM_STATUS_TONE_BADGE ? (order.rentalPurpose.colorTone as CrmStatusTone) : "zinc"]}`}
+                    >
+                      {order.rentalPurpose.label}
+                      {order.rentalPurposeDetail
+                        ? ` · ${order.rentalPurposeDetail}`
+                        : ""}
+                    </span>
+                  )}
                   <span className="text-xs font-medium">
                     {order.customer.fullNameKtp}
                   </span>
@@ -457,6 +505,39 @@ export function OrdersWorkspace({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="min-w-0 space-y-1">
               <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Tujuan Sewa (Opsional)
+              </label>
+              <select
+                value={rentalPurposeCode}
+                onChange={(event) => setRentalPurposeCode(event.target.value)}
+                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
+              >
+                <option value="">Belum ditentukan</option>
+                {rentalPurposes.map((purpose) => (
+                  <option key={purpose.code} value={purpose.code}>
+                    {purpose.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="min-w-0 space-y-1">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Detail Keperluan (Opsional)
+              </label>
+              <input
+                type="text"
+                maxLength={255}
+                value={rentalPurposeDetail}
+                onChange={(event) => setRentalPurposeDetail(event.target.value)}
+                placeholder="mis. Konser Day6 GBK"
+                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Biaya Tambahan (Rp)
               </label>
               <input
@@ -468,8 +549,8 @@ export function OrdersWorkspace({
               />
             </div>
             {editingId && (
-              <div className="space-y-1">
-                <label className="text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="min-w-0 space-y-1">
+                <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                   Denda (Rp)
                 </label>
                 <input
@@ -477,7 +558,7 @@ export function OrdersWorkspace({
                   min={0}
                   value={penaltyAmount}
                   onChange={(event) => setPenaltyAmount(event.target.value)}
-                  className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
+                  className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-black"
                 />
               </div>
             )}
@@ -488,7 +569,7 @@ export function OrdersWorkspace({
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             placeholder="Catatan transaksi"
-            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+            className="w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 py-2 text-xs dark:border-zinc-700 dark:bg-black"
           />
 
           <div className="flex justify-end gap-2 pt-2">

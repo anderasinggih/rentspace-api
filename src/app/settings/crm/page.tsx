@@ -5,7 +5,11 @@ import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
-import { listCrmLevels, listCrmStatuses } from "@/services/crm-config.service";
+import {
+  listCrmLevels,
+  listCrmStatuses,
+  listRentalPurposes,
+} from "@/services/crm-config.service";
 
 export const dynamic = "force-dynamic";
 
@@ -31,15 +35,16 @@ export default async function SettingsCrmPage() {
     );
   }
 
-  const [statuses, levels] = await Promise.all([
+  const [statuses, levels, purposes] = await Promise.all([
     listCrmStatuses(true),
     listCrmLevels(),
+    listRentalPurposes(true),
   ]);
 
   return (
     <AppShell
       title="Pengaturan"
-      subtitle="Peringkat Level 1–100 & Status CRM dinamis."
+      subtitle="Peringkat Level 1–100, Status CRM, & Tujuan Sewa dinamis."
       adminName={user.displayName}
       roleName={user.roleName}
       permissions={user.permissions}
@@ -49,6 +54,7 @@ export default async function SettingsCrmPage() {
       <CrmSettingsPanel
         initialStatuses={statuses}
         initialLevels={levels}
+        initialPurposes={purposes}
         canWrite={hasPermission(user.permissions, "settings.write")}
       />
     </AppShell>

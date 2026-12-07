@@ -35,6 +35,7 @@ import { CRM_STATUS_TONE_BADGE } from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { CustomerFullProfileView } from "@/services/customer-profile.service";
 import { CustomerAvatar } from "./customer-avatar";
+import { CustomerPersonalizationCard } from "./customer-personalization-card";
 
 interface CustomerProfilePageProps {
   initialProfile: CustomerFullProfileView;
@@ -353,7 +354,9 @@ export function CustomerProfilePage({
       ord.bookingCode.toLowerCase().includes(q) ||
       ord.unitSummary.toLowerCase().includes(q) ||
       ord.branchName.toLowerCase().includes(q) ||
-      ord.statusLabel.toLowerCase().includes(q)
+      ord.statusLabel.toLowerCase().includes(q) ||
+      (ord.rentalPurposeLabel ?? "").toLowerCase().includes(q) ||
+      (ord.rentalPurposeDetail ?? "").toLowerCase().includes(q)
     );
   });
 
@@ -755,6 +758,17 @@ export function CustomerProfilePage({
               </p>
             )}
           </div>
+
+          {profile.customer && (
+            <CustomerPersonalizationCard
+              customerId={profile.customer.id}
+              conversationId={profile.conversation?.id ?? null}
+              personalization={profile.personalization}
+              availablePurposes={profile.availablePurposes}
+              canEdit={canEditCustomer}
+              onUpdated={reloadProfile}
+            />
+          )}
         </div>
 
         <div className="space-y-4">
@@ -944,6 +958,14 @@ export function CustomerProfilePage({
                   <p className="font-medium text-zinc-800 dark:text-zinc-200">
                     {ord.unitSummary} · {ord.branchName}
                   </p>
+                  {ord.rentalPurposeLabel && (
+                    <p className="text-[11px] text-zinc-600 dark:text-zinc-300">
+                      Tujuan: {ord.rentalPurposeLabel}
+                      {ord.rentalPurposeDetail
+                        ? ` (${ord.rentalPurposeDetail})`
+                        : ""}
+                    </p>
+                  )}
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                     {formatDateTimeId(ord.startAt)} — {formatDateTimeId(ord.endAt)}
                   </p>
@@ -1003,6 +1025,14 @@ export function CustomerProfilePage({
                         <p className="mt-0.5 text-[11px] text-zinc-500">
                           {ord.branchName}
                         </p>
+                        {ord.rentalPurposeLabel && (
+                          <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-300">
+                            {ord.rentalPurposeLabel}
+                            {ord.rentalPurposeDetail
+                              ? ` · ${ord.rentalPurposeDetail}`
+                              : ""}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3 align-top text-[11px] text-zinc-600 dark:text-zinc-300">
                         <p>{formatDateTimeId(ord.startAt)}</p>

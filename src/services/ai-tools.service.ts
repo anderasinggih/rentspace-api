@@ -9,6 +9,7 @@ import {
   orders,
   promos,
   promoScopes,
+  rentalPurposes,
   units,
   waConversationLabels,
   waConversations,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/chat-grouping";
 import { formatRupiah } from "@/lib/format";
 import { evaluatePromoDiscount } from "@/lib/promo-engine";
+import { matchRentalPurposeCode } from "@/lib/rental-purpose";
 import {
   assertNonEmpty,
   assertPhone08,
@@ -38,6 +40,10 @@ import {
   createOrder,
   updateOrder,
 } from "./order.service";
+import {
+  syncCustomerPrimaryPurpose,
+  updateCustomerPersonalization,
+} from "./personalization.service";
 import { notifyOrderLifecycleEvent } from "./wa-notification.service";
 
 export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
@@ -147,6 +153,16 @@ export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
           type: "boolean",
           description:
             "Set true jika penyewa memilih bayar saat pengambilan unit / di tempat, agar bot tidak mengirim QRIS terlebih dahulu.",
+        },
+        rentalPurposeCode: {
+          type: "string",
+          description:
+            "Opsional kode tujuan sewa dari Daftar Tujuan Sewa (Database), misal konser, konten, liburan, event, backup_kerja, wisuda, wedding, atau lainnya.",
+        },
+        rentalPurposeDetail: {
+          type: "string",
+          description:
+            "Opsional detail singkat keperluan sewa yang disebut pelanggan, misal Konser Sheila on 7 atau Wisuda UNSOED.",
         },
         notes: {
           type: "string",
@@ -311,6 +327,51 @@ export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
         },
       },
       required: ["groupSlugs"],
+    },
+  },
+  {
+    name: "update_customer_personalization",
+    description:
+      "Menyimpan hasil auto-grouping tujuan sewa dan profil personalisasi individu penyewa ke CRM (dan opsional menandai tujuan sewa pada order terbaru) berdasarkan percakapan pelanggan.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        primaryPurposeCode: {
+          type: "string",
+          description:
+            "Kode tujuan sewa utama dari Daftar Tujuan Sewa (Database), misal konser, konten, liburan, event, backup_kerja, wisuda, wedding, lainnya.",
+        },
+        preferredCommunicationStyle: {
+          type: "string",
+          enum: ["santai", "ringkas", "formal", "detail"],
+          description: "Gaya bahasa yang paling cocok untuk pelanggan ini.",
+        },
+        preferredModelHint: {
+          type: "string",
+          description:
+            "Preferensi tipe/fitur HP pelanggan, misal Suka iPhone seri Pro untuk kamera zoom konser.",
+        },
+        personalizationSummary: {
+          type: "string",
+          description:
+            "Ringkasan singkat profil individu pelanggan untuk memori CS & pemasaran.",
+        },
+        marketingAngle: {
+          type: "string",
+          description:
+            "Pendekatan penawaran/marketing paling pas untuk individu ini di masa depan.",
+        },
+        orderBookingCode: {
+          type: "string",
+          description:
+            "Opsional kode booking jika sekaligus ingin menandai tujuan sewa pada transaksi tersebut.",
+        },
+        orderPurposeDetail: {
+          type: "string",
+          description:
+            "Opsional detail singkat keperluan pada transaksi, misal Foto wisuda atau Konten cafe.",
+        },
+      },
     },
   },
 ];
@@ -683,6 +744,29 @@ export async function executeRentalAiTool(input: {
           : "Bayar saat pengambilan unit"
         : rawNotes || null;
 
+      const activePurposes = await db
+        .select({
+          code: rentalPurposes.code,
+          label: rentalPurposes.label,
+          isActive: rentalPurposes.isActive,
+        })
+        .from(rentalPurposes)
+        .where(eq(rentalPurposes.isActive, true));
+
+      const rawPurpose =
+        typeof input.args.rentalPurposeCode === "string"
+          ? input.args.rentalPurposeCode
+          : null;
+      const matchedPurposeCode = matchRentalPurposeCode(
+        rawPurpose,
+        activePurposes
+      );
+      const rentalPurposeDetail =
+        typeof input.args.rentalPurposeDetail === "string" &&
+        input.args.rentalPurposeDetail.trim().length > 0
+          ? input.args.rentalPurposeDetail.trim().slice(0, 200)
+          : null;
+
       const created = await createOrder({
         customerId: customer.id,
         branchId: branch.id,
@@ -691,6 +775,8 @@ export async function executeRentalAiTool(input: {
         endAt,
         source: "whatsapp",
         promoCode,
+        rentalPurposeCode: matchedPurposeCode,
+        rentalPurposeDetail,
         notes: finalNotes,
         actorType: "ai",
         actorName: "Gemini AI WhatsApp",
@@ -1307,6 +1393,129 @@ export async function executeRentalAiTool(input: {
           )
           .map((item) => ({ slug: item.slug, name: item.name })),
         unmatched,
+      };
+    }
+
+    if (input.name === "update_customer_personalization") {
+      if (!input.conversationId) {
+        return {
+          ok: false,
+          error:
+            "Personalisasi penyewa hanya dapat dijalankan dari sesi percakapan WhatsApp aktif.",
+        };
+      }
+
+      const [conv] = await db
+        .select({
+          customerId: waConversations.customerId,
+          phone: waConversations.phone,
+        })
+        .from(waConversations)
+        .where(eq(waConversations.id, input.conversationId))
+        .limit(1);
+
+      let targetCustomerId = conv?.customerId ?? null;
+      if (!targetCustomerId && conv?.phone) {
+        const [matched] = await db
+          .select({ id: customers.id })
+          .from(customers)
+          .where(eq(customers.phone, conv.phone))
+          .limit(1);
+        targetCustomerId = matched?.id ?? null;
+      }
+
+      if (!targetCustomerId) {
+        return {
+          ok: false,
+          error:
+            "Penyewa belum terdaftar di CRM. Catat tujuan sewa saat memanggil create_rental_booking.",
+        };
+      }
+
+      const activePurposes = await db
+        .select({
+          code: rentalPurposes.code,
+          label: rentalPurposes.label,
+          isActive: rentalPurposes.isActive,
+        })
+        .from(rentalPurposes)
+        .where(eq(rentalPurposes.isActive, true));
+
+      const rawPurpose =
+        typeof input.args.primaryPurposeCode === "string"
+          ? input.args.primaryPurposeCode
+          : undefined;
+      const matchedPurposeCode =
+        rawPurpose !== undefined
+          ? matchRentalPurposeCode(rawPurpose, activePurposes)
+          : undefined;
+
+      const updatedProfile = await updateCustomerPersonalization(
+        targetCustomerId,
+        {
+          primaryPurposeCode:
+            matchedPurposeCode !== undefined ? matchedPurposeCode : undefined,
+          preferredCommunicationStyle:
+            input.args.preferredCommunicationStyle !== undefined
+              ? input.args.preferredCommunicationStyle
+              : undefined,
+          preferredModelHint:
+            input.args.preferredModelHint !== undefined
+              ? input.args.preferredModelHint
+              : undefined,
+          personalizationSummary:
+            input.args.personalizationSummary !== undefined
+              ? input.args.personalizationSummary
+              : undefined,
+          marketingAngle:
+            input.args.marketingAngle !== undefined
+              ? input.args.marketingAngle
+              : undefined,
+        }
+      );
+
+      if (matchedPurposeCode) {
+        const bookingCodeArg =
+          typeof input.args.orderBookingCode === "string" &&
+          input.args.orderBookingCode.trim().length > 0
+            ? input.args.orderBookingCode.trim().toUpperCase()
+            : null;
+        const orderPurposeDetail =
+          typeof input.args.orderPurposeDetail === "string" &&
+          input.args.orderPurposeDetail.trim().length > 0
+            ? input.args.orderPurposeDetail.trim().slice(0, 200)
+            : undefined;
+
+        const targetOrder = bookingCodeArg
+          ? await db.query.orders.findFirst({
+              where: and(
+                eq(orders.customerId, targetCustomerId),
+                eq(orders.bookingCode, bookingCodeArg)
+              ),
+            })
+          : await db.query.orders.findFirst({
+              where: eq(orders.customerId, targetCustomerId),
+              orderBy: [desc(orders.id)],
+            });
+
+        if (targetOrder && (!targetOrder.rentalPurposeCode || bookingCodeArg)) {
+          await db
+            .update(orders)
+            .set({
+              rentalPurposeCode: matchedPurposeCode,
+              ...(orderPurposeDetail !== undefined
+                ? { rentalPurposeDetail: orderPurposeDetail }
+                : {}),
+              updatedAt: new Date(),
+            })
+            .where(eq(orders.id, targetOrder.id));
+          await syncCustomerPrimaryPurpose(targetCustomerId);
+        }
+      }
+
+      return {
+        ok: true,
+        personalization: updatedProfile,
       };
     }
 
