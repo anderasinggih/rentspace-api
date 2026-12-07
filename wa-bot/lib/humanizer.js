@@ -16,10 +16,10 @@ function splitForChat(text) {
     .map((part) => part.trim())
     .filter(Boolean);
 
-  if (paragraphs.length <= 2) {
+  if (paragraphs.length <= 1 || cleaned.length <= 380) {
     return [cleaned];
   }
-  return paragraphs;
+  return [paragraphs[0], paragraphs.slice(1).join("\n\n")];
 }
 
 async function sendHumanizedBubbles(

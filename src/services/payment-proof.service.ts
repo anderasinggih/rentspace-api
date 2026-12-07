@@ -208,6 +208,7 @@ export async function processIncomingPaymentProofOcr(input: {
   const fraudResult = scorePaymentProofFraud({
     forensics: input.forensics ?? null,
     parsedDate: parsed.parsedDate,
+    hasTimeComponent: parsed.hasTimeComponent,
     ocrConfidence: input.ocrConfidence,
     existingHashes,
   });
@@ -224,13 +225,35 @@ export async function processIncomingPaymentProofOcr(input: {
   let updatedInvoiceUrl: string | null = null;
   let validatedAmount = 0;
 
+  const hasStrongReceiptWithoutRef =
+    parsed.referenceId === null &&
+    parsed.hasSuccessSignal &&
+    parsed.parsedDate !== null &&
+    parsed.hasTimeComponent &&
+    evaluation.matchedMerchant !== null &&
+    Boolean(input.forensics?.dHash) &&
+    input.ocrConfidence >= 60;
+
+  let effectiveReferenceId = parsed.referenceId;
+  if (hasStrongReceiptWithoutRef && input.forensics?.dHash) {
+    const candidateHashRef = `OCR-${input.forensics.dHash.slice(0, 12).toUpperCase()}`;
+    const [existingHashRef] = await db
+      .select({ id: payments.id })
+      .from(payments)
+      .where(eq(payments.referenceNumber, candidateHashRef))
+      .limit(1);
+    if (!existingHashRef) {
+      effectiveReferenceId = candidateHashRef;
+    }
+  }
+
   if (
     autoValidateEnabled &&
     evaluation.isValid &&
     !heldByFraudRisk &&
     !heldByMaxAmount &&
     parsed.amount !== null &&
-    parsed.referenceId !== null &&
+    effectiveReferenceId !== null &&
     activeMethods.length > 0
   ) {
     const qrisMethod =
@@ -245,10 +268,10 @@ export async function processIncomingPaymentProofOcr(input: {
       paymentMethodId: qrisMethod.id,
       paymentType,
       amount: validatedAmount,
-      referenceNumber: parsed.referenceId,
+      referenceNumber: effectiveReferenceId,
       proofImageHash: input.forensics?.dHash ?? null,
       fraudRiskScore: fraudResult.score,
-      notes: `Auto-validasi OCR lokal (Ref: ${parsed.referenceId}, Waktu: ${parsed.timestampRaw ?? "-"}, Confidence: ${Math.round(input.ocrConfidence)}%, Risk: ${fraudResult.score}/100)`,
+      notes: `Auto-validasi OCR lokal (Ref: ${effectiveReferenceId}, Waktu: ${parsed.timestampRaw ?? "-"}, Confidence: ${Math.round(input.ocrConfidence)}%, Risk: ${fraudResult.score}/100)`,
       actorName: "OCR Auto-Validasi",
     });
 
@@ -286,7 +309,7 @@ export async function processIncomingPaymentProofOcr(input: {
       `${headerIcon} *Bukti Transfer (${verdictLabelId(evaluation.verdict)})* — \`${input.order.bookingCode}\``,
       `${input.order.customer.fullNameKtp} (${input.order.customer.phone})`,
       `Terbaca *${parsed.amount !== null ? formatRupiah(parsed.amount) : "-"}* / Sisa *${formatRupiah(remainingAmount)}* · Risk ${fraudResult.score}/100`,
-      `Ref: \`${parsed.referenceId ?? "-"}\` · ${parsed.timestampRaw ?? "-"} · ${detectedMerchantLabel}`,
+      `Ref: \`${effectiveReferenceId ?? "-"}\` · ${parsed.timestampRaw ?? "-"} · ${detectedMerchantLabel}`,
       autoValidated
         ? `_Otomatis tervalidasi oleh OCR_`
         : evaluation.isValid
@@ -298,40 +321,46 @@ export async function processIncomingPaymentProofOcr(input: {
   void sendGroupNotification(groupLines.join("\n"));
 
   let fallbackReplyText = "";
+  const refNote = parsed.referenceId ? ` (ID *${parsed.referenceId}*)` : "";
   if (autoValidated) {
-    fallbackReplyText = `Sip ${sapaan}, pembayaran *${input.order.bookingCode}* sebesar *${formatRupiah(validatedAmount)}* (ID *${parsed.referenceId}*) udah masuk dan terverifikasi ya. Status pesanan sekarang *Sudah Dibayar*.${updatedInvoiceUrl ? `\n\nInvoice:\n${updatedInvoiceUrl}` : ""}`;
+    const nextRemaining = Math.max(0, remainingAmount - validatedAmount);
+    const statusLabel =
+      nextRemaining === 0
+        ? "*Sudah Dibayar* (Lunas)"
+        : `*DP Tercatat* (sisa *${formatRupiah(nextRemaining)}*)`;
+    fallbackReplyText = `Sip ${sapaan}, pembayaran *${input.order.bookingCode}* sebesar *${formatRupiah(validatedAmount)}*${refNote} sudah masuk dan terverifikasi. Status sekarang ${statusLabel}.${updatedInvoiceUrl ? `\nInvoice: ${updatedInvoiceUrl}` : ""}`;
   } else if (evaluation.isValid && (heldByFraudRisk || heldByMaxAmount)) {
-    fallbackReplyText = `Sip ${sapaan}, bukti transfer untuk *${input.order.bookingCode}* udah masuk ya. Sebentar dicek dulu sama admin biar langsung diproses.`;
-  } else if (evaluation.isValid && !parsed.referenceId && autoValidateEnabled) {
-    fallbackReplyText = `Maaf ${sapaan}, nominalnya udah kebaca *${formatRupiah(parsed.amount ?? 0)}*, tapi ID transaksinya kepotong/buram. Boleh kirim ulang SS yang kelihatan No. Referensi / ID Transaksinya ya.`;
+    fallbackReplyText = `Sip ${sapaan}, bukti transfer untuk *${input.order.bookingCode}* sudah masuk, sebentar dicek manual dulu sama admin ya.`;
+  } else if (evaluation.isValid && !effectiveReferenceId && autoValidateEnabled) {
+    fallbackReplyText = `Sip ${sapaan}, nominal *${formatRupiah(parsed.amount ?? 0)}* sudah kebaca tapi detail waktu/ID transaksinya belum lengkap. Boleh kirim ulang screenshot penuhnya ya biar langsung kecek.`;
   } else if (evaluation.isValid) {
-    fallbackReplyText = `Sip ${sapaan}, bukti transfer *${formatRupiah(parsed.amount ?? 0)}* (ID *${parsed.referenceId ?? "-"}*) untuk *${input.order.bookingCode}* udah kebaca dan cocok. Sebentar dicek final sama admin ya.`;
+    fallbackReplyText = `Sip ${sapaan}, bukti transfer *${formatRupiah(parsed.amount ?? 0)}*${refNote} untuk *${input.order.bookingCode}* sudah masuk dan cocok, sebentar dicek final sama admin ya.`;
   } else if (evaluation.verdict === "duplicate_reference") {
-    fallbackReplyText = `Maaf ${sapaan}, ID transaksi *${parsed.referenceId}* sudah pernah tercatat sebelumnya. Boleh cek ulang dan kirim bukti transfer terbaru untuk *${input.order.bookingCode}* ya.`;
+    fallbackReplyText = `Maaf ${sapaan}, ID transaksi *${parsed.referenceId}* sudah pernah tercatat di pesanan lain. Boleh cek ulang dan kirim bukti transfer terbaru untuk *${input.order.bookingCode}* ya.`;
   } else if (evaluation.verdict === "amount_mismatch") {
     fallbackReplyText =
       parsed.amount !== null
-        ? `Maaf ${sapaan}, di bukti terbaca *${formatRupiah(parsed.amount)}*, sedangkan minimal DP *${formatRupiah(minDpAmount)}* (total sisa *${formatRupiah(remainingAmount)}*). Boleh dicek ulang ya.`
-        : `Maaf ${sapaan}, nominal di screenshot buktinya belum kebaca jelas. Boleh kirim ulang foto yang lebih jelas ya.`;
+        ? `Maaf ${sapaan}, di bukti terbaca *${formatRupiah(parsed.amount)}*, sedangkan minimal DP *${formatRupiah(minDpAmount)}* (sisa *${formatRupiah(remainingAmount)}*). Boleh dicek ulang ya.`
+        : `Maaf ${sapaan}, nominal di bukti transfernya belum kebaca jelas. Boleh kirim ulang foto yang lebih jelas ya.`;
   } else if (evaluation.verdict === "merchant_mismatch") {
-    fallbackReplyText = `Maaf ${sapaan}, nama penerima/merchant di bukti transfernya belum cocok dengan QRIS/rekening kami. Boleh dicek ulang buktinya ya.`;
+    fallbackReplyText = `Maaf ${sapaan}, nama penerima/merchant di bukti transfer belum cocok dengan QRIS/rekening kami. Boleh dicek ulang ya.`;
   } else if (evaluation.verdict === "stale_timestamp") {
-    fallbackReplyText = `Maaf ${sapaan}, tanggal pada bukti transfer (${parsed.timestampRaw}) lebih lama dari waktu pesanan *${input.order.bookingCode}*. Boleh kirim bukti transfer terbarunya ya.`;
+    fallbackReplyText = `Maaf ${sapaan}, waktu transaksi di bukti (${parsed.timestampRaw}) terbaca lebih lama dari pesanan *${input.order.bookingCode}*. Boleh kirim bukti transfer terbarunya ya.`;
   } else {
-    fallbackReplyText = `Maaf ${sapaan}, bukti transfernya agak buram/belum kebaca jelas. Boleh kirim ulang screenshot yang kelihatan nominal, tanggal, dan ID transaksinya ya.`;
+    fallbackReplyText = `Maaf ${sapaan}, bukti transfernya belum kebaca jelas. Boleh kirim ulang screenshot yang kelihatan nominal dan waktunya ya.`;
   }
 
   let finalInstruction = "";
   if (autoValidated) {
-    finalInstruction = `- HASIL AKHIR: SUDAH TERVALIDASI OTOMATIS & LUNAS/DP TERCATAT (${formatRupiah(validatedAmount)}, ID ${parsed.referenceId}). Status order sekarang Sudah Dibayar. Link invoice: ${updatedInvoiceUrl ?? "-"}. Balas singkat, natural seperti manusia (1-2 kalimat saja), konfirmasi pembayaran sudah masuk & sertakan link invoice. DILARANG bilang sedang dicek admin/tim keuangan.`;
+    finalInstruction = `- HASIL AKHIR: SUDAH TERVALIDASI OTOMATIS (${formatRupiah(validatedAmount)}). Status order sekarang Sudah Dibayar. Link invoice: ${updatedInvoiceUrl ?? "-"}. Balas 1 paragraf singkat tanpa emoji, konfirmasi pembayaran sudah masuk, sertakan link invoice, lalu jawab pertanyaan tambahan di caption jika ada. DILARANG bilang sedang dicek admin.`;
   } else if (evaluation.isValid && (heldByFraudRisk || heldByMaxAmount)) {
-    finalInstruction = `- HASIL AKHIR: Bukti ditahan untuk verifikasi manual admin. Balas singkat, ramah, dan netral (1 kalimat): konfirmasi bukti untuk ${input.order.bookingCode} sudah masuk dan sebentar dicek admin dulu. DILARANG menuduh editan/palsu, DILARANG menyebut skor risiko atau alasan forensik, dan DILARANG bilang sudah lunas.`;
-  } else if (evaluation.isValid && !parsed.referenceId && autoValidateEnabled) {
-    finalInstruction = `- HASIL AKHIR: Nominal cocok tetapi ID Transaksi tidak terbaca di screenshot. Minta sopan & singkat agar kirim ulang SS yang kelihatan No. Referensi / ID Transaksi.`;
+    finalInstruction = `- HASIL AKHIR: Bukti ditahan untuk cek manual admin. Balas 1 kalimat singkat, netral, tanpa emoji: konfirmasi bukti untuk ${input.order.bookingCode} sudah masuk dan sebentar dicek admin dulu, lalu jawab pertanyaan di caption jika ada. DILARANG menuduh editan/palsu, DILARANG sebut skor risiko/bagian keuangan.`;
+  } else if (evaluation.isValid && !effectiveReferenceId && autoValidateEnabled) {
+    finalInstruction = `- HASIL AKHIR: Nominal cocok tetapi waktu/ID transaksi tidak lengkap di screenshot. Balas 1 kalimat singkat tanpa emoji, minta kirim ulang SS penuh yang kelihatan waktu & detail transaksi.`;
   } else if (evaluation.isValid) {
-    finalInstruction = `- HASIL AKHIR: Bukti cocok (Mode Semi-Otomatis aktif). Sampaikan singkat bukti terbaca cocok & sedang dicek final admin. DILARANG bilang sudah lunas.`;
+    finalInstruction = `- HASIL AKHIR: Bukti cocok (Mode Semi-Otomatis). Sampaikan 1 kalimat singkat tanpa emoji bahwa bukti sudah masuk & dicek final admin.`;
   } else {
-    finalInstruction = `- HASIL AKHIR: DITOLAK / PERLU BUKTI ULANG. Jelaskan singkat & sopan alasannya sesuai hasil OCR di atas, minta kirim bukti yang benar/jelas. DILARANG menuduh editan/palsu.`;
+    finalInstruction = `- HASIL AKHIR: DITOLAK / PERLU BUKTI ULANG. Jelaskan 1 kalimat singkat tanpa emoji alasannya sesuai hasil OCR di atas, lalu jawab pertanyaan di caption jika ada. DILARANG menuduh editan/palsu dan DILARANG mengarang alasan sistem delay.`;
   }
 
   const aiPromptPayload = [

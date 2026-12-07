@@ -4,6 +4,7 @@ export interface ParsedPaymentProof {
   amount: number | null;
   timestampRaw: string | null;
   parsedDate: Date | null;
+  hasTimeComponent: boolean;
   detectedNames: string[];
   hasSuccessSignal: boolean;
   hasFailedSignal: boolean;
@@ -72,7 +73,7 @@ const REF_LABEL_REGEX =
   /(?:no\.?\s*referensi|nomor\s*referensi|no\.?\s*ref|ref\.?\s*no|id\s*transaksi|no\.?\s*transaksi|transaction\s*id|order\s*id|retrieval\s*ref|kode\s*ref|no\.?\s*struk|ref\s*id|\brrn\b|\bref\b)/i;
 
 const NAME_LABEL_REGEX =
-  /^(?:nama\s*merchant|nama\s*penerima|penerima|merchant|tujuan|kepada|dibayar\s*kepada|dibayar\s*ke|toko|ke|pengirim|dari)\s*[:\-]?\s*(.*)$/i;
+  /^(?:nama\s*merchant|nama\s*penerima|penerima|merchant|tujuan|kepada|pembayaran\s*ke|dibayar\s*kepada|dibayar\s*ke|toko|ke|pengirim|dari)\s*[:\-]?\s*(.*)$/i;
 
 const RECEIPT_SIGNAL_REGEX =
   /\b(qris|transfer|pembayaran|transaksi|berhasil|sukses|nominal|total|referensi|rrn|bca|bri|brimo|bni|mandiri|livin|seabank|dana|ovo|gopay|shopeepay|linkaja|merchant)\b/i;
@@ -231,65 +232,98 @@ function buildWibDate(
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+function formatWibDateKey(date: Date): string {
+  const shifted = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  const year = shifted.getUTCFullYear();
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function extractTimestamp(rawText: string): {
   timestampRaw: string | null;
   parsedDate: Date | null;
+  hasTimeComponent: boolean;
 } {
-  const namedDmy = rawText.match(
-    /\b([0-3]?[0-9])\s+([A-Za-z]{3,9})\s+(20[2-9][0-9])(?:[,\s]+([0-2]?[0-9])[:.]([0-5][0-9])(?:[:.]([0-5][0-9]))?)?/i
+  const sep = String.raw`(?:\s*(?:[,•·▪°\-–—|:\/]|pukul|jam|at)\s*|\s+)`;
+  const timePart = String.raw`(?:${sep}([0-2]?[0-9])[:.]([0-5][0-9])(?:[:.]([0-5][0-9]))?)?`;
+
+  const namedDmyRegex = new RegExp(
+    String.raw`\b([0-3]?[0-9])\s+([A-Za-z]{3,9})\s+(20[2-9][0-9])${timePart}`,
+    "i"
   );
+  const namedDmy = rawText.match(namedDmyRegex);
   if (namedDmy) {
     const month = MONTH_MAP[namedDmy[2].toLowerCase()];
     if (month) {
+      const hasTime = Boolean(namedDmy[4] && namedDmy[5]);
       const date = buildWibDate(
         Number(namedDmy[3]),
         month,
         Number(namedDmy[1]),
-        namedDmy[4] ? Number(namedDmy[4]) : 12,
-        namedDmy[5] ? Number(namedDmy[5]) : 0,
+        hasTime ? Number(namedDmy[4]) : 0,
+        hasTime ? Number(namedDmy[5]) : 0,
         namedDmy[6] ? Number(namedDmy[6]) : 0
       );
       if (date) {
-        return { timestampRaw: namedDmy[0].trim(), parsedDate: date };
+        return {
+          timestampRaw: namedDmy[0].replace(/\s+/g, " ").trim(),
+          parsedDate: date,
+          hasTimeComponent: hasTime,
+        };
       }
     }
   }
 
-  const numericDmy = rawText.match(
-    /\b([0-3]?[0-9])[\/\-]([0-1]?[0-9])[\/\-](20[2-9][0-9])(?:[,\s]+([0-2]?[0-9])[:.]([0-5][0-9])(?:[:.]([0-5][0-9]))?)?/
+  const numericDmyRegex = new RegExp(
+    String.raw`\b([0-3]?[0-9])[\/\-]([0-1]?[0-9])[\/\-](20[2-9][0-9])${timePart}`,
+    "i"
   );
+  const numericDmy = rawText.match(numericDmyRegex);
   if (numericDmy) {
+    const hasTime = Boolean(numericDmy[4] && numericDmy[5]);
     const date = buildWibDate(
       Number(numericDmy[3]),
       Number(numericDmy[2]),
       Number(numericDmy[1]),
-      numericDmy[4] ? Number(numericDmy[4]) : 12,
-      numericDmy[5] ? Number(numericDmy[5]) : 0,
+      hasTime ? Number(numericDmy[4]) : 0,
+      hasTime ? Number(numericDmy[5]) : 0,
       numericDmy[6] ? Number(numericDmy[6]) : 0
     );
     if (date) {
-      return { timestampRaw: numericDmy[0].trim(), parsedDate: date };
+      return {
+        timestampRaw: numericDmy[0].replace(/\s+/g, " ").trim(),
+        parsedDate: date,
+        hasTimeComponent: hasTime,
+      };
     }
   }
 
-  const numericYmd = rawText.match(
-    /\b(20[2-9][0-9])[\/\-]([0-1]?[0-9])[\/\-]([0-3]?[0-9])(?:[T,\s]+([0-2]?[0-9])[:.]([0-5][0-9])(?:[:.]([0-5][0-9]))?)?/
+  const numericYmdRegex = new RegExp(
+    String.raw`\b(20[2-9][0-9])[\/\-]([0-1]?[0-9])[\/\-]([0-3]?[0-9])(?:[T]|\s*(?:[,•·▪°\-–—|:\/]|pukul|jam|at)\s*|\s+)?(?:([0-2]?[0-9])[:.]([0-5][0-9])(?:[:.]([0-5][0-9]))?)?`,
+    "i"
   );
+  const numericYmd = rawText.match(numericYmdRegex);
   if (numericYmd) {
+    const hasTime = Boolean(numericYmd[4] && numericYmd[5]);
     const date = buildWibDate(
       Number(numericYmd[1]),
       Number(numericYmd[2]),
       Number(numericYmd[3]),
-      numericYmd[4] ? Number(numericYmd[4]) : 12,
-      numericYmd[5] ? Number(numericYmd[5]) : 0,
+      hasTime ? Number(numericYmd[4]) : 0,
+      hasTime ? Number(numericYmd[5]) : 0,
       numericYmd[6] ? Number(numericYmd[6]) : 0
     );
     if (date) {
-      return { timestampRaw: numericYmd[0].trim(), parsedDate: date };
+      return {
+        timestampRaw: numericYmd[0].replace(/\s+/g, " ").trim(),
+        parsedDate: date,
+        hasTimeComponent: hasTime,
+      };
     }
   }
 
-  return { timestampRaw: null, parsedDate: null };
+  return { timestampRaw: null, parsedDate: null, hasTimeComponent: false };
 }
 
 function extractNames(lines: string[]): string[] {
@@ -324,7 +358,8 @@ export function parsePaymentProofOcr(rawText: string): ParsedPaymentProof {
 
   const referenceId = extractReferenceId(lines);
   const amount = extractAmount(lines);
-  const { timestampRaw, parsedDate } = extractTimestamp(cleanedRaw);
+  const { timestampRaw, parsedDate, hasTimeComponent } =
+    extractTimestamp(cleanedRaw);
   const detectedNames = extractNames(lines);
 
   const hasSuccessSignal =
@@ -347,6 +382,7 @@ export function parsePaymentProofOcr(rawText: string): ParsedPaymentProof {
     amount,
     timestampRaw,
     parsedDate,
+    hasTimeComponent,
     detectedNames,
     hasSuccessSignal,
     hasFailedSignal,
@@ -418,8 +454,12 @@ export function evaluatePaymentProof(input: {
   }
 
   if (parsed.parsedDate) {
-    const earliestAllowedMs = input.orderCreatedAt.getTime() - 15 * 60 * 1000;
-    if (parsed.parsedDate.getTime() < earliestAllowedMs) {
+    const isStale = parsed.hasTimeComponent
+      ? parsed.parsedDate.getTime() <
+        input.orderCreatedAt.getTime() - 15 * 60 * 1000
+      : formatWibDateKey(parsed.parsedDate) <
+        formatWibDateKey(input.orderCreatedAt);
+    if (isStale) {
       return {
         verdict: "stale_timestamp",
         isValid: false,

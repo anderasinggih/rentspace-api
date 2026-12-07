@@ -106,6 +106,10 @@ export function splitForWhatsAppBubbles(text: string): string[] {
     return [];
   }
 
+  if (cleaned.length <= 360) {
+    return [cleaned];
+  }
+
   const paragraphs = cleaned
     .split(/\n{2,}/)
     .map((part) => part.trim())
@@ -115,19 +119,9 @@ export function splitForWhatsAppBubbles(text: string): string[] {
     return [cleaned];
   }
 
-  if (paragraphs.length <= 2) {
-    return paragraphs;
-  }
-
-  const merged: string[] = [];
-  for (const part of paragraphs) {
-    if (merged.length >= 3) {
-      merged[merged.length - 1] = `${merged[merged.length - 1]}\n\n${part}`;
-    } else {
-      merged.push(part);
-    }
-  }
-  return merged;
+  const first = paragraphs[0];
+  const rest = paragraphs.slice(1).join("\n\n");
+  return [first, rest];
 }
 
 export type WaInlineToken =
@@ -221,7 +215,15 @@ export function isPaymentClaimMessage(messageText: string): boolean {
     return true;
   }
 
-  return /\b(udah|sudah|udh|sdh|barusan|baru|done)\s+(bayar|byr|tf|transfer|trf|scan|qris|dp|lunas|kirim\s*bukti|pembayaran)\b|\bbukti\s+(bayar|tf|transfer|pembayaran)\b/i.test(
+  if (
+    /^(?:udah|sudah|udh|sdh|done|beres|lunas)(?:\s+(?:ya|yaa|yah|nih|kok|min|kak|ka|kk|bang|mas|mbak|mba|bro|sis)){1,3}$/i.test(
+      cleaned
+    )
+  ) {
+    return true;
+  }
+
+  return /\b(udah|sudah|udh|sdh|barusan|baru|batu|done)\s+(bayar|byr|tf|transfer|trf|scan|qris|dp|lunas|kirim\s*bukti|pembayaran)\b|\bbukti\s+(bayar|tf|transfer|pembayaran)\b/i.test(
     cleaned
   );
 }

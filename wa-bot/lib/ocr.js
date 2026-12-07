@@ -1,4 +1,5 @@
 const path = require("node:path");
+const sharp = require("sharp");
 const { createWorker } = require("tesseract.js");
 
 let workerPromise = null;
@@ -29,6 +30,30 @@ function runWithTimeout(promise, timeoutMs) {
   });
 }
 
+async function preprocessImageForOcr(buffer) {
+  const metadata = await sharp(buffer).metadata();
+  const width = metadata.width || 0;
+  let scale = 1;
+  let pipeline = sharp(buffer).grayscale();
+
+  if (width > 0 && width < 1200) {
+    const targetWidth = Math.min(1800, width * 2);
+    scale = targetWidth / width;
+    pipeline = pipeline.resize({
+      width: targetWidth,
+      kernel: sharp.kernel.lanczos3,
+    });
+  }
+
+  const processedBuffer = await pipeline
+    .normalize()
+    .sharpen()
+    .png()
+    .toBuffer();
+
+  return { processedBuffer, scale };
+}
+
 async function extractTextFromImageBuffer(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
     return { text: "", confidence: 0, words: [] };
@@ -38,10 +63,15 @@ async function extractTextFromImageBuffer(buffer) {
     .catch(() => {})
     .then(async () => {
       const worker = await getWorker();
-      const result = await runWithTimeout(worker.recognize(buffer), 25_000);
+      const { processedBuffer, scale } = await preprocessImageForOcr(buffer);
+      const result = await runWithTimeout(
+        worker.recognize(processedBuffer),
+        25_000
+      );
       const rawWords = Array.isArray(result?.data?.words)
         ? result.data.words
         : [];
+      const invScale = scale > 0 ? 1 / scale : 1;
       const words = rawWords
         .filter((item) => item && String(item.text || "").trim().length > 0)
         .slice(0, 200)
@@ -50,10 +80,10 @@ async function extractTextFromImageBuffer(buffer) {
           confidence: Number(item.confidence || 0),
           bbox: item.bbox
             ? {
-                x0: Number(item.bbox.x0 || 0),
-                y0: Number(item.bbox.y0 || 0),
-                x1: Number(item.bbox.x1 || 0),
-                y1: Number(item.bbox.y1 || 0),
+                x0: Math.round(Number(item.bbox.x0 || 0) * invScale),
+                y0: Math.round(Number(item.bbox.y0 || 0) * invScale),
+                x1: Math.round(Number(item.bbox.x1 || 0) * invScale),
+                y1: Math.round(Number(item.bbox.y1 || 0) * invScale),
               }
             : null,
         }));

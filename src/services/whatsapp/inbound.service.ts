@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { customers, waConversations, waMessages } from "@/db/schema";
 import { formatRupiah } from "@/lib/format";
@@ -36,6 +36,33 @@ import {
   recordOutboundBubbles,
 } from "./shared";
 import type { InboundWebhookBatchItem, InboundWebhookMedia } from "./types";
+
+function formatHistoryMessageText(msg: {
+  direction: "inbound" | "outbound";
+  messageType: "text" | "image" | "video" | "audio" | "document";
+  body: string;
+  mediaFileName: string | null;
+}): string {
+  const cleanBody = msg.body.trim();
+  if (msg.messageType === "text") {
+    return cleanBody;
+  }
+  const actor = msg.direction === "inbound" ? "Pelanggan" : "Admin/AI";
+  const mediaLabel =
+    msg.messageType === "image"
+      ? "foto"
+      : msg.messageType === "video"
+        ? "video"
+        : msg.messageType === "audio"
+          ? "voice note"
+          : msg.mediaFileName
+            ? `dokumen (${msg.mediaFileName})`
+            : "dokumen";
+  if (cleanBody) {
+    return `[${actor} mengirim ${mediaLabel}] ${cleanBody}`;
+  }
+  return `[${actor} mengirim ${mediaLabel}]`;
+}
 
 export async function handleInboundWaWebhook(input: {
   waJid: string;
@@ -546,23 +573,54 @@ export async function handleInboundWaWebhook(input: {
         requestOrigin: input.requestOrigin,
       });
 
-      const aiConfig = await getGeminiConfig();
+      const hasExtraCaptionQuestion =
+        effectiveBody.trim().length > 0 &&
+        !isPaymentClaimMessage(effectiveBody);
+
       let finalReply = ocrResult.fallbackReplyText;
 
-      if (aiConfig.autoReplyEnabled && aiConfig.modelName) {
-        try {
-          const aiReply = await generateRentalAiReply({
-            prompt: ocrResult.aiPromptPayload,
-            conversationId: conv.id,
-            senderPhone: verifiedSenderPhone08,
-            requestOrigin: input.requestOrigin,
-            includeLiveContext: false,
-            enableTools: true,
-            allowedTools: ["assign_chat_groups"],
-          });
-          finalReply = formatTextForWhatsApp(aiReply.replyText);
-        } catch {
-          finalReply = ocrResult.fallbackReplyText;
+      if (hasExtraCaptionQuestion) {
+        const aiConfig = await getGeminiConfig();
+        if (aiConfig.autoReplyEnabled && aiConfig.modelName) {
+          try {
+            const recentImageHistoryRows = await db
+              .select({
+                direction: waMessages.direction,
+                messageType: waMessages.messageType,
+                body: waMessages.body,
+                mediaFileName: waMessages.mediaFileName,
+              })
+              .from(waMessages)
+              .where(eq(waMessages.conversationId, conv.id))
+              .orderBy(desc(waMessages.createdAt), desc(waMessages.id))
+              .limit(8 + batchItems.length);
+
+            const imageHistory = recentImageHistoryRows
+              .slice(batchItems.length)
+              .reverse()
+              .map((msg) => ({
+                role:
+                  msg.direction === "inbound"
+                    ? ("user" as const)
+                    : ("model" as const),
+                text: formatHistoryMessageText(msg),
+              }))
+              .filter((item) => item.text.length > 0);
+
+            const aiReply = await generateRentalAiReply({
+              prompt: ocrResult.aiPromptPayload,
+              history: imageHistory,
+              conversationId: conv.id,
+              senderPhone: verifiedSenderPhone08,
+              requestOrigin: input.requestOrigin,
+              includeLiveContext: false,
+              enableTools: true,
+              allowedTools: ["assign_chat_groups"],
+            });
+            finalReply = formatTextForWhatsApp(aiReply.replyText);
+          } catch {
+            finalReply = ocrResult.fallbackReplyText;
+          }
         }
       }
 
@@ -620,7 +678,24 @@ export async function handleInboundWaWebhook(input: {
     if (unpaidOrder) {
       const firstName = extractFirstName(unpaidOrder.customer.fullNameKtp);
       const sapaan = firstName ? `kak ${firstName}` : "kak";
-      const pendingReply = `Sip ${sapaan}, boleh kirim screenshot bukti transfernya ke sini biar langsung kecek otomatis untuk *${unpaidOrder.bookingCode}*.`;
+      const tenMinutesAgo = new Date(now.getTime() - 10 * 60 * 1000);
+      const [recentPhoto] = await db
+        .select({ id: waMessages.id })
+        .from(waMessages)
+        .where(
+          and(
+            eq(waMessages.conversationId, conv.id),
+            eq(waMessages.direction, "inbound"),
+            eq(waMessages.messageType, "image"),
+            gte(waMessages.createdAt, tenMinutesAgo)
+          )
+        )
+        .orderBy(desc(waMessages.id))
+        .limit(1);
+
+      const pendingReply = recentPhoto
+        ? `Siap ${sapaan}, foto bukti transfer untuk *${unpaidOrder.bookingCode}* barusan sudah masuk ya, sebentar dicek admin dulu lalu langsung dikabari.`
+        : `Siap ${sapaan}, boleh kirim screenshot bukti transfernya ke sini biar langsung kecek otomatis untuk *${unpaidOrder.bookingCode}*.`;
       const bubbles = splitForWhatsAppBubbles(pendingReply);
       await recordOutboundBubbles({
         conversationId: conv.id,
@@ -766,20 +841,23 @@ export async function handleInboundWaWebhook(input: {
   const recentRows = await db
     .select({
       direction: waMessages.direction,
+      messageType: waMessages.messageType,
       body: waMessages.body,
+      mediaFileName: waMessages.mediaFileName,
     })
     .from(waMessages)
     .where(eq(waMessages.conversationId, conv.id))
     .orderBy(desc(waMessages.createdAt), desc(waMessages.id))
-    .limit(10 + batchItems.length);
+    .limit(14 + batchItems.length);
 
   const history = recentRows
     .slice(batchItems.length)
     .reverse()
     .map((msg) => ({
       role: msg.direction === "inbound" ? ("user" as const) : ("model" as const),
-      text: msg.body,
-    }));
+      text: formatHistoryMessageText(msg),
+    }))
+    .filter((item) => item.text.length > 0);
 
   const aiReply = await generateRentalAiReply({
     prompt: effectiveBody,

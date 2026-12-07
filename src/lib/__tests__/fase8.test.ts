@@ -84,6 +84,8 @@ describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => 
 
   it("mendeteksi klaim pembayaran pelanggan agar tidak langsung dianggap lunas", () => {
     expect(isPaymentClaimMessage("udah")).toBe(true);
+    expect(isPaymentClaimMessage("done ya kak")).toBe(true);
+    expect(isPaymentClaimMessage("itu aku batu tf")).toBe(true);
     expect(isPaymentClaimMessage("sudah transfer ya kak")).toBe(true);
     expect(isPaymentClaimMessage("barusan tf qris")).toBe(true);
     expect(isPaymentClaimMessage("halo mau tanya harga")).toBe(false);
@@ -130,15 +132,19 @@ describe("format WhatsApp, handoff admin, dan template pengingat Fase 8", () => 
     expect(extractFirstName("")).toBeNull();
   });
 
-  it("memecah paragraf menjadi bubble WA yang sinkron dan mem-parsing token bold/italic/link", () => {
-    const bubbles = splitForWhatsAppBubbles(
+  it("menjaga pesan pendek tetap 1 bubble agar tidak nyepam dan memecah pesan panjang maksimal 2 bubble", () => {
+    const shortBubbles = splitForWhatsAppBubbles(
       "Paragraf satu.\n\nParagraf dua.\n\nParagraf tiga."
     );
-    expect(bubbles).toEqual([
-      "Paragraf satu.",
-      "Paragraf dua.",
-      "Paragraf tiga.",
+    expect(shortBubbles).toEqual([
+      "Paragraf satu.\n\nParagraf dua.\n\nParagraf tiga.",
     ]);
+
+    const longBlock = `${"A".repeat(220)}\n\n${"B".repeat(220)}\n\n${"C".repeat(60)}`;
+    const longBubbles = splitForWhatsAppBubbles(longBlock);
+    expect(longBubbles).toHaveLength(2);
+    expect(longBubbles[0]).toBe("A".repeat(220));
+    expect(longBubbles[1]).toBe(`${"B".repeat(220)}\n\n${"C".repeat(60)}`);
 
     const tokens = parseWhatsAppInlineTokens(
       "Halo *kak Dewi*, _cek_ ~lama~ `RP-123` di https://toko.id/a."

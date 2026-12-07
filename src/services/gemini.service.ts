@@ -175,13 +175,25 @@ export async function generateRentalAiReply(input: {
         : Promise.resolve(null),
     ]);
 
+  const nowDate = new Date();
+  const wibLabel = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(nowDate);
+
   const systemInstruction = buildKnowledgeSystemPrompt({
     businessName: liveContext.businessName,
     docs: activeDocs,
     liveContextMd: liveContext.contextMd,
     customerOrdersMd,
     senderPhone: input.senderPhone ?? null,
-    currentDateTimeIso: new Date().toISOString(),
+    currentDateTimeIso: `${wibLabel} WIB (${nowDate.toISOString()})`,
   });
 
   const historyContents: Content[] = (input.history ?? [])

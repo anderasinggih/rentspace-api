@@ -57,6 +57,7 @@ export function hammingDistanceHex64(a: string, b: string): number {
 export function scorePaymentProofFraud(input: {
   forensics: PaymentProofForensicsInput | null;
   parsedDate: Date | null;
+  hasTimeComponent?: boolean;
   ocrConfidence: number;
   existingHashes: Array<{ hash: string; bookingCode?: string | null }>;
   now?: Date;
@@ -134,7 +135,9 @@ export function scorePaymentProofFraud(input: {
     });
   }
 
+  const checkFutureTimestamp = input.hasTimeComponent !== false;
   if (
+    checkFutureTimestamp &&
     input.parsedDate !== null &&
     input.parsedDate.getTime() > refNow.getTime() + 5 * 60 * 1000
   ) {
