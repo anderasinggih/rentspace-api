@@ -32,6 +32,10 @@ const INBOUND_DEBOUNCE_MS = Math.max(
   0,
   Number.parseInt(process.env.WA_REPLY_DEBOUNCE_MS || "10000", 10)
 );
+const CRON_INTERVAL_MS = Math.max(
+  60_000,
+  Number.parseInt(process.env.WA_CRON_INTERVAL_MS || "300000", 10)
+);
 const AUTH_DIR = path.join(__dirname, "auth_info");
 
 if (!WA_BOT_SECRET) {
@@ -261,6 +265,44 @@ let connectionStatus = "connecting";
 let qrDataUrl = null;
 let botUser = null;
 let reconnectTimer = null;
+let cronRunning = false;
+
+async function triggerScheduledCron() {
+  if (cronRunning || !sock || connectionStatus !== "open") {
+    return;
+  }
+  cronRunning = true;
+  try {
+    const cronUrl = new URL("/api/cron/reminders", NEXT_WEBHOOK_URL).toString();
+    const res = await fetch(cronUrl, {
+      method: "POST",
+      headers: {
+        "x-bot-secret": WA_BOT_SECRET,
+      },
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (
+        data &&
+        (data.sent > 0 ||
+          data.failed > 0 ||
+          data.autoCancelled > 0 ||
+          data.dailyRecapSent)
+      ) {
+        console.log(
+          `[RentalPlus WA Cron] sent=${data.sent} failed=${data.failed} autoCancelled=${data.autoCancelled} dailyRecap=${Boolean(data.dailyRecapSent)}`
+        );
+      }
+    }
+  } catch (error) {
+    console.error(
+      "[RentalPlus WA Cron] Gagal memicu cron reminders:",
+      error instanceof Error ? error.message : String(error)
+    );
+  } finally {
+    cronRunning = false;
+  }
+}
 
 function isAuthorized(req) {
   const received = String(req.headers["x-bot-secret"] || "").trim();
@@ -902,4 +944,10 @@ app.listen(PORT, () => {
     );
     scheduleReconnect(5000);
   });
+  setTimeout(() => {
+    void triggerScheduledCron();
+  }, 30_000);
+  setInterval(() => {
+    void triggerScheduledCron();
+  }, CRON_INTERVAL_MS);
 });

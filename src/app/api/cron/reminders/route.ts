@@ -17,8 +17,24 @@ function isValidCronBearer(authHeader: string | null): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
+function isValidBotSecret(secretHeader: string | null): boolean {
+  const expected = process.env.WA_BOT_SECRET?.trim() ?? "";
+  if (!expected || !secretHeader) {
+    return false;
+  }
+  const a = Buffer.from(secretHeader.trim());
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(a, b);
+}
+
 async function authorizeCronOrAdmin(request: NextRequest): Promise<boolean> {
   if (isValidCronBearer(request.headers.get("authorization"))) {
+    return true;
+  }
+  if (isValidBotSecret(request.headers.get("x-bot-secret"))) {
     return true;
   }
   const session = await getAdminSession();

@@ -37,6 +37,8 @@ export function renderReminderTemplate(
     kode: string;
     selesai: string;
     cabang: string;
+    mulai?: string;
+    alamat?: string;
   }
 ): string {
   return template
@@ -44,7 +46,9 @@ export function renderReminderTemplate(
     .replace(/\{unit\}/gi, variables.unit)
     .replace(/\{kode\}/gi, variables.kode)
     .replace(/\{selesai\}/gi, variables.selesai)
-    .replace(/\{cabang\}/gi, variables.cabang);
+    .replace(/\{cabang\}/gi, variables.cabang)
+    .replace(/\{mulai\}/gi, variables.mulai ?? "-")
+    .replace(/\{alamat\}/gi, variables.alamat ?? "-");
 }
 
 const ADMIN_HANDOFF_KEYWORDS = new Set([
