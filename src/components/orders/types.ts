@@ -102,6 +102,14 @@ export interface OrderRowDto {
     label: string;
     colorTone: CrmStatusTone | string;
   } | null;
+  agreement?: {
+    id: number;
+    documentNumber: string;
+    signerName: string;
+    signedAt: string | Date;
+    waSentAt: string | Date | null;
+    pdfFileName: string;
+  } | null;
   promo: { id: number; code: string; name: string } | null;
   promoUsages: PromoUsageDto[];
   items: OrderItemDto[];

@@ -9,16 +9,20 @@ import {
   Printer,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "react-aria-components";
 import type { OrderInvoiceData } from "@/services/invoice.service";
+import { InvoiceAgreementSection } from "./invoice-agreement-section";
 import { InvoiceDocument } from "./invoice-document";
 
 interface InvoiceViewProps {
   data: OrderInvoiceData;
+  canProcess?: boolean;
 }
 
-export function InvoiceView({ data }: InvoiceViewProps) {
+export function InvoiceView({ data, canProcess = false }: InvoiceViewProps) {
+  const router = useRouter();
   const [selectedQrisIndex, setSelectedQrisIndex] = useState(
     Math.max(0, data.qrisOptions.length - 1)
   );
@@ -107,6 +111,15 @@ export function InvoiceView({ data }: InvoiceViewProps) {
         data={data}
         selectedQrisIndex={selectedQrisIndex}
         onSelectQrisIndex={setSelectedQrisIndex}
+      />
+
+      <InvoiceAgreementSection
+        data={data}
+        mode="admin"
+        canProcess={canProcess}
+        onUpdated={async () => {
+          router.refresh();
+        }}
       />
     </div>
   );

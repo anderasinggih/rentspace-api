@@ -311,6 +311,16 @@ export function OrdersWorkspace({
                         : ""}
                     </span>
                   )}
+                  {order.agreement && (
+                    <a
+                      href={`/api/orders/${order.id}/agreement`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 hover:underline dark:text-emerald-300"
+                    >
+                      TTD Sah (PDF)
+                    </a>
+                  )}
                   <span className="text-xs font-medium">
                     {order.customer.fullNameKtp}
                   </span>

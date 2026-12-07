@@ -2,6 +2,11 @@ import "server-only";
 import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, orders, paymentMethods } from "@/db/schema";
+import {
+  buildAgreementDocumentNumber,
+  parseAgreementClauses,
+  type AgreementSummaryView,
+} from "@/lib/agreement";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import {
   buildPublicInvoicePath,
@@ -59,6 +64,10 @@ export interface OrderInvoiceData {
       id: number;
       unitCode: string;
       modelName: string;
+      storageSpec: string;
+      color: string;
+      imei: string | null;
+      serialNumber: string | null;
       quantityHours: number;
       unitPrice: number;
       subtotal: number;
@@ -87,6 +96,9 @@ export interface OrderInvoiceData {
   }>;
   qrisOptions: DynamicQrisOption[];
   qrisError: string | null;
+  agreement: AgreementSummaryView | null;
+  agreementDocumentNumber: string;
+  agreementClauses: string[];
   shareToken: string;
   publicPath: string;
   publicUrl: string | null;
@@ -104,6 +116,7 @@ export async function getOrderInvoiceData(
         customer: true,
         branch: { with: { location: true } },
         status: true,
+        agreement: true,
         promoUsages: true,
         items: {
           with: {
@@ -124,6 +137,7 @@ export async function getOrderInvoiceData(
           "business_address",
           "business_phone",
           "terms_conditions",
+          "agreement_clauses",
           "min_dp_percent",
           "public_app_url",
         ])
@@ -161,6 +175,8 @@ export async function getOrderInvoiceData(
     "terms_conditions",
     "Syarat & Ketentuan Sewa"
   );
+  const rawAgreementClauses = settingMap.get("agreement_clauses")?.trim() ?? "";
+  const agreementClauses = parseAgreementClauses(rawAgreementClauses);
   const minDpPercent = Number.parseInt(
     requireBusinessSetting("min_dp_percent", "Minimal DP (%)"),
     10
@@ -321,6 +337,10 @@ export async function getOrderInvoiceData(
         id: item.id,
         unitCode: item.unit.unitCode,
         modelName: item.unit.unitModel.name,
+        storageSpec: item.unit.unitModel.storageSpec,
+        color: item.unit.color,
+        imei: item.unit.imei ?? null,
+        serialNumber: item.unit.serialNumber ?? null,
         quantityHours: item.quantityHours,
         unitPrice: item.unitPrice,
         subtotal: item.subtotal,
@@ -349,6 +369,22 @@ export async function getOrderInvoiceData(
     })),
     qrisOptions,
     qrisError,
+    agreement: order.agreement
+      ? {
+          id: order.agreement.id,
+          documentNumber: order.agreement.documentNumber,
+          signerName: order.agreement.signerName,
+          signedAt: order.agreement.signedAt.toISOString(),
+          verificationHash: order.agreement.verificationHash,
+          waSentAt: order.agreement.waSentAt
+            ? order.agreement.waSentAt.toISOString()
+            : null,
+          waSendError: order.agreement.waSendError ?? null,
+          pdfFileName: order.agreement.pdfFileName,
+        }
+      : null,
+    agreementDocumentNumber: buildAgreementDocumentNumber(order.bookingCode),
+    agreementClauses,
     shareToken,
     publicPath,
     publicUrl,

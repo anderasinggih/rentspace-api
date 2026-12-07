@@ -179,6 +179,22 @@ export function OrderProcessPanel({
               >
                 {order.status.label}
               </span>
+              {order.agreement ? (
+                <a
+                  href={`/api/orders/${order.id}/agreement`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 hover:underline dark:text-emerald-300"
+                >
+                  TTD Sah (PDF)
+                </a>
+              ) : (
+                statusCode !== "cancel" && (
+                  <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                    Belum TTD
+                  </span>
+                )
+              )}
             </div>
             <p className="mt-1 truncate text-sm font-semibold">
               {order.customer.fullNameKtp}
@@ -360,6 +376,13 @@ export function OrderProcessPanel({
 
       {effectiveTab === "handover" && canHandover && (
         <div className="space-y-3">
+          {!order.agreement && (
+            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+              Peringatan: penyewa belum menandatangani surat perjanjian sewa.
+              Anda tetap dapat melanjutkan serah terima atau meminta penyewa
+              tanda tangan melalui tautan invoice terlebih dahulu.
+            </p>
+          )}
           {remaining > 0 && (
             <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
               Sisa tagihan {formatRupiah(remaining)}. Aman tetap diserahkan jika bayar di tempat, atau catat di tab Bayar.

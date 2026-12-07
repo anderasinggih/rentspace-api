@@ -557,6 +557,7 @@ export async function listOrdersWithRelations() {
           status: true,
           promo: true,
           rentalPurpose: true,
+          agreement: true,
           promoUsages: true,
           items: {
             with: {

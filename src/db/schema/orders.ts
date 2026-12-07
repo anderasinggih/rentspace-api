@@ -3,6 +3,7 @@ import {
   boolean,
   datetime,
   int,
+  longtext,
   mysqlEnum,
   mysqlTable,
   text,
@@ -161,6 +162,26 @@ export const orderInspections = mysqlTable("order_inspections", {
   createdAt: datetime("created_at").notNull(),
 });
 
+export const orderAgreements = mysqlTable("order_agreements", {
+  id: int("id").primaryKey().autoincrement(),
+  orderId: int("order_id")
+    .notNull()
+    .unique()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  documentNumber: varchar("document_number", { length: 64 }).notNull().unique(),
+  signerName: varchar("signer_name", { length: 160 }).notNull(),
+  signatureFileName: varchar("signature_file_name", { length: 255 }).notNull(),
+  pdfFileName: varchar("pdf_file_name", { length: 255 }).notNull(),
+  clausesSnapshot: longtext("clauses_snapshot").notNull(),
+  verificationHash: varchar("verification_hash", { length: 64 }).notNull(),
+  signerIp: varchar("signer_ip", { length: 64 }),
+  signerUserAgent: varchar("signer_user_agent", { length: 255 }),
+  signedAt: datetime("signed_at").notNull(),
+  waSentAt: datetime("wa_sent_at"),
+  waSendError: text("wa_send_error"),
+  createdAt: datetime("created_at").notNull(),
+});
+
 export const ordersRelations = relations(orders, ({ one, many }) => ({
   customer: one(customers, {
     fields: [orders.customerId],
@@ -187,6 +208,10 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
   payments: many(payments),
   promoUsages: many(promoUsages),
   inspections: many(orderInspections),
+  agreement: one(orderAgreements, {
+    fields: [orders.id],
+    references: [orderAgreements.orderId],
+  }),
 }));
 
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({
@@ -253,6 +278,16 @@ export const orderInspectionsRelations = relations(
   ({ one }) => ({
     order: one(orders, {
       fields: [orderInspections.orderId],
+      references: [orders.id],
+    }),
+  })
+);
+
+export const orderAgreementsRelations = relations(
+  orderAgreements,
+  ({ one }) => ({
+    order: one(orders, {
+      fields: [orderAgreements.orderId],
       references: [orders.id],
     }),
   })

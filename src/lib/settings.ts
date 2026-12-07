@@ -174,6 +174,16 @@ export const SETTING_CATALOG: SettingDefinition[] = [
     isEncrypted: false,
   },
   {
+    settingKey: "agreement_clauses",
+    settingGroup: "rental_rules",
+    label: "Poin Surat Perjanjian Sewa (PDF)",
+    description:
+      "Satu poin per baris. Ditampilkan pada halaman tanda tangan penyewa dan dicetak ke PDF resmi surat perjanjian.",
+    valueType: "string",
+    inputMode: "textarea",
+    isEncrypted: false,
+  },
+  {
     settingKey: "notification_group_jid",
     settingGroup: "reminders",
     label: "ID Grup Notifikasi WhatsApp",

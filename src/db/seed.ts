@@ -213,6 +213,19 @@ async function runSeed() {
       valueType: "string",
     },
     {
+      settingKey: "agreement_clauses",
+      settingGroup: "rental_rules",
+      label: "Poin Surat Perjanjian Sewa (PDF)",
+      value: [
+        "Penyewa bertanggung jawab penuh menjaga kondisi fisik, fungsi, serta kelengkapan unit selama masa sewa berlangsung.",
+        "Unit yang disewa hanya dipergunakan oleh penyewa yang tercantum di dokumen ini dan dilarang keras dipindahtangankan, dipinjamkan, digadaikan, atau dijual kepada pihak lain.",
+        "Penyewa wajib mengembalikan unit beserta kelengkapannya tepat waktu sesuai jadwal yang disepakati. Keterlambatan pengembalian dikenakan biaya keterlambatan sesuai ketentuan usaha.",
+        "Segala bentuk kerusakan akibat kelalaian pemakaian maupun kehilangan unit selama masa sewa menjadi tanggung jawab penuh penyewa sesuai nilai perbaikan atau penggantian unit.",
+        "Penyewa menyatakan seluruh data identitas yang diberikan adalah benar dan bersedia menyelesaikan segala kewajiban secara bertanggung jawab apabila terjadi pelanggaran perjanjian.",
+      ].join("\n"),
+      valueType: "string",
+    },
+    {
       settingKey: "gemini_model",
       settingGroup: "ai",
       label: "Nama Model Gemini AI",

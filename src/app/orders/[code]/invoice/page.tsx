@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { InvoiceView } from "@/components/orders/invoice-view";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
 import {
   getOrderInvoiceData,
@@ -87,7 +88,10 @@ export default async function OrderInvoicePage({
       initialTheme={initialTheme}
     >
       {data ? (
-        <InvoiceView data={data} />
+        <InvoiceView
+          data={data}
+          canProcess={hasPermission(user.permissions, "orders.process")}
+        />
       ) : (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
           <p>{loadError}</p>

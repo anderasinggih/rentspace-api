@@ -4,6 +4,7 @@ import { Printer, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import type { OrderInvoiceData } from "@/services/invoice.service";
+import { InvoiceAgreementSection } from "./invoice-agreement-section";
 import { InvoiceDocument } from "./invoice-document";
 
 interface PublicInvoiceViewProps {
@@ -22,6 +23,8 @@ function computeFingerprint(data: OrderInvoiceData): string {
     data.order.endAt,
     data.order.payments.length,
     data.order.updatedAt,
+    data.agreement?.id ?? 0,
+    data.agreement?.waSentAt ?? "",
   ].join("|");
 }
 
@@ -108,6 +111,13 @@ export function PublicInvoiceView({
           data={data}
           selectedQrisIndex={selectedQrisIndex}
           onSelectQrisIndex={setSelectedQrisIndex}
+        />
+
+        <InvoiceAgreementSection
+          data={data}
+          mode="public"
+          publicToken={token}
+          onUpdated={() => fetchLatest(false)}
         />
       </div>
     </div>

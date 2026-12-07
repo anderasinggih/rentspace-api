@@ -204,13 +204,7 @@ export function InvoiceDocument({
             Cara Bayar
           </h2>
 
-          <div
-            className={
-              otherMethods.length > 0
-                ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
-                : "grid grid-cols-1 gap-3"
-            }
-          >
+          <div className="space-y-2.5">
             <div className="flex flex-col items-center justify-center rounded-xl border border-zinc-200 p-4 text-center dark:border-zinc-800 print:border-zinc-300">
               {selectedQris ? (
                 <>
@@ -259,9 +253,12 @@ export function InvoiceDocument({
             {otherMethods.length > 0 && (
               <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800 print:divide-zinc-300 print:border-zinc-300">
                 {otherMethods.map((method) => (
-                  <div key={method.id} className="px-3.5 py-3 text-xs">
-                    <p className="font-semibold">{method.name}</p>
-                    <p className="mt-0.5 text-zinc-600 dark:text-zinc-400">
+                  <div
+                    key={method.id}
+                    className="flex flex-col gap-0.5 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                  >
+                    <p className="shrink-0 font-semibold">{method.name}</p>
+                    <p className="text-zinc-600 dark:text-zinc-400 sm:text-right">
                       {method.accountInfo}
                     </p>
                   </div>
