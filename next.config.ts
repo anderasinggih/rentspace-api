@@ -2,7 +2,7 @@ import os from "node:os";
 import type { NextConfig } from "next";
 
 function collectLocalLanOrigins(): string[] {
-  const origins = new Set<string>();
+  const origins = new Set<string>(["*.trycloudflare.com"]);
   const interfaces = os.networkInterfaces();
   for (const entries of Object.values(interfaces)) {
     if (!entries) {
