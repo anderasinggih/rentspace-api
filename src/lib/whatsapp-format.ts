@@ -14,6 +14,23 @@ export function normalizePhoneTo08(raw: string): string | null {
   return PHONE_08_REGEX.test(normalized) ? normalized : null;
 }
 
+export function resolveActiveSenderPhone08(
+  waJid: string,
+  senderPn?: string | null
+): string | null {
+  if (senderPn && senderPn.trim().length > 0) {
+    const fromPn = normalizePhoneTo08(senderPn);
+    if (fromPn) {
+      return fromPn;
+    }
+  }
+  const trimmedJid = waJid.trim().toLowerCase();
+  if (trimmedJid.endsWith("@lid")) {
+    return null;
+  }
+  return normalizePhoneTo08(waJid);
+}
+
 export function phone08ToWaJid(phoneOrJid: string): string {
   const trimmed = phoneOrJid.trim();
   if (trimmed.includes("@")) {

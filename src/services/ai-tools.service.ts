@@ -117,7 +117,8 @@ export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
         },
         phone: {
           type: "string",
-          description: "Nomor HP/WhatsApp penyewa wajib diawali 08 (10-15 digit).",
+          description:
+            "Nomor HP/WhatsApp penyewa wajib diawali 08 (10-15 digit). Gunakan nomor WA aktif pengirim dari INFO SESI CHAT bila pelanggan mengonfirmasi pakai nomor WA yang sedang dipakai.",
         },
         branchQuery: {
           type: "string",
@@ -435,6 +436,7 @@ export async function executeRentalAiTool(input: {
   name: string;
   args: Record<string, unknown>;
   conversationId?: number | null;
+  senderPhone?: string | null;
   requestOrigin?: string | null;
   onOrderCreated?: (orderId: number) => void;
   onQrisAttachment?: (attachment: QrisAttachment) => void;
@@ -567,7 +569,12 @@ export async function executeRentalAiTool(input: {
       );
       const address = assertNonEmpty(input.args.address, "Alamat lengkap");
       const email = assertValidEmail(input.args.email, "Email");
-      const phone = assertPhone08(input.args.phone, "Nomor telepon");
+      const rawPhoneArg =
+        typeof input.args.phone === "string" ? input.args.phone.trim() : "";
+      const phone = assertPhone08(
+        rawPhoneArg.length > 0 ? rawPhoneArg : (input.senderPhone ?? ""),
+        "Nomor telepon"
+      );
       const branch = await findActiveBranch(String(input.args.branchQuery ?? ""));
       const unitCode = assertNonEmpty(
         input.args.unitCode,

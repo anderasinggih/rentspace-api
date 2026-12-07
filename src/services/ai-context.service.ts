@@ -18,7 +18,7 @@ import {
   buildPublicInvoicePath,
   createInvoiceShareToken,
 } from "@/lib/invoice-token";
-import { extractFirstName } from "@/lib/whatsapp-format";
+import { extractFirstName, normalizePhoneTo08 } from "@/lib/whatsapp-format";
 
 export async function buildLiveRentalContextMarkdown(): Promise<{
   businessName: string;
@@ -222,9 +222,13 @@ export async function buildCustomerLiveOrdersMarkdown(
 
   if (!customer) {
     const fallbackFirst = extractFirstName(conv.displayName);
+    const activePhone = normalizePhoneTo08(conv.phone);
     return [
       "### Profil Penyewa",
       `- Status CRM: Belum terdaftar${fallbackFirst ? ` (nama profil WA: ${fallbackFirst})` : ""}`,
+      ...(activePhone
+        ? [`- Nomor WA aktif yang sedang dipakai: ${activePhone}`]
+        : []),
       "",
       "### Daftar Pesanan Milik Nomor Ini",
       "- Belum ada pesanan tercatat untuk nomor WhatsApp ini.",

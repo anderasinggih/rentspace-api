@@ -162,8 +162,12 @@ async function flushInboundBatch(waJid) {
     .filter(Boolean)
     .join("\n");
 
+  const senderPn =
+    validItems.map((item) => item.senderPn).find(Boolean) || null;
+
   const payload = {
     waJid,
+    senderPn,
     body: combinedBody,
     pushName: lastItem.pushName,
     externalId: lastItem.externalId,
@@ -503,6 +507,7 @@ async function startSocket() {
       }
 
       const pushName = msg.pushName || null;
+      const senderPn = msg.key?.senderPn || msg.key?.participantPn || null;
       const quotedExternalId = extractQuotedExternalId(msg.message);
 
       if (fromMe) {
@@ -557,6 +562,7 @@ async function startSocket() {
               waJid,
               {
                 waJid,
+                senderPn,
                 body,
                 pushName,
                 externalId,
@@ -589,6 +595,7 @@ async function startSocket() {
 
       const slot = {
         msg,
+        senderPn,
         body,
         pushName,
         externalId,

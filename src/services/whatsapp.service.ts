@@ -34,6 +34,7 @@ import {
   isPaymentClaimMessage,
   normalizePhoneTo08,
   parseAdminValidateCommand,
+  resolveActiveSenderPhone08,
   splitForWhatsAppBubbles,
   type ParsedValidateCommand,
 } from "@/lib/whatsapp-format";
@@ -1246,6 +1247,7 @@ export interface InboundWebhookBatchItem {
 
 export async function handleInboundWaWebhook(input: {
   waJid: string;
+  senderPn?: string | null;
   body: string;
   pushName?: string | null;
   externalId?: string | null;
@@ -1312,8 +1314,9 @@ export async function handleInboundWaWebhook(input: {
   }
 
   const body = (input.body ?? "").trim();
+  const detectedPhone08 = resolveActiveSenderPhone08(waJid, input.senderPn);
   const phone08 =
-    normalizePhoneTo08(waJid) ?? waJid.split("@")[0]?.slice(0, 24) ?? "unknown";
+    detectedPhone08 ?? waJid.split("@")[0]?.slice(0, 24) ?? "unknown";
   const now = new Date();
 
   let [conv] = await db
@@ -1323,11 +1326,13 @@ export async function handleInboundWaWebhook(input: {
     .limit(1);
 
   if (!conv) {
-    const [matchedCustomer] = await db
-      .select({ id: customers.id })
-      .from(customers)
-      .where(eq(customers.phone, phone08))
-      .limit(1);
+    const [matchedCustomer] = detectedPhone08
+      ? await db
+          .select({ id: customers.id })
+          .from(customers)
+          .where(eq(customers.phone, detectedPhone08))
+          .limit(1)
+      : [undefined];
 
     const initialTakeoverUntil = input.fromMe
       ? await getTakeoverDeadlineFromSettings(now)
@@ -1358,6 +1363,42 @@ export async function handleInboundWaWebhook(input: {
       throw new Error("Gagal membuat percakapan WhatsApp.");
     }
     conv = loaded;
+  } else if (detectedPhone08 && conv.phone !== detectedPhone08) {
+    let nextCustomerId = conv.customerId;
+    if (!nextCustomerId) {
+      const [matchedCustomer] = await db
+        .select({ id: customers.id })
+        .from(customers)
+        .where(eq(customers.phone, detectedPhone08))
+        .limit(1);
+      nextCustomerId = matchedCustomer?.id ?? null;
+    }
+    await db
+      .update(waConversations)
+      .set({
+        phone: detectedPhone08,
+        customerId: nextCustomerId,
+        updatedAt: now,
+      })
+      .where(eq(waConversations.id, conv.id));
+    conv = {
+      ...conv,
+      phone: detectedPhone08,
+      customerId: nextCustomerId,
+    };
+  }
+
+  let verifiedSenderPhone08 =
+    detectedPhone08 ?? resolveActiveSenderPhone08(conv.waJid, conv.phone);
+  if (!verifiedSenderPhone08 && conv.customerId) {
+    const [linkedCustomer] = await db
+      .select({ phone: customers.phone })
+      .from(customers)
+      .where(eq(customers.id, conv.customerId))
+      .limit(1);
+    if (linkedCustomer?.phone) {
+      verifiedSenderPhone08 = normalizePhoneTo08(linkedCustomer.phone);
+    }
   }
 
   let resolvedReplyToId: number | null = null;
@@ -1708,7 +1749,7 @@ export async function handleInboundWaWebhook(input: {
           const aiReply = await generateRentalAiReply({
             prompt: ocrResult.aiPromptPayload,
             conversationId: conv.id,
-            senderPhone: conv.phone,
+            senderPhone: verifiedSenderPhone08,
             requestOrigin: input.requestOrigin,
             includeLiveContext: false,
             enableTools: true,
@@ -1939,7 +1980,7 @@ export async function handleInboundWaWebhook(input: {
     prompt: effectiveBody,
     history,
     conversationId: conv.id,
-    senderPhone: conv.phone,
+    senderPhone: verifiedSenderPhone08,
     requestOrigin: input.requestOrigin,
     includeLiveContext: true,
     enableTools: true,

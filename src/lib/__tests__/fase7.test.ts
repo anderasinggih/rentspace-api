@@ -8,6 +8,7 @@ import {
   slugifyKnowledgeTitle,
   type FailoverKeyCandidate,
 } from "@/lib/ai-failover";
+import { resolveActiveSenderPhone08 } from "@/lib/whatsapp-format";
 
 function makeKey(
   slotOrder: number,
@@ -136,5 +137,31 @@ describe("orkestrator failover 10 kunci Gemini dan knowledge .md Fase 7", () => 
     expect(prompt).toContain("RentalPlus");
     expect(prompt).toContain("Wajib KTP asli.");
     expect(prompt).toContain("iPhone 15 Pro: Rp150.000");
+
+    const promptWithPhone = buildKnowledgeSystemPrompt({
+      businessName: "RentalPlus",
+      docs: [],
+      senderPhone: "081234567890",
+    });
+    expect(promptWithPhone).toContain("081234567890");
+    expect(promptWithPhone).toContain("terdeteksi otomatis");
+
+    const promptWithLidOnly = buildKnowledgeSystemPrompt({
+      businessName: "RentalPlus",
+      docs: [],
+      senderPhone: null,
+    });
+    expect(promptWithLidOnly).toContain("belum terbaca otomatis");
+
+    expect(
+      resolveActiveSenderPhone08(
+        "37538047729773@lid",
+        "6281234567890@s.whatsapp.net"
+      )
+    ).toBe("081234567890");
+    expect(resolveActiveSenderPhone08("37538047729773@lid", null)).toBeNull();
+    expect(
+      resolveActiveSenderPhone08("6285712345678@s.whatsapp.net", null)
+    ).toBe("085712345678");
   });
 });

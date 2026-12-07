@@ -59,6 +59,7 @@ export async function POST(request: NextRequest) {
   try {
     const payload = (await request.json()) as {
       waJid?: unknown;
+      senderPn?: unknown;
       body?: unknown;
       pushName?: unknown;
       externalId?: unknown;
@@ -143,6 +144,8 @@ export async function POST(request: NextRequest) {
 
     const result = await handleInboundWaWebhook({
       waJid: String(payload.waJid ?? ""),
+      senderPn:
+        typeof payload.senderPn === "string" ? payload.senderPn : null,
       body: String(payload.body ?? ""),
       pushName:
         typeof payload.pushName === "string" ? payload.pushName : null,

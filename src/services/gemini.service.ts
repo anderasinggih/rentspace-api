@@ -270,6 +270,7 @@ export async function generateRentalAiReply(input: {
                     name: toolName,
                     args: (call.args as Record<string, unknown>) ?? {},
                     conversationId: input.conversationId,
+                    senderPhone: input.senderPhone,
                     requestOrigin: input.requestOrigin,
                     onOrderCreated: (orderId) => {
                       if (!attemptCreatedOrderIds.includes(orderId)) {

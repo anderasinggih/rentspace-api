@@ -675,7 +675,7 @@ async function runSeed() {
       slug: "rentalplus-utama",
       title: "Panduan CS & Aturan Sewa RentalPlus",
       contentMd:
-        "# Aturan Layanan RentalPlus\n\n- Gunakan Bahasa Indonesia yang ramah, ringkas, dan jelas.\n- Sebelum membuat pesanan, wajib kumpulkan 4 data penyewa: Nama lengkap sesuai KTP, Alamat lengkap, Email valid, dan Nomor telepon wajib format 08...\n- Selalu cek ketersediaan unit, cabang, dan promo aktif dari database sebelum mengonfirmasi jadwal.\n- Jika customer meminta bantuan admin atau topik di luar pemesanan sewa, tandai untuk eskalasi ke admin.",
+        "# Aturan Layanan RentalPlus\n\n- Gunakan Bahasa Indonesia yang ramah, ringkas, dan jelas.\n- Sebelum membuat pesanan, wajib kumpulkan 4 data penyewa: Nama lengkap sesuai KTP, Alamat lengkap, Email valid, dan Nomor telepon wajib format 08... (jika nomor WA aktif pelanggan sudah terdeteksi atau ada di CRM, cukup konfirmasi apakah pakai nomor WA yang sedang dipakai ini atau nomor lain, tidak perlu minta ketik ulang dari awal).\n- Selalu cek ketersediaan unit, cabang, dan promo aktif dari database sebelum mengonfirmasi jadwal.\n- Jika customer meminta bantuan admin atau topik di luar pemesanan sewa, tandai untuk eskalasi ke admin.",
       version: 1,
       isActive: true,
       createdAt: now,

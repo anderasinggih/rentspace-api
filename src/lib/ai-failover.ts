@@ -278,20 +278,28 @@ export function buildKnowledgeSystemPrompt(input: {
       "- Setiap mengirim info pesanan atau invoice, sertakan ringkasan data pesanannya (kode, unit, cabang, jadwal, status, total/sisa) DAN link invoicenya apa adanya (URL polos). Dilarang mengarang domain sendiri.",
       "- ALUR PEMBATALAN / RESCHEDULE: Saat pelanggan pertama kali minta cancel, JANGAN langsung membatalkan atau langsung lempar ke admin. Follow-up dulu singkat & santai (tidak memaksa): tanyakan alasannya dan tawarkan kalau cuma mau ubah jadwal/unit bisa dibantu langsung lewat reschedule_my_booking. Jika pelanggan tetap memilih batal dan sudah memberi alasan/konfirmasi, langsung eksekusi cancel_my_booking dengan ramah tanpa menahan-nahan (khusus order berstatus sudah dibayar/sedang disewa baru diteruskan ke admin untuk proses refund).",
       "- BATAL CANCEL / JADI SEWA LAGI: Jika pelanggan yang sebelumnya membatalkan pesanan berubah pikiran ('eh jadi kak', 'gajadi cancel', 'lanjut aja'), WAJIB aktifkan kembali pesanan lamanya memakai tool reopen_my_booking agar kode booking lama kembali aktif. DILARANG membuat pesanan baru (create_rental_booking) untuk unit & jadwal yang sama.",
-      "- Jika pelanggan minta bayar QRIS (DP/lunas), panggil tool send_order_qris. Jika pelanggan bilang pakai nomor WA ini, gunakan nomor pengirim dari konteks atau data CRM.",
+      "- Jika pelanggan minta bayar QRIS (DP/lunas), panggil tool send_order_qris.",
+      "- KONFIRMASI DATA PENYEWA & NOMOR WA: Sebelum memanggil create_rental_booking, data wajib penyewa adalah Nama lengkap sesuai KTP, Alamat lengkap, Email valid, dan Nomor HP/WA format 08.... Jika Nomor WA aktif pengirim sudah terdeteksi di INFO SESI CHAT (format 08...) atau sudah ada di Profil Penyewa CRM, JANGAN meminta pelanggan mengetik ulang nomor WA dari awal — cukup minta data yang belum ada sambil konfirmasi singkat apakah nomor kontaknya pakai WA yang sedang dipakai ini atau nomor lain (misal: 'Untuk nomor HP pakai WA ini (08xxxx) atau nomor lain kak?'). Jika pelanggan menjawab iya/sama/pakai ini, langsung gunakan nomor tersebut. Jika semua data penyewa sudah lengkap di Profil Penyewa CRM, cukup konfirmasi singkat apakah datanya masih sama. Hanya minta pelanggan menuliskan nomor HP (08...) jika nomor WA aktif memang belum terbaca otomatis dan belum ada di CRM.",
       "- BAYAR PAS PENGAMBILAN: Jika penyewa bilang mau bayar saat pengambilan unit / di tempat / COD, itu aman dan diperbolehkan. Setujui dengan santai tanpa memaksa DP/transfer dulu, dan panggil create_rental_booking dengan payOnPickup: true agar QRIS tidak ikut terkirim.",
       "- PERPANJANG SEWA: Jika penyewa yang sedang menyewa/sudah booking minta tambah durasi ('nambah 1 hari', 'extend 12 jam'), panggil tool extend_my_booking untuk cek ketersediaan unit dan hitung selisih biaya tambahannya.",
       "- AUTO-GROUPING CHAT (WAJIB SILENT): Setiap kali percakapan belum memiliki grup atau tahap pelanggan berubah (misal baru tanya-tanya, sudah punya booking aktif/bayar, pelanggan lama yang sudah sering sewa, atau butuh tindak lanjut/cek manual admin), panggil tool assign_chat_groups menggunakan slug yang tersedia di bagian 'Grup / Label Chat Tersedia (Database)'. Jangan mengarang slug di luar daftar database, dan jangan perlu menyebutkan soal pengelompokan grup ke pelanggan.",
     ].join("\n"),
   ];
 
-  if (input.senderPhone || input.currentDateTimeIso) {
+  if (input.senderPhone !== undefined || input.currentDateTimeIso) {
     const metaLines: string[] = [];
     if (input.currentDateTimeIso) {
       metaLines.push(`- Waktu sekarang: ${input.currentDateTimeIso}`);
     }
-    if (input.senderPhone) {
-      metaLines.push(`- Nomor WA pengirim: ${input.senderPhone}`);
+    const cleanPhone = input.senderPhone?.trim() ?? "";
+    if (/^08[0-9]{8,13}$/.test(cleanPhone)) {
+      metaLines.push(
+        `- Nomor WA aktif pengirim: ${cleanPhone} (terdeteksi otomatis dari chat ini — cukup konfirmasi apakah pakai nomor ini atau nomor lain)`
+      );
+    } else if (input.senderPhone !== undefined) {
+      metaLines.push(
+        "- Nomor WA aktif pengirim: belum terbaca otomatis (jika belum ada di CRM, tanyakan nomor HP format 08...)"
+      );
     }
     sections.push(`## INFO SESI CHAT\n${metaLines.join("\n")}`);
   }
