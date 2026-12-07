@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import { OrderInspectionSection } from "./order-inspection-section";
 import {
   ORDER_STATUS_TONE,
   type OrderRowDto,
@@ -224,6 +225,12 @@ export function OrderProcessPanel({
           <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             Proses Operasional
           </h3>
+
+          <OrderInspectionSection
+            orderId={order.id}
+            statusCode={statusCode}
+            onNotify={onNotify}
+          />
 
           <form
             onSubmit={handlePaymentSubmit}

@@ -64,6 +64,13 @@
       "when": 1796611178368,
       "tag": "0008_wooden_prodigy",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1796611280502,
+      "tag": "0009_omniscient_vulture",
+      "breakpoints": true
     }
   ]
 }

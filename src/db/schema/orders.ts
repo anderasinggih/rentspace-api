@@ -138,6 +138,21 @@ export const payments = mysqlTable("payments", {
   createdAt: datetime("created_at").notNull(),
 });
 
+export const orderInspections = mysqlTable("order_inspections", {
+  id: int("id").primaryKey().autoincrement(),
+  orderId: int("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  phase: mysqlEnum("phase", ["handover", "return"]).notNull(),
+  batteryHealth: int("battery_health"),
+  accessoriesJson: text("accessories_json").notNull(),
+  physicalNotes: text("physical_notes"),
+  photoUrlsJson: text("photo_urls_json").notNull(),
+  sentToWhatsapp: boolean("sent_to_whatsapp").notNull().default(false),
+  actorName: varchar("actor_name", { length: 120 }).notNull(),
+  createdAt: datetime("created_at").notNull(),
+});
+
 export const ordersRelations = relations(orders, ({ one, many }) => ({
   customer: one(customers, {
     fields: [orders.customerId],
@@ -159,6 +174,7 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
   histories: many(orderHistories),
   payments: many(payments),
   promoUsages: many(promoUsages),
+  inspections: many(orderInspections),
 }));
 
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({
@@ -208,3 +224,13 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
     references: [paymentMethods.id],
   }),
 }));
+
+export const orderInspectionsRelations = relations(
+  orderInspections,
+  ({ one }) => ({
+    order: one(orders, {
+      fields: [orderInspections.orderId],
+      references: [orders.id],
+    }),
+  })
+);
