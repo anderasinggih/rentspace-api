@@ -528,6 +528,7 @@ export function OrdersWorkspace({
       >
         {processOrder && (
           <OrderProcessPanel
+            key={processOrder.id}
             order={processOrder}
             paymentMethods={paymentMethods}
             onRefresh={refreshOrders}

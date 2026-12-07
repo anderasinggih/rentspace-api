@@ -513,6 +513,7 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
       >
         {selectedOrder && (
           <OrderProcessPanel
+            key={selectedOrder.id}
             order={selectedOrder}
             paymentMethods={data.paymentMethods}
             onRefresh={() => loadMonitoring({})}
