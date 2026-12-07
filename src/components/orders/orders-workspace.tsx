@@ -4,6 +4,11 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
+import {
+  FilterPrimaryButton,
+  FilterSearchInput,
+  FilterSelect,
+} from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import { OrderProcessPanel } from "./order-process-panel";
@@ -210,20 +215,19 @@ export function OrdersWorkspace({
         </p>
       )}
 
-      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-4">
-        <div className="flex flex-col gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <input
-              type="search"
+      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            <FilterSearchInput
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Cari kode, nama, 08..."
-              className="w-full min-w-0 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:w-56 sm:py-1.5"
+              className="w-full sm:w-52"
             />
-            <select
+            <FilterSelect
+              aria-label="Filter status transaksi"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="w-full min-w-0 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto sm:px-2.5 sm:py-1.5"
             >
               <option value="all">Semua ({orders.length})</option>
               {statuses.map((st) => (
@@ -231,18 +235,14 @@ export function OrdersWorkspace({
                   {st.label}
                 </option>
               ))}
-            </select>
+            </FilterSelect>
           </div>
 
           {canWrite && (
-            <Button
-              type="button"
-              onPress={openCreate}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white dark:bg-[#0a84ff] sm:w-auto sm:py-1.5"
-            >
+            <FilterPrimaryButton onPress={openCreate}>
               <Plus className="h-3.5 w-3.5" />
               <span>Order Baru</span>
-            </Button>
+            </FilterPrimaryButton>
           )}
         </div>
 
@@ -311,19 +311,19 @@ export function OrdersWorkspace({
       <FormSheet
         isOpen={formOpen}
         onOpenChange={setFormOpen}
-        title={editingId ? "Edit Transaksi" : "Buat Transaksi Baru"}
-        subtitle="Pilih penyewa, cabang, unit bebas bentrok, dan voucher promo."
+        title={editingId ? "Edit Transaksi" : "Order Baru"}
+        subtitle="Pilih penyewa, cabang, unit, dan jadwal sewa."
       >
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1">
-            <label className="text-xs text-zinc-500 dark:text-zinc-400">
+            <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Penyewa
             </label>
             <select
               required
               value={customerId}
               onChange={(event) => setCustomerId(event.target.value)}
-              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+              className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
             >
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -334,8 +334,8 @@ export function OrdersWorkspace({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs text-zinc-500 dark:text-zinc-400">
-              Cabang Pengambilan
+            <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Cabang
             </label>
             <select
               required
@@ -344,7 +344,7 @@ export function OrdersWorkspace({
                 setBranchId(event.target.value);
                 setSelectedUnitIds([]);
               }}
-              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
+              className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
             >
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -355,22 +355,25 @@ export function OrdersWorkspace({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs text-zinc-500 dark:text-zinc-400">
-              Pilih Unit ({selectedUnitIds.length} dipilih)
+            <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Unit ({selectedUnitIds.length} dipilih)
             </label>
-            <div className="max-h-36 overflow-y-auto rounded-xl border border-zinc-300 bg-[#f5f5f7] p-2 space-y-1 dark:border-zinc-700 dark:bg-black">
+            <div className="max-h-32 overflow-y-auto rounded-lg border border-zinc-300 bg-[#f5f5f7] p-1.5 space-y-0.5 dark:border-zinc-700 dark:bg-black">
               {branchUnits.map((u) => (
                 <label
                   key={u.id}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+                  className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
                 >
                   <input
                     type="checkbox"
                     checked={selectedUnitIds.includes(u.id)}
                     onChange={() => toggleUnit(u.id)}
+                    className="shrink-0"
                   />
-                  <span className="font-mono font-semibold">{u.unitCode}</span>
-                  <span className="truncate">
+                  <span className="shrink-0 font-mono font-semibold">
+                    {u.unitCode}
+                  </span>
+                  <span className="min-w-0 truncate text-zinc-600 dark:text-zinc-300">
                     {u.unitModel.name} ({u.unitModel.storageSpec})
                   </span>
                 </label>
@@ -383,9 +386,9 @@ export function OrdersWorkspace({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Waktu Mulai
               </label>
               <input
@@ -393,11 +396,11 @@ export function OrdersWorkspace({
                 required
                 value={startAt}
                 onChange={(event) => setStartAt(event.target.value)}
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+                className="h-9 w-full min-w-0 max-w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
               />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="min-w-0 space-y-1">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Waktu Selesai
               </label>
               <input
@@ -405,15 +408,15 @@ export function OrdersWorkspace({
                 required
                 value={endAt}
                 onChange={(event) => setEndAt(event.target.value)}
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+                className="h-9 w-full min-w-0 max-w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
               />
             </div>
           </div>
 
           {editingId && (
             <div className="space-y-1">
-              <label className="text-xs text-zinc-500 dark:text-zinc-400">
-                Pengaturan Voucher saat Edit
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Voucher saat Edit
               </label>
               <select
                 value={promoAction}
@@ -422,28 +425,26 @@ export function OrdersWorkspace({
                     event.target.value as "keep" | "apply" | "remove"
                   )
                 }
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
               >
-                <option value="keep">
-                  Pertahankan Snapshot Voucher Sebelumnya
-                </option>
-                <option value="apply">Ganti / Hitung Ulang Voucher</option>
-                <option value="remove">Hapus Voucher dari Transaksi</option>
+                <option value="keep">Pertahankan voucher sebelumnya</option>
+                <option value="apply">Ganti / hitung ulang voucher</option>
+                <option value="remove">Hapus voucher</option>
               </select>
             </div>
           )}
 
           {(!editingId || promoAction === "apply") && (
             <div className="space-y-1">
-              <label className="text-xs text-zinc-500 dark:text-zinc-400">
-                Voucher Promo (Opsional)
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Voucher (Opsional)
               </label>
               <select
                 value={promoCode}
                 onChange={(event) => setPromoCode(event.target.value)}
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
               >
-                <option value="">Tanpa Voucher</option>
+                <option value="">Tanpa voucher</option>
                 {promos.map((p) => (
                   <option key={p.id} value={p.code}>
                     {p.code} — {p.name}
@@ -453,9 +454,9 @@ export function OrdersWorkspace({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Biaya Tambahan (Rp)
               </label>
               <input
@@ -463,7 +464,7 @@ export function OrdersWorkspace({
                 min={0}
                 value={extraFeeAmount}
                 onChange={(event) => setExtraFeeAmount(event.target.value)}
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm tabular-nums dark:border-zinc-700 dark:bg-black"
+                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-black"
               />
             </div>
             {editingId && (

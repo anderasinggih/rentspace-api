@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { adminUsers, branches } from "@/db/schema";
 import { LANDING_PATH_OPTIONS } from "@/lib/rbac";
@@ -150,4 +150,14 @@ export async function updateAdminUserPreferences(
 
   await db.update(adminUsers).set(patch).where(eq(adminUsers.id, id));
   return getAdminUserPreferences(id);
+}
+
+export async function listActivePreferenceBranches(): Promise<
+  Array<{ id: number; name: string }>
+> {
+  return db
+    .select({ id: branches.id, name: branches.name })
+    .from(branches)
+    .where(eq(branches.isActive, true))
+    .orderBy(asc(branches.id));
 }

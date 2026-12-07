@@ -10,6 +10,7 @@ import {
   waConversations,
   waLabels,
   waMessages,
+  waQuickReplies,
 } from "@/db/schema";
 import { formatRupiah } from "@/lib/format";
 import {
@@ -2108,4 +2109,16 @@ export async function handleInboundWaWebhook(input: {
     attachments,
     mode: "ai_auto",
   };
+}
+
+export async function listWaQuickReplies() {
+  return db
+    .select({
+      id: waQuickReplies.id,
+      shortcut: waQuickReplies.shortcut,
+      title: waQuickReplies.title,
+      content: waQuickReplies.content,
+    })
+    .from(waQuickReplies)
+    .orderBy(asc(waQuickReplies.shortcut), asc(waQuickReplies.id));
 }

@@ -82,6 +82,10 @@ export const promoScopes = mysqlTable("promo_scopes", {
   }),
 });
 
+export const crmStatusesRelations = relations(crmStatuses, ({ many }) => ({
+  customers: many(customers),
+}));
+
 export const customersRelations = relations(customers, ({ one }) => ({
   crmStatus: one(crmStatuses, {
     fields: [customers.status],

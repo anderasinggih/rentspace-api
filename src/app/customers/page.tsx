@@ -2,7 +2,10 @@ import { AppShell } from "@/components/app-shell";
 import { CustomersWorkspace } from "@/components/customers/customers-workspace";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
-import { getCustomersOverviewData } from "@/lib/crm";
+import {
+  getCustomersOverviewData,
+  summarizeCustomersOverview,
+} from "@/lib/crm";
 import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
 import { listCrmStatuses } from "@/services/crm-config.service";
@@ -36,11 +39,11 @@ export default async function CustomersPage() {
     listWaLabels(),
     listCrmStatuses(false),
   ]);
+  const initialSummary = summarizeCustomersOverview(initialCustomers);
 
   return (
     <AppShell
       title="CRM Penyewa"
-      subtitle="Data penyewa, peringkat level, status CRM, & grup pelanggan."
       adminName={user.displayName}
       roleName={user.roleName}
       permissions={user.permissions}
@@ -48,6 +51,7 @@ export default async function CustomersPage() {
     >
       <CustomersWorkspace
         initialCustomers={initialCustomers}
+        initialSummary={initialSummary}
         initialLabels={initialLabels}
         initialStatuses={initialStatuses}
         canWrite={hasPermission(user.permissions, "customers.write")}

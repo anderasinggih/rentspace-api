@@ -5,7 +5,6 @@ import {
   Pencil,
   Pin,
   Plus,
-  Search,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
@@ -13,7 +12,13 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
 import { CustomerAvatar } from "@/components/shared/customer-avatar";
+import {
+  FilterPrimaryButton,
+  FilterSearchInput,
+  FilterSelect,
+} from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
+import type { CustomersSummaryDto } from "@/lib/crm";
 import {
   CRM_STATUS_TONE_BADGE,
   type CrmStatusItem,
@@ -64,6 +69,7 @@ export interface CustomerRowDto {
 
 interface CustomersWorkspaceProps {
   initialCustomers: CustomerRowDto[];
+  initialSummary: CustomersSummaryDto;
   initialLabels: WaLabelView[];
   initialStatuses: CrmStatusItem[];
   canWrite: boolean;
@@ -71,6 +77,7 @@ interface CustomersWorkspaceProps {
 
 export function CustomersWorkspace({
   initialCustomers,
+  initialSummary,
   initialLabels,
   initialStatuses,
   canWrite,
@@ -81,6 +88,7 @@ export function CustomersWorkspace({
     "active";
   const router = useRouter();
   const [items, setItems] = useState<CustomerRowDto[]>(initialCustomers);
+  const [summary, setSummary] = useState<CustomersSummaryDto>(initialSummary);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [levelFilter, setLevelFilter] = useState<string>("all");
@@ -101,9 +109,9 @@ export function CustomersWorkspace({
     text: string;
   } | null>(null);
 
-  const totalVip = items.filter((item) => item.level.levelNumber !== null).length;
-  const totalRevenue = items.reduce((sum, item) => sum + item.totalSpent, 0);
-  const totalUnpaid = items.reduce((sum, item) => sum + item.unpaidAmount, 0);
+  const totalVip = summary.leveledCount;
+  const totalRevenue = summary.totalRevenue;
+  const totalUnpaid = summary.totalUnpaid;
 
   const filtered = items
     .filter((item) => {
@@ -184,8 +192,14 @@ export function CustomersWorkspace({
     if (!response.ok) {
       return;
     }
-    const data = (await response.json()) as { items: CustomerRowDto[] };
+    const data = (await response.json()) as {
+      items: CustomerRowDto[];
+      summary?: CustomersSummaryDto;
+    };
     setItems(data.items);
+    if (data.summary) {
+      setSummary(data.summary);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -294,23 +308,19 @@ export function CustomersWorkspace({
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex flex-col gap-2.5 border-b border-zinc-200 p-3.5 dark:border-zinc-800 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <div className="flex w-full min-w-0 items-center gap-2 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 dark:border-zinc-700 dark:bg-black sm:min-w-52 sm:max-w-xs sm:flex-1">
-              <Search className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Cari nama, 08..., kode order, grup..."
-                className="min-w-0 w-full bg-transparent text-xs focus:outline-none"
-              />
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 p-2.5 dark:border-zinc-800 sm:p-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            <FilterSearchInput
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Cari nama, 08..., kode..."
+              className="w-full sm:w-48"
+            />
 
-            <select
+            <FilterSelect
+              aria-label="Filter status CRM"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:flex-none"
             >
               <option value="all">Semua Status ({items.length})</option>
               {initialStatuses.map((st) => (
@@ -318,23 +328,23 @@ export function CustomersWorkspace({
                   {st.label}
                 </option>
               ))}
-            </select>
+            </FilterSelect>
 
-            <select
+            <FilterSelect
+              aria-label="Filter level CRM"
               value={levelFilter}
               onChange={(event) => setLevelFilter(event.target.value)}
-              className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:flex-none"
             >
               <option value="all">Semua Level</option>
-              <option value="leveled">Sudah Berlevel ({totalVip})</option>
+              <option value="leveled">Berlevel ({totalVip})</option>
               <option value="unleveled">Belum Berlevel</option>
-            </select>
+            </FilterSelect>
 
             {initialLabels.length > 0 && (
-              <select
+              <FilterSelect
+                aria-label="Filter grup WhatsApp"
                 value={labelFilter}
                 onChange={(event) => setLabelFilter(event.target.value)}
-                className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:flex-none"
               >
                 <option value="all">Semua Grup</option>
                 {initialLabels.map((lbl) => (
@@ -342,31 +352,27 @@ export function CustomersWorkspace({
                     {lbl.name}
                   </option>
                 ))}
-              </select>
+              </FilterSelect>
             )}
 
-            <select
+            <FilterSelect
+              aria-label="Urutkan penyewa"
               value={sortBy}
               onChange={(event) => setSortBy(event.target.value)}
-              className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:flex-none"
             >
-              <option value="latest">Urut: Terbaru</option>
-              <option value="level">Urut: Level Tertinggi</option>
-              <option value="spent">Urut: Belanja Tertinggi</option>
-              <option value="orders">Urut: Transaksi Terbanyak</option>
-              <option value="name">Urut: Nama A-Z</option>
-            </select>
+              <option value="latest">Terbaru</option>
+              <option value="level">Level Tertinggi</option>
+              <option value="spent">Belanja Tertinggi</option>
+              <option value="orders">Order Terbanyak</option>
+              <option value="name">Nama A-Z</option>
+            </FilterSelect>
           </div>
 
           {canWrite && (
-            <Button
-              type="button"
-              onPress={openCreate}
-              className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff] sm:w-auto"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Tambah Penyewa</span>
-            </Button>
+            <FilterPrimaryButton onPress={openCreate}>
+              <Plus className="h-3.5 w-3.5" />
+              <span>Tambah</span>
+            </FilterPrimaryButton>
           )}
         </div>
 

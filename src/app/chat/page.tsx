@@ -1,9 +1,6 @@
-import { asc } from "drizzle-orm";
 import { AppShell } from "@/components/app-shell";
 import { ChatWorkspace } from "@/components/chat/chat-workspace";
 import { AccessDeniedView } from "@/components/ui/access-denied";
-import { db } from "@/db";
-import { waQuickReplies } from "@/db/schema";
 import { requirePagePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
@@ -12,6 +9,7 @@ import {
   getWaConversationDetail,
   listWaConversations,
   listWaLabels,
+  listWaQuickReplies,
 } from "@/services/whatsapp.service";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +31,6 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
     return (
       <AppShell
         title="Live Chat"
-        subtitle="Chat WA, mode AI, & kirim QRIS."
         adminName={user.displayName}
         roleName={user.roleName}
         permissions={user.permissions}
@@ -48,15 +45,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
     getWaBotStatus(),
     listWaConversations(),
     listWaLabels(),
-    db
-      .select({
-        id: waQuickReplies.id,
-        shortcut: waQuickReplies.shortcut,
-        title: waQuickReplies.title,
-        content: waQuickReplies.content,
-      })
-      .from(waQuickReplies)
-      .orderBy(asc(waQuickReplies.shortcut), asc(waQuickReplies.id)),
+    listWaQuickReplies(),
   ]);
 
   const requestedId = params.conversationId
@@ -80,7 +69,6 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
   return (
     <AppShell
       title="Live Chat"
-      subtitle="Chat WA, mode AI, & kirim QRIS."
       adminName={user.displayName}
       roleName={user.roleName}
       permissions={user.permissions}

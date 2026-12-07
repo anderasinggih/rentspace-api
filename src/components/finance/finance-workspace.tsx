@@ -4,6 +4,12 @@ import { Download, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
+import {
+  FilterDateInput,
+  FilterPrimaryButton,
+  FilterSelect,
+  FilterToolbar,
+} from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { FinanceOverviewData } from "@/services/finance.service";
@@ -180,53 +186,36 @@ export function FinanceWorkspace({
         </p>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
-          <div className="col-span-2 space-y-1 sm:col-span-1">
-            <label className="text-[10px] text-zinc-500 dark:text-zinc-400">
-              Cabang
-            </label>
-            <select
-              value={branchFilter}
-              onChange={(event) => {
-                const next = event.target.value;
-                setBranchFilter(next);
-                void applyFilter(next, startDateFilter, endDateFilter);
-              }}
-              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
-            >
-              <option value="all">Semua Cabang</option>
-              {data.branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </select>
-          </div>
+      <FilterToolbar className="items-end">
+        <div className="flex min-w-0 flex-1 flex-wrap items-end gap-1.5">
+          <FilterSelect
+            aria-label="Filter cabang keuangan"
+            value={branchFilter}
+            onChange={(event) => {
+              const next = event.target.value;
+              setBranchFilter(next);
+              void applyFilter(next, startDateFilter, endDateFilter);
+            }}
+          >
+            <option value="all">Semua Cabang</option>
+            {data.branches.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branch.name}
+              </option>
+            ))}
+          </FilterSelect>
 
-          <div className="space-y-1">
-            <label className="text-[10px] text-zinc-500 dark:text-zinc-400">
-              Dari
-            </label>
-            <input
-              type="date"
-              value={startDateFilter}
-              onChange={(event) => setStartDateFilter(event.target.value)}
-              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
-            />
-          </div>
+          <FilterDateInput
+            aria-label="Tanggal mulai"
+            value={startDateFilter}
+            onChange={(event) => setStartDateFilter(event.target.value)}
+          />
 
-          <div className="space-y-1">
-            <label className="text-[10px] text-zinc-500 dark:text-zinc-400">
-              Sampai
-            </label>
-            <input
-              type="date"
-              value={endDateFilter}
-              onChange={(event) => setEndDateFilter(event.target.value)}
-              className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
-            />
-          </div>
+          <FilterDateInput
+            aria-label="Tanggal selesai"
+            value={endDateFilter}
+            onChange={(event) => setEndDateFilter(event.target.value)}
+          />
 
           <Button
             type="button"
@@ -234,17 +223,17 @@ export function FinanceWorkspace({
             onPress={() => {
               void applyFilter();
             }}
-            className="col-span-2 cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700 sm:col-span-1"
+            className="h-8 cursor-pointer rounded-lg border border-zinc-300 px-3 text-xs font-medium dark:border-zinc-700"
           >
             {loadingFilter ? "..." : "Filter"}
           </Button>
         </div>
 
-        <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+        <div className="flex shrink-0 items-center gap-1.5">
           {canExport && (
             <a
               href={`/api/finance/export${buildFilterQuery()}`}
-              className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-300 px-2.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <Download className="h-3.5 w-3.5" />
               <span>CSV</span>
@@ -252,17 +241,13 @@ export function FinanceWorkspace({
           )}
 
           {canWrite && (
-            <Button
-              type="button"
-              onPress={() => setSheetOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
-            >
+            <FilterPrimaryButton onPress={() => setSheetOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
               <span>Catat Kas</span>
-            </Button>
+            </FilterPrimaryButton>
           )}
         </div>
-      </div>
+      </FilterToolbar>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <div className="rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">

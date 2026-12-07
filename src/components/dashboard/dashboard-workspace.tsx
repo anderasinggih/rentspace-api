@@ -2,6 +2,11 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
+import {
+  FilterDateInput,
+  FilterSelect,
+  FilterToolbar,
+} from "@/components/ui/filter-controls";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import type { DashboardTimeframe } from "@/lib/dashboard-metrics";
 import { formatRupiah } from "@/lib/format";
@@ -303,9 +308,9 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {loading && <IosSpinner size="sm" />}
-            <select
+            <FilterSelect
               aria-label="Filter cabang"
               disabled={loading}
               value={data.branchId ? String(data.branchId) : ""}
@@ -320,7 +325,6 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
                   endDate: data.endDate,
                 });
               }}
-              className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100"
             >
               <option value="">Semua Cabang</option>
               {data.branches.map((branch) => (
@@ -328,48 +332,47 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
                   {branch.name}
                 </option>
               ))}
-            </select>
+            </FilterSelect>
           </div>
         </div>
 
         {customOpen && (
-          <form
-            onSubmit={handleApplyCustomRange}
-            className="flex flex-wrap items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e]"
-          >
-            <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
-              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Dari Tanggal
-              </label>
-              <input
-                type="date"
-                required
-                value={customStart}
-                onChange={(event) => setCustomStart(event.target.value)}
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
-              />
-            </div>
+          <form onSubmit={handleApplyCustomRange}>
+            <FilterToolbar className="items-end">
+              <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
+                <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
+                  <label className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Dari
+                  </label>
+                  <FilterDateInput
+                    required
+                    value={customStart}
+                    onChange={(event) => setCustomStart(event.target.value)}
+                    className="w-full sm:w-auto"
+                  />
+                </div>
 
-            <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
-              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Sampai Tanggal
-              </label>
-              <input
-                type="date"
-                required
-                value={customEnd}
-                onChange={(event) => setCustomEnd(event.target.value)}
-                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
-              />
-            </div>
+                <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
+                  <label className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Sampai
+                  </label>
+                  <FilterDateInput
+                    required
+                    value={customEnd}
+                    onChange={(event) => setCustomEnd(event.target.value)}
+                    className="w-full sm:w-auto"
+                  />
+                </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full cursor-pointer rounded-xl bg-[#007aff] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#0a84ff] sm:w-auto"
-            >
-              Terapkan
-            </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="h-8 w-full cursor-pointer rounded-lg bg-[#007aff] px-3 text-xs font-medium text-white disabled:opacity-50 dark:bg-[#0a84ff] sm:w-auto"
+                >
+                  Terapkan
+                </button>
+              </div>
+            </FilterToolbar>
           </form>
         )}
 

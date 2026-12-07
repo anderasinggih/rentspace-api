@@ -4,6 +4,7 @@ import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   appSettings,
+  branches,
   crmStatuses,
   customers,
   orderHistories,
@@ -536,5 +537,27 @@ export async function listOrdersWithRelations() {
     orders: orderRows,
     statuses: statusRows,
     paymentMethods: paymentMethodRows,
+  };
+}
+
+export async function getOrdersWorkspaceData() {
+  const [orderData, customerList, branchList, unitList, promoList] =
+    await Promise.all([
+      listOrdersWithRelations(),
+      db.select().from(customers).orderBy(asc(customers.fullNameKtp)),
+      db.select().from(branches).orderBy(asc(branches.id)),
+      db.query.units.findMany({
+        with: { unitModel: true },
+        orderBy: [asc(units.unitCode)],
+      }),
+      db.select().from(promos).where(eq(promos.isActive, true)),
+    ]);
+
+  return {
+    ...orderData,
+    customers: customerList,
+    branches: branchList,
+    units: unitList,
+    promos: promoList,
   };
 }

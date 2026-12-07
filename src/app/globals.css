@@ -82,12 +82,17 @@ html.rp-lock-viewport body {
 }
 
 @media (pointer: coarse) {
-  input:not([type="checkbox"]):not([type="radio"]),
-  textarea,
-  select {
-    font-size: 16px;
+  input:not([type="checkbox"]):not([type="radio"]):not(.rp-filter-control),
+  textarea:not(.rp-filter-control),
+  select:not(.rp-filter-control) {
+    font-size: 14px;
     line-height: 1.35;
   }
+}
+
+.rp-filter-control {
+  font-size: 12px;
+  line-height: 1.25;
 }
 
 .rp-safe-top {
@@ -95,7 +100,7 @@ html.rp-lock-viewport body {
 }
 
 .rp-safe-main {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 1rem);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.625rem);
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem);
 }
 

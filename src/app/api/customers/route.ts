@@ -3,7 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { customers, waConversations } from "@/db/schema";
 import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
-import { getCustomersOverviewData } from "@/lib/crm";
+import {
+  getCustomersOverviewData,
+  summarizeCustomersOverview,
+} from "@/lib/crm";
 import {
   assertNonEmpty,
   assertPhone08,
@@ -28,7 +31,8 @@ export async function GET() {
     return errorResponse;
   }
   const items = await getCustomersOverviewData();
-  return NextResponse.json({ items });
+  const summary = summarizeCustomersOverview(items);
+  return NextResponse.json({ items, summary });
 }
 
 export async function POST(request: NextRequest) {

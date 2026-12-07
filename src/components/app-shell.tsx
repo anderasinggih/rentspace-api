@@ -32,7 +32,7 @@ import type { PermissionKey } from "@/lib/rbac";
 
 interface AppShellProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   adminName: string;
   roleName?: string;
   permissions?: PermissionKey[];
@@ -119,7 +119,6 @@ const SECONDARY_ITEMS: Array<{
 
 export function AppShell({
   title,
-  subtitle,
   adminName,
   roleName,
   permissions,
@@ -210,28 +209,13 @@ export function AppShell({
         }
       >
         <main
+          aria-label={title}
           className={
             fullViewport
               ? "rp-safe-top flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pb-0 md:pb-[4.5rem] print:pb-0"
               : "rp-safe-main mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-3.5 sm:px-6 lg:px-10 xl:px-14 print:px-0 print:pt-0 print:pb-0"
           }
         >
-          {!fullViewport && (
-            <div className="mb-4 flex items-end justify-between gap-2 sm:mb-5 print:hidden">
-              <div className="min-w-0">
-                <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
-                  {title}
-                </h1>
-                <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400 sm:text-xs">
-                  {subtitle}
-                </p>
-              </div>
-              <span className="hidden shrink-0 font-mono text-[11px] text-zinc-500 sm:inline">
-                {adminName}
-                {roleName ? ` · ${roleName}` : ""}
-              </span>
-            </div>
-          )}
           {children}
         </main>
       </div>
@@ -302,6 +286,14 @@ export function AppShell({
               offset={12}
               className="z-50 w-60 rounded-[24px] border border-zinc-200 bg-white p-1.5 shadow-xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e]"
             >
+              <div className="mb-1 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
+                <p className="truncate text-xs font-semibold">{adminName}</p>
+                {roleName && (
+                  <p className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
+                    {roleName}
+                  </p>
+                )}
+              </div>
               <Menu
                 onAction={(key) => {
                   const actionKey = String(key);

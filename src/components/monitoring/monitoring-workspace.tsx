@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 import { OrderProcessPanel } from "@/components/orders/order-process-panel";
@@ -10,6 +9,11 @@ import {
   type OrderRowDto,
   type PaymentMethodDto,
 } from "@/components/orders/types";
+import {
+  FilterPrimaryLink,
+  FilterSelect,
+  FilterToolbar,
+} from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import { formatDateTimeId } from "@/lib/format";
@@ -265,16 +269,16 @@ export function MonitoringWorkspace({
         </p>
       )}
 
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-[#f5f5f7] p-1 dark:bg-black">
+      <FilterToolbar>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          <div className="inline-flex h-8 items-center rounded-lg bg-[#f5f5f7] p-0.5 dark:bg-black">
             <button
               type="button"
               onClick={() => setViewMode("live")}
               className={
                 viewMode === "live"
-                  ? "cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
-                  : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  ? "h-7 cursor-pointer rounded-md bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                  : "h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }
             >
               Pantauan ({totalRunning})
@@ -284,15 +288,15 @@ export function MonitoringWorkspace({
               onClick={() => setViewMode("calendar")}
               className={
                 viewMode === "calendar"
-                  ? "cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
-                  : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  ? "h-7 cursor-pointer rounded-md bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                  : "h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
               }
             >
-              Kalender & Jadwal
+              Kalender
             </button>
           </div>
 
-          <select
+          <FilterSelect
             aria-label="Filter cabang monitoring"
             value={data.selectedBranchId ? String(data.selectedBranchId) : "all"}
             onChange={(event) =>
@@ -303,7 +307,6 @@ export function MonitoringWorkspace({
                     : Number(event.target.value),
               })
             }
-            className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-black"
           >
             <option value="all">Semua Cabang</option>
             {data.branches.map((branch) => (
@@ -311,22 +314,13 @@ export function MonitoringWorkspace({
                 {branch.name}
               </option>
             ))}
-          </select>
+          </FilterSelect>
 
-          {loading && (
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              <IosSpinner size="sm" label="Memuat jadwal" />
-            </span>
-          )}
+          {loading && <IosSpinner size="sm" label="Memuat jadwal" />}
         </div>
 
-        <Link
-          href="/orders"
-          className="rounded-xl bg-[#007aff] px-3.5 py-2 text-center text-xs font-medium text-white dark:bg-[#0a84ff] sm:py-1.5"
-        >
-          Order Baru
-        </Link>
-      </div>
+        <FilterPrimaryLink href="/orders">Order Baru</FilterPrimaryLink>
+      </FilterToolbar>
 
       {viewMode === "live" ? (
         <div className="space-y-4">

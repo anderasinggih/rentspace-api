@@ -150,6 +150,38 @@ export async function getCustomersOverviewData() {
   });
 }
 
+export interface CustomersSummaryDto {
+  totalCount: number;
+  leveledCount: number;
+  totalRevenue: number;
+  totalUnpaid: number;
+}
+
+export function summarizeCustomersOverview(
+  items: ReadonlyArray<{
+    totalSpent: number;
+    unpaidAmount: number;
+    level: { levelNumber: number | null };
+  }>
+): CustomersSummaryDto {
+  let leveledCount = 0;
+  let totalRevenue = 0;
+  let totalUnpaid = 0;
+  for (const item of items) {
+    if (item.level.levelNumber !== null) {
+      leveledCount += 1;
+    }
+    totalRevenue += item.totalSpent;
+    totalUnpaid += item.unpaidAmount;
+  }
+  return {
+    totalCount: items.length,
+    leveledCount,
+    totalRevenue,
+    totalUnpaid,
+  };
+}
+
 export async function getPromosOverviewData() {
   const [promoRows, usageStats, branchRows, modelRows] = await Promise.all([
     db.query.promos.findMany({

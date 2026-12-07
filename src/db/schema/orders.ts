@@ -225,6 +225,17 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
   }),
 }));
 
+export const orderStatusesRelations = relations(orderStatuses, ({ many }) => ({
+  orders: many(orders),
+}));
+
+export const paymentMethodsRelations = relations(
+  paymentMethods,
+  ({ many }) => ({
+    payments: many(payments),
+  })
+);
+
 export const orderInspectionsRelations = relations(
   orderInspections,
   ({ one }) => ({

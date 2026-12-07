@@ -228,6 +228,10 @@ export const waScheduledRemindersRelations = relations(
   })
 );
 
+export const aiApiKeysRelations = relations(aiApiKeys, ({ many }) => ({
+  logs: many(aiLogs),
+}));
+
 export const aiLogsRelations = relations(aiLogs, ({ one }) => ({
   conversation: one(waConversations, {
     fields: [aiLogs.conversationId],

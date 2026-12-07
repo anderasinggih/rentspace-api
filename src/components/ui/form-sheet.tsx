@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { ReactNode } from "react";
+import { type PointerEvent, type ReactNode, useRef } from "react";
 import {
   Button,
   Dialog,
@@ -27,22 +27,38 @@ export function FormSheet({
   size = "md",
   children,
 }: FormSheetProps) {
+  const pointerDownOnBackdropRef = useRef(false);
   const widthClass = size === "lg" ? "max-w-2xl" : "max-w-lg";
+
+  function handleOverlayPointerDown(event: PointerEvent<HTMLDivElement>) {
+    pointerDownOnBackdropRef.current = event.target === event.currentTarget;
+  }
+
+  function handleOverlayClick(event: React.MouseEvent<HTMLDivElement>) {
+    const clickedBackdrop =
+      pointerDownOnBackdropRef.current && event.target === event.currentTarget;
+    pointerDownOnBackdropRef.current = false;
+    if (clickedBackdrop) {
+      onOpenChange(false);
+    }
+  }
 
   return (
     <ModalOverlay
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      isDismissable
+      isDismissable={false}
+      onPointerDown={handleOverlayPointerDown}
+      onClick={handleOverlayClick}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <Modal
-        className={`rp-safe-bottom-sheet w-full ${widthClass} max-h-[88dvh] overflow-y-auto rounded-t-[28px] border border-zinc-200 bg-white p-4 shadow-2xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:max-h-[90vh] sm:rounded-2xl sm:p-5`}
+        className={`flex w-full ${widthClass} max-h-[88dvh] flex-col overflow-hidden rounded-t-[24px] border border-zinc-200 bg-white shadow-2xl outline-none dark:border-zinc-800 dark:bg-[#1c1c1e] sm:max-h-[90vh] sm:rounded-2xl`}
       >
-        <Dialog className="outline-none space-y-4">
+        <Dialog className="flex min-h-0 flex-1 flex-col outline-none">
           {({ close }) => (
             <>
-              <div className="flex items-start justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+              <div className="flex shrink-0 items-start justify-between gap-3 border-b border-zinc-200 bg-white px-4 py-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-5">
                 <div className="min-w-0">
                   <Heading
                     slot="title"
@@ -65,7 +81,9 @@ export function FormSheet({
                   <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
-              {children}
+              <div className="rp-safe-bottom-sheet min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3.5 sm:px-5 sm:py-4">
+                {children}
+              </div>
             </>
           )}
         </Dialog>
