@@ -2,12 +2,17 @@
 
 import { Pencil, Plus, Shield, Trash2, Users } from "lucide-react";
 import { FormEvent, useState } from "react";
-import { Button } from "react-aria-components";
+import { Button, Switch } from "react-aria-components";
 import { FormSheet } from "@/components/ui/form-sheet";
 import {
   ADMIN_LOCKED_PERMISSIONS,
   ALL_PERMISSION_KEYS,
-  PERMISSION_GROUPS,
+  applyActionPermissionToggle,
+  applyMenuAccessToggle,
+  DEFAULT_ROLE_TEMPLATES,
+  getPermissionDefinition,
+  MENU_ACCESS_MODULES,
+  type MenuAccessModule,
   type PermissionKey,
 } from "@/lib/rbac";
 import type {
@@ -26,6 +31,9 @@ interface AccessControlPanelProps {
 const READ_ONLY_KEYS: PermissionKey[] = ALL_PERMISSION_KEYS.filter((key) =>
   key.endsWith(".view")
 );
+
+const STAFF_DEFAULT_KEYS: PermissionKey[] =
+  DEFAULT_ROLE_TEMPLATES.find((t) => t.code === "staff")?.permissions ?? [];
 
 export function AccessControlPanel({
   initialRoles,
@@ -63,9 +71,9 @@ export function AccessControlPanel({
   const [newRoleCode, setNewRoleCode] = useState("");
   const [newRoleName, setNewRoleName] = useState("");
   const [newRoleDesc, setNewRoleDesc] = useState("");
-  const [newRolePreset, setNewRolePreset] = useState<"readonly" | "empty">(
-    "readonly"
-  );
+  const [newRolePreset, setNewRolePreset] = useState<
+    "readonly" | "staff" | "empty"
+  >("readonly");
 
   const [userSheetOpen, setUserSheetOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState<number | null>(null);
@@ -89,17 +97,33 @@ export function AccessControlPanel({
     setFeedback(null);
   }
 
-  function togglePermission(key: PermissionKey) {
-    if (
-      selectedRole?.code === "admin" &&
-      ADMIN_LOCKED_PERMISSIONS.includes(key)
-    ) {
+  function handleToggleMenuAccess(
+    moduleItem: MenuAccessModule,
+    enabled: boolean
+  ) {
+    if (!selectedRole) {
       return;
     }
     setRolePermsDraft((prev) =>
-      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+      applyMenuAccessToggle(prev, moduleItem, enabled, selectedRole.code)
     );
   }
+
+  function handleToggleActionPermission(
+    moduleItem: MenuAccessModule,
+    key: PermissionKey
+  ) {
+    if (!selectedRole) {
+      return;
+    }
+    setRolePermsDraft((prev) =>
+      applyActionPermissionToggle(prev, moduleItem, key, selectedRole.code)
+    );
+  }
+
+  const enabledMenuModules = MENU_ACCESS_MODULES.filter((mod) =>
+    rolePermsDraft.includes(mod.viewPermission)
+  );
 
   async function handleSaveRole(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -158,7 +182,12 @@ export function AccessControlPanel({
           code: newRoleCode,
           name: newRoleName,
           description: newRoleDesc,
-          permissions: newRolePreset === "readonly" ? READ_ONLY_KEYS : [],
+          permissions:
+            newRolePreset === "readonly"
+              ? READ_ONLY_KEYS
+              : newRolePreset === "staff"
+                ? STAFF_DEFAULT_KEYS
+                : [],
         }),
       });
       const data = (await response.json()) as {
@@ -449,6 +478,9 @@ export function AccessControlPanel({
             <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {roles.map((role) => {
                 const active = selectedRole?.id === role.id;
+                const roleMenuCount = MENU_ACCESS_MODULES.filter((mod) =>
+                  role.permissions.includes(mod.viewPermission)
+                ).length;
                 return (
                   <button
                     key={role.id}
@@ -463,8 +495,8 @@ export function AccessControlPanel({
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{role.name}</p>
                       <p className="font-mono text-[10px] text-zinc-500">
-                        {role.code} · {role.permissions.length} izin ·{" "}
-                        {role.userCount} akun
+                        {role.code} · {roleMenuCount}/
+                        {MENU_ACCESS_MODULES.length} menu · {role.userCount} akun
                       </p>
                     </div>
                   </button>
@@ -524,9 +556,36 @@ export function AccessControlPanel({
                 </div>
               </div>
 
+              <div className="space-y-2 rounded-xl border border-zinc-200 bg-[#f5f5f7] p-3 dark:border-zinc-800 dark:bg-black/50">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold">
+                    Menu yang Bisa Dibuka ({enabledMenuModules.length}/
+                    {MENU_ACCESS_MODULES.length})
+                  </p>
+                  <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                    Menu yang tidak aktif otomatis hilang dari navbar & terkunci
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {enabledMenuModules.map((mod) => (
+                    <span
+                      key={mod.id}
+                      className="rounded-lg border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-800 dark:border-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-200"
+                    >
+                      {mod.label}
+                    </span>
+                  ))}
+                  {enabledMenuModules.length === 0 && (
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Belum ada menu utama yang diizinkan (hanya halaman Preferensi Akun).
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold">
-                  Matriks Privilege ({rolePermsDraft.length}/
+                  Akses Menu & Izin Aksi ({rolePermsDraft.length}/
                   {ALL_PERMISSION_KEYS.length})
                 </p>
                 <div className="flex flex-wrap gap-1.5 text-[11px]">
@@ -535,7 +594,25 @@ export function AccessControlPanel({
                     onClick={() => setRolePermsDraft([...ALL_PERMISSION_KEYS])}
                     className="cursor-pointer rounded-lg border border-zinc-300 px-2.5 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                   >
-                    Pilih Semua
+                    Semua Menu & Aksi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRolePermsDraft(
+                        selectedRole.code === "admin"
+                          ? Array.from(
+                              new Set([
+                                ...STAFF_DEFAULT_KEYS,
+                                ...ADMIN_LOCKED_PERMISSIONS,
+                              ])
+                            )
+                          : [...STAFF_DEFAULT_KEYS]
+                      )
+                    }
+                    className="cursor-pointer rounded-lg border border-zinc-300 px-2.5 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  >
+                    Preset Staff
                   </button>
                   <button
                     type="button"
@@ -561,52 +638,101 @@ export function AccessControlPanel({
                       onClick={() => setRolePermsDraft([])}
                       className="cursor-pointer rounded-lg border border-zinc-300 px-2.5 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                     >
-                      Kosongkan
+                      Tutup Semua
                     </button>
                   )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {PERMISSION_GROUPS.map((group) => (
-                  <div
-                    key={group.id}
-                    className="space-y-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800"
-                  >
-                    <p className="text-xs font-semibold">{group.label}</p>
-                    <div className="space-y-2">
-                      {group.permissions.map((perm) => {
-                        const checked = rolePermsDraft.includes(perm.key);
-                        const locked =
-                          selectedRole.code === "admin" &&
-                          ADMIN_LOCKED_PERMISSIONS.includes(perm.key);
-                        return (
-                          <label
-                            key={perm.key}
-                            className="flex cursor-pointer items-start gap-2 text-xs"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              disabled={locked}
-                              onChange={() => togglePermission(perm.key)}
-                              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#007aff]"
-                            />
-                            <span className="min-w-0">
-                              <span className="block font-medium">
-                                {perm.label}
-                                {locked ? " (Wajib)" : ""}
-                              </span>
-                              <span className="block text-[10px] text-zinc-500 dark:text-zinc-400">
-                                {perm.description}
-                              </span>
+                {MENU_ACCESS_MODULES.map((mod) => {
+                  const menuEnabled = rolePermsDraft.includes(
+                    mod.viewPermission
+                  );
+                  const actionKeys = [
+                    ...mod.dependentActionPermissions,
+                    ...(mod.extraPermissions ?? []),
+                  ];
+                  return (
+                    <div
+                      key={mod.id}
+                      className={
+                        menuEnabled
+                          ? "space-y-2.5 rounded-xl border border-zinc-300 bg-white p-3 dark:border-zinc-700 dark:bg-[#1c1c1e]"
+                          : "space-y-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800/80 dark:bg-zinc-950/40"
+                      }
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-xs font-semibold">
+                              {mod.label}
+                            </p>
+                            <span className="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">
+                              {mod.route}
                             </span>
-                          </label>
-                        );
-                      })}
+                          </div>
+                          <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
+                            {mod.description}
+                          </p>
+                        </div>
+
+                        <Switch
+                          isSelected={menuEnabled}
+                          onChange={(checked) =>
+                            handleToggleMenuAccess(mod, checked)
+                          }
+                          aria-label={`Izinkan buka menu ${mod.label}`}
+                          className="group flex shrink-0 cursor-pointer items-center gap-1.5 outline-none"
+                        >
+                          <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                            {menuEnabled ? "Buka" : "Terkunci"}
+                          </span>
+                          <span className="flex h-5 w-9 items-center rounded-full bg-zinc-300 p-0.5 transition-colors group-data-[selected]:bg-[#007aff] dark:bg-zinc-700 dark:group-data-[selected]:bg-[#0a84ff]">
+                            <span className="h-4 w-4 rounded-full bg-white shadow-sm transition-transform group-data-[selected]:translate-x-4" />
+                          </span>
+                        </Switch>
+                      </div>
+
+                      {actionKeys.length > 0 && (
+                        <div className="space-y-1.5 border-t border-zinc-200 pt-2 dark:border-zinc-800">
+                          {actionKeys.map((permKey) => {
+                            const perm = getPermissionDefinition(permKey);
+                            const checked = rolePermsDraft.includes(permKey);
+                            const locked =
+                              selectedRole.code === "admin" &&
+                              ADMIN_LOCKED_PERMISSIONS.includes(permKey);
+                            return (
+                              <label
+                                key={permKey}
+                                className="flex cursor-pointer items-start gap-2 text-xs"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={locked}
+                                  onChange={() =>
+                                    handleToggleActionPermission(mod, permKey)
+                                  }
+                                  className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded accent-[#007aff]"
+                                />
+                                <span className="min-w-0">
+                                  <span className="block text-[11px] font-medium">
+                                    {perm.label}
+                                    {locked ? " (Wajib)" : ""}
+                                  </span>
+                                  <span className="block text-[10px] text-zinc-500 dark:text-zinc-400">
+                                    {perm.description}
+                                  </span>
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="flex justify-end border-t border-zinc-200 pt-3 dark:border-zinc-800">
@@ -667,12 +793,15 @@ export function AccessControlPanel({
             <select
               value={newRolePreset}
               onChange={(event) =>
-                setNewRolePreset(event.target.value as "readonly" | "empty")
+                setNewRolePreset(
+                  event.target.value as "readonly" | "staff" | "empty"
+                )
               }
               className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
             >
-              <option value="readonly">Hanya Baca (Read-Only)</option>
-              <option value="empty">Kosong (Pilih Manual)</option>
+              <option value="readonly">Hanya Baca (Semua Menu Read-Only)</option>
+              <option value="staff">Staff Operasional (Transaksi, Chat, CRM)</option>
+              <option value="empty">Kosong (Pilih Menu Sendiri)</option>
             </select>
           </div>
           <div className="flex justify-end gap-2 pt-2">

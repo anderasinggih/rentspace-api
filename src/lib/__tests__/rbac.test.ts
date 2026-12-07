@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_PERMISSION_KEYS,
+  applyActionPermissionToggle,
+  applyMenuAccessToggle,
   assertRoleCode,
   assertSystemRolePermissionSafety,
   DEFAULT_ROLE_TEMPLATES,
   hasAnyPermission,
   hasPermission,
+  MENU_ACCESS_MODULES,
   resolveAllowedLandingPath,
   validatePermissionKeys,
 } from "../rbac";
@@ -77,5 +80,37 @@ describe("RBAC pure domain helpers", () => {
     expect(
       readonly?.permissions.every((key) => key.endsWith(".view"))
     ).toBe(true);
+  });
+
+  it("toggles per-menu access and enforces parent/child permission consistency", () => {
+    const ordersModule = MENU_ACCESS_MODULES.find((m) => m.id === "orders");
+    if (!ordersModule) {
+      throw new Error("orders module missing");
+    }
+
+    const withWrite = applyActionPermissionToggle(
+      [],
+      ordersModule,
+      "orders.write",
+      "staff"
+    );
+    expect(withWrite).toContain("orders.write");
+    expect(withWrite).toContain("orders.view");
+
+    const disabledMenu = applyMenuAccessToggle(
+      ["orders.view", "orders.write", "orders.process", "chat.view"],
+      ordersModule,
+      false,
+      "staff"
+    );
+    expect(disabledMenu).toEqual(["chat.view"]);
+
+    const enabledMenu = applyMenuAccessToggle(
+      disabledMenu,
+      ordersModule,
+      true,
+      "staff"
+    );
+    expect(enabledMenu).toEqual(["chat.view", "orders.view"]);
   });
 });

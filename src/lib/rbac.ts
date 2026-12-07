@@ -201,6 +201,158 @@ export const PERMISSION_GROUPS: PermissionGroupDefinition[] = [
   },
 ];
 
+export interface MenuAccessModule {
+  id: string;
+  label: string;
+  route: string;
+  description: string;
+  viewPermission: PermissionKey;
+  dependentActionPermissions: PermissionKey[];
+  extraPermissions?: PermissionKey[];
+}
+
+export const MENU_ACCESS_MODULES: MenuAccessModule[] = [
+  {
+    id: "dashboard",
+    label: "Dashboard",
+    route: "/dashboard",
+    description: "Grafik profit, arus kas pembayaran, dan indikator operasional.",
+    viewPermission: "dashboard.view",
+    dependentActionPermissions: [],
+  },
+  {
+    id: "monitoring",
+    label: "Monitoring",
+    route: "/monitoring",
+    description: "Kalender jadwal armada & timeline status sewa.",
+    viewPermission: "monitoring.view",
+    dependentActionPermissions: [],
+  },
+  {
+    id: "chat",
+    label: "Live Chat WA",
+    route: "/chat",
+    description: "Daftar percakapan, pesan, foto/media, dan profil WA.",
+    viewPermission: "chat.view",
+    dependentActionPermissions: ["chat.reply"],
+  },
+  {
+    id: "units",
+    label: "Unit & Cabang",
+    route: "/units",
+    description: "Stok unit, model, tarif sewa, cabang, dan maintenance.",
+    viewPermission: "units.view",
+    dependentActionPermissions: ["units.write"],
+  },
+  {
+    id: "orders",
+    label: "Transaksi",
+    route: "/orders",
+    description: "Daftar pesanan sewa, jadwal, validasi bayar, dan invoice.",
+    viewPermission: "orders.view",
+    dependentActionPermissions: ["orders.write", "orders.process"],
+  },
+  {
+    id: "customers",
+    label: "CRM Penyewa",
+    route: "/customers",
+    description: "Database penyewa, level 1-100, status CRM, dan riwayat.",
+    viewPermission: "customers.view",
+    dependentActionPermissions: ["customers.write"],
+  },
+  {
+    id: "promos",
+    label: "Promo & Voucher",
+    route: "/promos",
+    description: "Kode voucher, syarat diskon, dan statistik pemakaian.",
+    viewPermission: "promos.view",
+    dependentActionPermissions: ["promos.write"],
+  },
+  {
+    id: "finance",
+    label: "Keuangan",
+    route: "/finance",
+    description: "Buku kas per cabang, saldo bersih, dan export CSV.",
+    viewPermission: "finance.view",
+    dependentActionPermissions: ["finance.write"],
+  },
+  {
+    id: "ai",
+    label: "Gemini AI",
+    route: "/ai",
+    description: "Knowledge rules .md, uji AI playground, dan log 10 API key.",
+    viewPermission: "ai.view",
+    dependentActionPermissions: ["ai.write"],
+  },
+  {
+    id: "settings",
+    label: "Pengaturan Sistem",
+    route: "/settings",
+    description: "Konfigurasi usaha, sewa, QRIS, pengingat, CRM, dan akses.",
+    viewPermission: "settings.view",
+    dependentActionPermissions: ["settings.write"],
+    extraPermissions: ["users.manage", "roles.manage"],
+  },
+];
+
+const PERMISSION_MAP = new Map<PermissionKey, PermissionDefinition>(
+  PERMISSION_GROUPS.flatMap((group) =>
+    group.permissions.map((perm) => [perm.key, perm] as const)
+  )
+);
+
+export function getPermissionDefinition(
+  key: PermissionKey
+): PermissionDefinition {
+  const found = PERMISSION_MAP.get(key);
+  if (!found) {
+    throw new Error(`Definisi privilege "${key}" tidak ditemukan.`);
+  }
+  return found;
+}
+
+export function applyMenuAccessToggle(
+  current: readonly PermissionKey[],
+  moduleItem: MenuAccessModule,
+  enabled: boolean,
+  roleCode: string
+): PermissionKey[] {
+  const next = new Set<PermissionKey>(current);
+  if (enabled) {
+    next.add(moduleItem.viewPermission);
+  } else {
+    next.delete(moduleItem.viewPermission);
+    for (const dep of moduleItem.dependentActionPermissions) {
+      if (roleCode === "admin" && ADMIN_LOCKED_PERMISSIONS.includes(dep)) {
+        continue;
+      }
+      next.delete(dep);
+    }
+  }
+  return Array.from(next);
+}
+
+export function applyActionPermissionToggle(
+  current: readonly PermissionKey[],
+  moduleItem: MenuAccessModule,
+  permissionKey: PermissionKey,
+  roleCode: string
+): PermissionKey[] {
+  if (roleCode === "admin" && ADMIN_LOCKED_PERMISSIONS.includes(permissionKey)) {
+    return Array.from(current);
+  }
+  const next = new Set<PermissionKey>(current);
+  if (next.has(permissionKey)) {
+    next.delete(permissionKey);
+  } else {
+    next.add(permissionKey);
+    if (moduleItem.dependentActionPermissions.includes(permissionKey)) {
+      next.add(moduleItem.viewPermission);
+    }
+  }
+  return Array.from(next);
+}
+
 export const ALL_PERMISSION_KEYS: PermissionKey[] = PERMISSION_GROUPS.flatMap(
   (group) => group.permissions.map((perm) => perm.key)
 );
