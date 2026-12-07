@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { promoScopes, promoUsages, promos } from "@/db/schema";
-import { getMysqlErrorMessage, requireApiAdmin } from "@/lib/api-auth";
+import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import { getPromosOverviewData } from "@/lib/crm";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 
@@ -49,7 +49,7 @@ function parseScopes(raw: unknown): Array<{
 }
 
 export async function GET() {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("promos.view");
   if (errorResponse) {
     return errorResponse;
   }
@@ -58,7 +58,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("promos.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("promos.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -251,7 +251,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("promos.write");
   if (errorResponse) {
     return errorResponse;
   }

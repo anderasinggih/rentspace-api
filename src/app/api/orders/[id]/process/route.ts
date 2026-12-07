@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMysqlErrorMessage, requireApiAdmin } from "@/lib/api-auth";
+import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import {
   cancelOrderProcess,
@@ -12,7 +12,8 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const { session, errorResponse } = await requireApiAdmin();
+  const { session, errorResponse } =
+    await requireApiPermission("orders.process");
   if (errorResponse) {
     return errorResponse;
   }

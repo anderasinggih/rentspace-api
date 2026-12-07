@@ -28,6 +28,8 @@ interface OrdersWorkspaceProps {
     unitModel: { name: string; storageSpec: string };
   }>;
   promos: Array<{ id: number; code: string; name: string }>;
+  canWrite?: boolean;
+  canProcess?: boolean;
 }
 
 function toInputDateTime(value: string | Date): string {
@@ -44,6 +46,8 @@ export function OrdersWorkspace({
   branches,
   units,
   promos,
+  canWrite = true,
+  canProcess = true,
 }: OrdersWorkspaceProps) {
   const [orders, setOrders] = useState<OrderRowDto[]>(initialOrders);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -230,14 +234,16 @@ export function OrdersWorkspace({
             </select>
           </div>
 
-          <Button
-            type="button"
-            onPress={openCreate}
-            className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white dark:bg-[#0a84ff] sm:w-auto sm:py-1.5"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Order Baru</span>
-          </Button>
+          {canWrite && (
+            <Button
+              type="button"
+              onPress={openCreate}
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white dark:bg-[#0a84ff] sm:w-auto sm:py-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Order Baru</span>
+            </Button>
+          )}
         </div>
 
         <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -282,13 +288,15 @@ export function OrdersWorkspace({
                 >
                   Invoice
                 </Link>
-                <Button
-                  type="button"
-                  onPress={() => setProcessOrderId(order.id)}
-                  className="cursor-pointer rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                >
-                  Proses
-                </Button>
+                {canProcess && (
+                  <Button
+                    type="button"
+                    onPress={() => setProcessOrderId(order.id)}
+                    className="cursor-pointer rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                  >
+                    Proses
+                  </Button>
+                )}
               </div>
             </div>
           ))}
@@ -526,7 +534,7 @@ export function OrdersWorkspace({
             paymentMethods={paymentMethods}
             onRefresh={refreshOrders}
             onNotify={(type, text) => setMessage({ type, text })}
-            onEditOrder={openEdit}
+            onEditOrder={canWrite ? openEdit : undefined}
           />
         )}
       </FormSheet>

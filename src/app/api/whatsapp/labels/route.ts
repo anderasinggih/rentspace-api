@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiAnyPermission, requireApiPermission } from "@/lib/api-auth";
 import {
   createWaLabel,
   deleteWaLabel,
@@ -8,7 +8,10 @@ import {
 } from "@/services/whatsapp.service";
 
 export async function GET() {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiAnyPermission([
+    "chat.view",
+    "customers.view",
+  ]);
   if (errorResponse) {
     return errorResponse;
   }
@@ -18,7 +21,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("chat.reply");
   if (errorResponse) {
     return errorResponse;
   }
@@ -43,7 +46,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("chat.reply");
   if (errorResponse) {
     return errorResponse;
   }

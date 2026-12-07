@@ -10,6 +10,29 @@ import {
 } from "drizzle-orm/mysql-core";
 import { branches, unitModels } from "./inventory";
 
+export const crmStatuses = mysqlTable("crm_statuses", {
+  id: int("id").primaryKey().autoincrement(),
+  code: varchar("code", { length: 40 }).notNull().unique(),
+  label: varchar("label", { length: 80 }).notNull(),
+  colorTone: varchar("color_tone", { length: 24 }).notNull().default("zinc"),
+  blocksBooking: boolean("blocks_booking").notNull().default(false),
+  isDefault: boolean("is_default").notNull().default(false),
+  sortOrder: int("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: datetime("created_at").notNull(),
+  updatedAt: datetime("updated_at").notNull(),
+});
+
+export const crmLevels = mysqlTable("crm_levels", {
+  id: int("id").primaryKey().autoincrement(),
+  levelNumber: int("level_number").notNull().unique(),
+  name: varchar("name", { length: 80 }).notNull(),
+  minSpent: int("min_spent").notNull(),
+  maxSpent: int("max_spent"),
+  isActive: boolean("is_active").notNull().default(true),
+  updatedAt: datetime("updated_at").notNull(),
+});
+
 export const customers = mysqlTable("customers", {
   id: int("id").primaryKey().autoincrement(),
   fullNameKtp: varchar("full_name_ktp", { length: 160 }).notNull(),
@@ -17,9 +40,13 @@ export const customers = mysqlTable("customers", {
   email: varchar("email", { length: 160 }).notNull(),
   phone: varchar("phone", { length: 20 }).notNull().unique(),
   notes: text("notes"),
-  status: mysqlEnum("status", ["active", "vip", "blacklisted"])
+  status: varchar("status", { length: 40 })
     .notNull()
-    .default("active"),
+    .default("active")
+    .references(() => crmStatuses.code, {
+      onUpdate: "cascade",
+      onDelete: "restrict",
+    }),
   createdAt: datetime("created_at").notNull(),
   updatedAt: datetime("updated_at").notNull(),
 });
@@ -54,6 +81,13 @@ export const promoScopes = mysqlTable("promo_scopes", {
     onDelete: "cascade",
   }),
 });
+
+export const customersRelations = relations(customers, ({ one }) => ({
+  crmStatus: one(crmStatuses, {
+    fields: [customers.status],
+    references: [crmStatuses.code],
+  }),
+}));
 
 export const promosRelations = relations(promos, ({ many }) => ({
   scopes: many(promoScopes),

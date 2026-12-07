@@ -37,6 +37,7 @@ interface PromosWorkspaceProps {
   initialPromos: PromoDto[];
   branches: Array<{ id: number; name: string }>;
   models: Array<{ id: number; name: string; storageSpec: string }>;
+  canWrite?: boolean;
 }
 
 function toLocalInputValue(value: string | Date): string {
@@ -49,6 +50,7 @@ export function PromosWorkspace({
   initialPromos,
   branches,
   models,
+  canWrite = true,
 }: PromosWorkspaceProps) {
   const [promos, setPromos] = useState<PromoDto[]>(initialPromos);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -214,14 +216,16 @@ export function PromosWorkspace({
           <h2 className="text-sm font-semibold">
             Daftar Voucher & Promo ({promos.length})
           </h2>
-          <Button
-            type="button"
-            onPress={openCreate}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Buat Voucher</span>
-          </Button>
+          {canWrite && (
+            <Button
+              type="button"
+              onPress={openCreate}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Buat Voucher</span>
+            </Button>
+          )}
         </div>
 
         <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -268,23 +272,25 @@ export function PromosWorkspace({
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  type="button"
-                  onPress={() => openEdit(promo)}
-                  className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
-                >
-                  Edit
-                </Button>
-                <Button
-                  type="button"
-                  isDisabled={promo.hasHistoricalUsage}
-                  onPress={() => handleDelete(promo.id)}
-                  className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs text-red-600 data-[disabled]:opacity-40 dark:border-zinc-700 dark:text-red-400"
-                >
-                  Hapus
-                </Button>
-              </div>
+              {canWrite && (
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    onPress={() => openEdit(promo)}
+                    className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    isDisabled={promo.hasHistoricalUsage}
+                    onPress={() => handleDelete(promo.id)}
+                    className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs text-red-600 data-[disabled]:opacity-40 dark:border-zinc-700 dark:text-red-400"
+                  >
+                    Hapus
+                  </Button>
+                </div>
+              )}
             </div>
           ))}
           {promos.length === 0 && (

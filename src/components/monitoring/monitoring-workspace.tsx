@@ -45,6 +45,7 @@ export interface MonitoringWorkspaceData {
 
 interface MonitoringWorkspaceProps {
   initialData: MonitoringWorkspaceData;
+  canProcess?: boolean;
 }
 
 const COL_START_CLASS: Record<number, string> = {
@@ -136,7 +137,10 @@ function buildSevenDays(anchorDate: string): Array<{
   return days;
 }
 
-export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
+export function MonitoringWorkspace({
+  initialData,
+  canProcess = true,
+}: MonitoringWorkspaceProps) {
   const [data, setData] = useState<MonitoringWorkspaceData>(initialData);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -486,7 +490,11 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
                       <button
                         key={order.id}
                         type="button"
-                        onClick={() => setSelectedOrderId(order.id)}
+                        onClick={() => {
+                          if (canProcess) {
+                            setSelectedOrderId(order.id);
+                          }
+                        }}
                         className={`${startCls} ${spanCls} cursor-pointer truncate rounded-lg border px-2 py-1.5 text-left text-[11px] font-medium transition-opacity hover:opacity-85 ${tone}`}
                       >
                         {order.bookingCode} · {order.customer.fullNameKtp}
@@ -548,13 +556,22 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
                   s/d {formatDateTimeId(order.endAt)}
                 </p>
               </div>
-              <Button
-                type="button"
-                onPress={() => setSelectedOrderId(order.id)}
-                className="cursor-pointer rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-              >
-                Buka Proses
-              </Button>
+              {canProcess ? (
+                <Button
+                  type="button"
+                  onPress={() => setSelectedOrderId(order.id)}
+                  className="cursor-pointer rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                >
+                  Buka Proses
+                </Button>
+              ) : (
+                <Link
+                  href={`/orders/${order.id}/invoice`}
+                  className="rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  Invoice
+                </Link>
+              )}
             </div>
           ))}
           {data.orders.length === 0 && (

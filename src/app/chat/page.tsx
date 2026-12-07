@@ -1,11 +1,12 @@
 import { asc } from "drizzle-orm";
 import { AppShell } from "@/components/app-shell";
 import { ChatWorkspace } from "@/components/chat/chat-workspace";
+import { AccessDeniedView } from "@/components/ui/access-denied";
 import { db } from "@/db";
 import { waQuickReplies } from "@/db/schema";
-import { requireAdminSession } from "@/lib/auth";
+import { requirePagePermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
-import { getAdminChatFontSize } from "@/services/admin-preference.service";
 import { getWaBotStatus } from "@/services/wa-gateway.service";
 import {
   getWaConversationDetail,
@@ -20,18 +21,30 @@ interface ChatPageProps {
 }
 
 export default async function ChatPage({ searchParams }: ChatPageProps) {
-  const [
-    params,
-    session,
-    initialTheme,
-    botStatus,
-    conversations,
-    labels,
-    quickReplies,
-  ] = await Promise.all([
+  const [params, { user, allowed }] = await Promise.all([
     searchParams,
-    requireAdminSession(),
-    resolveInitialTheme(),
+    requirePagePermission("chat.view"),
+  ]);
+  const initialTheme = await resolveInitialTheme(
+    user.preferences.themePreference
+  );
+
+  if (!allowed) {
+    return (
+      <AppShell
+        title="Live Chat"
+        subtitle="Chat WA, mode AI, & kirim QRIS."
+        adminName={user.displayName}
+        roleName={user.roleName}
+        permissions={user.permissions}
+        initialTheme={initialTheme}
+      >
+        <AccessDeniedView />
+      </AppShell>
+    );
+  }
+
+  const [botStatus, conversations, labels, quickReplies] = await Promise.all([
     getWaBotStatus(),
     listWaConversations(),
     listWaLabels(),
@@ -46,7 +59,6 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
       .orderBy(asc(waQuickReplies.shortcut), asc(waQuickReplies.id)),
   ]);
 
-  const initialChatFontSize = await getAdminChatFontSize(session.userId);
   const requestedId = params.conversationId
     ? Number(params.conversationId)
     : null;
@@ -69,7 +81,9 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
     <AppShell
       title="Live Chat"
       subtitle="Chat WA, mode AI, & kirim QRIS."
-      adminName={session.displayName}
+      adminName={user.displayName}
+      roleName={user.roleName}
+      permissions={user.permissions}
       initialTheme={initialTheme}
       fullViewport
     >
@@ -79,9 +93,10 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
         initialDetail={initialDetail}
         initialLabels={labels}
         initialQuickReplies={quickReplies}
-        initialChatFontSize={initialChatFontSize}
+        initialChatFontSize={user.preferences.chatFontSize}
         initialOpenThread={Boolean(matchedRequested)}
         initialHighlightMessageId={initialHighlightMessageId}
+        canReply={hasPermission(user.permissions, "chat.reply")}
       />
     </AppShell>
   );

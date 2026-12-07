@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import { listAiApiKeySlots } from "@/services/ai-keys.service";
 import {
   generateRentalAiReply,
@@ -8,7 +8,7 @@ import {
 } from "@/services/gemini.service";
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("ai.write");
   if (errorResponse) {
     return errorResponse;
   }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiAnyPermission } from "@/lib/api-auth";
 import { readChatMediaFile } from "@/lib/media-storage";
 
 interface MediaRouteContext {
@@ -7,7 +7,11 @@ interface MediaRouteContext {
 }
 
 export async function GET(request: NextRequest, context: MediaRouteContext) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiAnyPermission([
+    "chat.view",
+    "orders.view",
+    "customers.view",
+  ]);
   if (errorResponse) {
     return errorResponse;
   }

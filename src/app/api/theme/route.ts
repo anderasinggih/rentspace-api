@@ -1,4 +1,8 @@
+import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { adminUsers } from "@/db/schema";
+import { getAdminSession } from "@/lib/auth";
 import { THEME_COOKIE_NAME } from "@/lib/theme";
 
 export async function POST(request: NextRequest) {
@@ -10,6 +14,14 @@ export async function POST(request: NextRequest) {
         { error: "Tema harus bernilai 'dark' atau 'light'." },
         { status: 400 }
       );
+    }
+
+    const session = await getAdminSession();
+    if (session) {
+      await db
+        .update(adminUsers)
+        .set({ themePreference: theme, updatedAt: new Date() })
+        .where(eq(adminUsers.id, session.userId));
     }
 
     const response = NextResponse.json({ ok: true, theme });

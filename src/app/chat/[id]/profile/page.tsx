@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { CustomerProfilePage } from "@/components/shared/customer-profile-page";
-import { requireAdminSession } from "@/lib/auth";
+import { AccessDeniedView } from "@/components/ui/access-denied";
+import { requirePagePermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
-import { getAdminChatFontSize } from "@/services/admin-preference.service";
 import { getCustomerFullProfile } from "@/services/customer-profile.service";
 
 export const dynamic = "force-dynamic";
@@ -15,11 +16,28 @@ interface ChatProfilePageProps {
 export default async function ChatProfilePage({
   params,
 }: ChatProfilePageProps) {
-  const [{ id }, session, initialTheme] = await Promise.all([
+  const [{ id }, { user, allowed }] = await Promise.all([
     params,
-    requireAdminSession(),
-    resolveInitialTheme(),
+    requirePagePermission("chat.view"),
   ]);
+  const initialTheme = await resolveInitialTheme(
+    user.preferences.themePreference
+  );
+
+  if (!allowed) {
+    return (
+      <AppShell
+        title="Profil Kontak"
+        subtitle="Profil kontak WhatsApp, media, & riwayat transaksi."
+        adminName={user.displayName}
+        roleName={user.roleName}
+        permissions={user.permissions}
+        initialTheme={initialTheme}
+      >
+        <AccessDeniedView />
+      </AppShell>
+    );
+  }
 
   const conversationId = Number(id);
   if (!Number.isInteger(conversationId) || conversationId <= 0) {
@@ -33,8 +51,6 @@ export default async function ChatProfilePage({
     notFound();
   }
 
-  const initialChatFontSize = await getAdminChatFontSize(session.userId);
-
   const title =
     profile.customer?.fullNameKtp ??
     profile.conversation?.displayName ??
@@ -44,13 +60,16 @@ export default async function ChatProfilePage({
   return (
     <AppShell
       title={title}
-      subtitle="Profil kontak WhatsApp, media, pesan berbintang, & riwayat transaksi."
-      adminName={session.displayName}
+      subtitle="Profil kontak WhatsApp, level CRM, media, & riwayat transaksi."
+      adminName={user.displayName}
+      roleName={user.roleName}
+      permissions={user.permissions}
       initialTheme={initialTheme}
     >
       <CustomerProfilePage
         initialProfile={profile}
-        initialChatFontSize={initialChatFontSize}
+        canEditCustomer={hasPermission(user.permissions, "customers.write")}
+        canReplyChat={hasPermission(user.permissions, "chat.reply")}
         backHref={`/chat?conversationId=${conversationId}`}
         backLabel="Kembali ke Chat"
       />

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import { listAiApiKeySlots } from "@/services/ai-keys.service";
 import { listKnowledgeDocs } from "@/services/ai-knowledge.service";
 import { getGeminiConfig, listRecentAiLogs } from "@/services/gemini.service";
 
 export async function GET() {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("ai.view");
   if (errorResponse) {
     return errorResponse;
   }

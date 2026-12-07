@@ -3,6 +3,13 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { customers, orders, waConversations, waMessages } from "@/db/schema";
 import { assertPositiveInt } from "@/lib/validation";
+import {
+  resolveCustomerLevel,
+  type CrmStatusItem,
+  type CrmStatusTone,
+  type CustomerLevelProgress,
+} from "@/lib/crm-level";
+import { listCrmLevels, listCrmStatuses } from "./crm-config.service";
 import { listWaLabels, type WaLabelView } from "./whatsapp.service";
 
 export interface CustomerProfileMediaItem {
@@ -58,9 +65,17 @@ export interface CustomerFullProfileView {
     email: string;
     address: string;
     notes: string | null;
-    status: "active" | "vip" | "blacklisted";
+    status: string;
+    statusMeta: {
+      code: string;
+      label: string;
+      colorTone: CrmStatusTone;
+      blocksBooking: boolean;
+    };
     createdAt: string;
   } | null;
+  level: CustomerLevelProgress;
+  availableStatuses: CrmStatusItem[];
   stats: {
     totalOrders: number;
     completedOrders: number;
@@ -95,7 +110,11 @@ export async function getCustomerFullProfile(input: {
   customerId?: number | null;
   conversationId?: number | null;
 }): Promise<CustomerFullProfileView> {
-  const availableLabels = await listWaLabels();
+  const [availableLabels, availableStatuses, levelRules] = await Promise.all([
+    listWaLabels(),
+    listCrmStatuses(false),
+    listCrmLevels(),
+  ]);
 
   let customerRow: typeof customers.$inferSelect | null = null;
   let conversationRow:
@@ -288,6 +307,11 @@ export async function getCustomerFullProfile(input: {
     }
   }
 
+  const matchedStatus = customerRow
+    ? availableStatuses.find((st) => st.code === customerRow.status)
+    : null;
+  const level = resolveCustomerLevel(totalSpent, levelRules);
+
   return {
     customer: customerRow
       ? {
@@ -298,9 +322,17 @@ export async function getCustomerFullProfile(input: {
           address: customerRow.address,
           notes: customerRow.notes,
           status: customerRow.status,
+          statusMeta: {
+            code: customerRow.status,
+            label: matchedStatus?.label ?? customerRow.status,
+            colorTone: (matchedStatus?.colorTone ?? "zinc") as CrmStatusTone,
+            blocksBooking: matchedStatus?.blocksBooking ?? false,
+          },
           createdAt: customerRow.createdAt.toISOString(),
         }
       : null,
+    level,
+    availableStatuses,
     stats: {
       totalOrders: orderRows.length,
       completedOrders,

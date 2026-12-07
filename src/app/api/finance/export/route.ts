@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import { buildFinanceCsv } from "@/services/finance.service";
 
 export async function GET(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("finance.view");
   if (errorResponse) {
     return errorResponse;
   }

@@ -4,6 +4,8 @@ import { db } from "@/db";
 import {
   appSettings,
   branches,
+  crmLevels,
+  crmStatuses,
   customers,
   orders,
   promos,
@@ -13,6 +15,7 @@ import {
   waConversations,
   waLabels,
 } from "@/db/schema";
+import { resolveCustomerLevel } from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import {
   buildPublicInvoicePath,
@@ -236,25 +239,38 @@ export async function buildCustomerLiveOrdersMarkdown(
     ].join("\n");
   }
 
-  const [orderRows, [urlSetting]] = await Promise.all([
-    db.query.orders.findMany({
-      where: eq(orders.customerId, customer.id),
-      with: {
-        status: true,
-        branch: { with: { location: true } },
-        items: { with: { unit: { with: { unitModel: true } } } },
-      },
-      orderBy: [desc(orders.id)],
-      limit: 5,
-    }),
-    db
-      .select({ value: appSettings.value })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, "public_app_url"))
-      .limit(1),
-  ]);
+  const [orderRows, [urlSetting], [crmStatusRow], levelRows] =
+    await Promise.all([
+      db.query.orders.findMany({
+        where: eq(orders.customerId, customer.id),
+        with: {
+          status: true,
+          branch: { with: { location: true } },
+          items: { with: { unit: { with: { unitModel: true } } } },
+        },
+        orderBy: [desc(orders.id)],
+        limit: 20,
+      }),
+      db
+        .select({ value: appSettings.value })
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, "public_app_url"))
+        .limit(1),
+      db
+        .select({ label: crmStatuses.label })
+        .from(crmStatuses)
+        .where(eq(crmStatuses.code, customer.status))
+        .limit(1),
+      db.select().from(crmLevels).orderBy(asc(crmLevels.levelNumber)),
+    ]);
 
-  const firstName = extractFirstName(customer.fullNameKtp) ?? customer.fullNameKtp;
+  const totalSpent = orderRows.reduce(
+    (sum, ord) => (ord.status.code !== "cancel" ? sum + ord.paidAmount : sum),
+    0
+  );
+  const customerLevel = resolveCustomerLevel(totalSpent, levelRows);
+  const firstName =
+    extractFirstName(customer.fullNameKtp) ?? customer.fullNameKtp;
   const profileLines = [
     "### Profil Penyewa (CRM)",
     `- Panggilan (nama depan): kak ${firstName}`,
@@ -262,6 +278,8 @@ export async function buildCustomerLiveOrdersMarkdown(
     `- No HP Terdaftar: ${customer.phone}`,
     `- Email: ${customer.email}`,
     `- Alamat: ${customer.address}`,
+    `- Status CRM: ${crmStatusRow?.label ?? customer.status}`,
+    `- Peringkat Level: ${customerLevel.levelName} (Total bayar: ${formatRupiah(totalSpent)})`,
     "",
     "### Daftar Pesanan Milik Nomor Ini",
   ];

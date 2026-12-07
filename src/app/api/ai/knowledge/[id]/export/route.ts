@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import { exportKnowledgeMarkdown } from "@/services/ai-knowledge.service";
 
 interface ExportRouteContext {
@@ -10,7 +10,7 @@ export async function GET(
   _request: NextRequest,
   context: ExportRouteContext
 ) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("ai.view");
   if (errorResponse) {
     return errorResponse;
   }

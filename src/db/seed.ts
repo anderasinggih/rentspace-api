@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
+import {
+  buildDefaultProgressiveCrmLevels,
+  DEFAULT_CRM_STATUSES,
+} from "../lib/crm-level";
+import { DEFAULT_ROLE_TEMPLATES } from "../lib/rbac";
 import * as schema from "./schema";
 
 async function runSeed() {
@@ -733,6 +738,84 @@ async function runSeed() {
           updatedAt: now,
         },
       });
+  }
+
+  for (const roleTemplate of DEFAULT_ROLE_TEMPLATES) {
+    await db
+      .insert(schema.roles)
+      .values({
+        code: roleTemplate.code,
+        name: roleTemplate.name,
+        description: roleTemplate.description,
+        isSystem: roleTemplate.isSystem,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onDuplicateKeyUpdate({
+        set: {
+          updatedAt: now,
+        },
+      });
+
+    const [roleRow] = await db
+      .select({ id: schema.roles.id })
+      .from(schema.roles)
+      .where(eq(schema.roles.code, roleTemplate.code))
+      .limit(1);
+
+    if (roleRow) {
+      for (const permKey of roleTemplate.permissions) {
+        await db
+          .insert(schema.rolePermissions)
+          .values({
+            roleId: roleRow.id,
+            permissionKey: permKey,
+          })
+          .onDuplicateKeyUpdate({
+            set: { permissionKey: permKey },
+          });
+      }
+    }
+  }
+
+  for (const statusItem of DEFAULT_CRM_STATUSES) {
+    await db
+      .insert(schema.crmStatuses)
+      .values({
+        code: statusItem.code,
+        label: statusItem.label,
+        colorTone: statusItem.colorTone,
+        blocksBooking: statusItem.blocksBooking,
+        isDefault: statusItem.isDefault,
+        sortOrder: statusItem.sortOrder,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onDuplicateKeyUpdate({
+        set: {
+          updatedAt: now,
+        },
+      });
+  }
+
+  const existingLevels = await db
+    .select({ id: schema.crmLevels.id })
+    .from(schema.crmLevels)
+    .limit(1);
+
+  if (existingLevels.length === 0) {
+    const defaultLevels = buildDefaultProgressiveCrmLevels(100);
+    await db.insert(schema.crmLevels).values(
+      defaultLevels.map((lvl) => ({
+        levelNumber: lvl.levelNumber,
+        name: lvl.name,
+        minSpent: lvl.minSpent,
+        maxSpent: lvl.maxSpent,
+        isActive: lvl.isActive,
+        updatedAt: now,
+      }))
+    );
   }
 
   await connection.end();

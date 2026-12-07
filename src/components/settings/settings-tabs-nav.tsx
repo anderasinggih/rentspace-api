@@ -2,24 +2,71 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { PermissionKey } from "@/lib/rbac";
 
-const SETTINGS_TABS = [
-  { href: "/settings/general", label: "Profil" },
-  { href: "/settings/rental", label: "Aturan Sewa" },
-  { href: "/settings/payments", label: "Pembayaran" },
-  { href: "/settings/reminders", label: "Pengingat" },
-  { href: "/settings/ai", label: "AI & Tema" },
-] as const;
+interface SettingsTabsNavProps {
+  permissions?: PermissionKey[];
+}
 
-export function SettingsTabsNav() {
+const SETTINGS_TABS: Array<{
+  href: string;
+  label: string;
+  anyOf?: PermissionKey[];
+}> = [
+  { href: "/settings/preferences", label: "Preferensi Saya" },
+  {
+    href: "/settings/general",
+    label: "Profil Usaha",
+    anyOf: ["settings.view"],
+  },
+  {
+    href: "/settings/rental",
+    label: "Aturan Sewa",
+    anyOf: ["settings.view"],
+  },
+  {
+    href: "/settings/payments",
+    label: "Pembayaran",
+    anyOf: ["settings.view"],
+  },
+  {
+    href: "/settings/reminders",
+    label: "Pengingat",
+    anyOf: ["settings.view"],
+  },
+  {
+    href: "/settings/crm",
+    label: "CRM & Level",
+    anyOf: ["settings.view"],
+  },
+  {
+    href: "/settings/ai",
+    label: "AI & Tema",
+    anyOf: ["settings.view"],
+  },
+  {
+    href: "/settings/access",
+    label: "Role & Akun",
+    anyOf: ["roles.manage", "users.manage"],
+  },
+];
+
+export function SettingsTabsNav({ permissions }: SettingsTabsNavProps) {
   const pathname = usePathname();
+
+  const visibleTabs = SETTINGS_TABS.filter((tab) => {
+    if (!tab.anyOf || !permissions) {
+      return true;
+    }
+    return tab.anyOf.some((perm) => permissions.includes(perm));
+  });
 
   return (
     <nav
       aria-label="Kategori pengaturan"
       className="mb-4 flex w-full gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:inline-flex sm:w-auto"
     >
-      {SETTINGS_TABS.map((tab) => {
+      {visibleTabs.map((tab) => {
         const active = pathname === tab.href;
         return (
           <Link

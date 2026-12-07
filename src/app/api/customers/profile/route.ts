@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiAnyPermission } from "@/lib/api-auth";
 import { getCustomerFullProfile } from "@/services/customer-profile.service";
 
 export async function GET(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiAnyPermission([
+    "customers.view",
+    "chat.view",
+  ]);
   if (errorResponse) {
     return errorResponse;
   }

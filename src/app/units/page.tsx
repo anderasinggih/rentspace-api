@@ -1,23 +1,42 @@
 import { AppShell } from "@/components/app-shell";
+import { AccessDeniedView } from "@/components/ui/access-denied";
 import { UnitsWorkspace } from "@/components/units/units-workspace";
-import { requireAdminSession } from "@/lib/auth";
+import { requirePagePermission } from "@/lib/auth";
 import { getUnitsOverviewData } from "@/lib/inventory";
 import { resolveInitialTheme } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
 export default async function UnitsPage() {
-  const [session, initialTheme, initialData] = await Promise.all([
-    requireAdminSession(),
-    resolveInitialTheme(),
-    getUnitsOverviewData(),
-  ]);
+  const { user, allowed } = await requirePagePermission("units.view");
+  const initialTheme = await resolveInitialTheme(
+    user.preferences.themePreference
+  );
+
+  if (!allowed) {
+    return (
+      <AppShell
+        title="Unit & Cabang"
+        subtitle="Stok unit, model, tarif, dan cabang."
+        adminName={user.displayName}
+        roleName={user.roleName}
+        permissions={user.permissions}
+        initialTheme={initialTheme}
+      >
+        <AccessDeniedView />
+      </AppShell>
+    );
+  }
+
+  const initialData = await getUnitsOverviewData();
 
   return (
     <AppShell
       title="Unit & Cabang"
       subtitle="Stok unit, model, tarif, dan cabang."
-      adminName={session.displayName}
+      adminName={user.displayName}
+      roleName={user.roleName}
+      permissions={user.permissions}
       initialTheme={initialTheme}
     >
       <UnitsWorkspace initialData={initialData} />

@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { waQuickReplies } from "@/db/schema";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 
 export interface WaQuickReplyDto {
@@ -41,7 +41,7 @@ async function listQuickReplies(): Promise<WaQuickReplyDto[]> {
 }
 
 export async function GET() {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("chat.view");
   if (errorResponse) {
     return errorResponse;
   }
@@ -50,7 +50,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("chat.reply");
   if (errorResponse) {
     return errorResponse;
   }
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("chat.reply");
   if (errorResponse) {
     return errorResponse;
   }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import { syncConversationAvatar } from "@/services/whatsapp.service";
 
 interface AvatarRouteContext {
@@ -10,7 +10,7 @@ export async function POST(
   _request: NextRequest,
   context: AvatarRouteContext
 ) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("chat.reply");
   if (errorResponse) {
     return errorResponse;
   }

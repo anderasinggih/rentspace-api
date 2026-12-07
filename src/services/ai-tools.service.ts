@@ -4,6 +4,7 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   branches,
+  crmStatuses,
   customers,
   orders,
   promos,
@@ -641,11 +642,19 @@ export async function executeRentalAiTool(input: {
       if (!customer) {
         throw new Error("Gagal menyimpan data penyewa.");
       }
-      if (customer.status === "blacklisted") {
+      const [statusRow] = await db
+        .select({
+          label: crmStatuses.label,
+          blocksBooking: crmStatuses.blocksBooking,
+        })
+        .from(crmStatuses)
+        .where(eq(crmStatuses.code, customer.status))
+        .limit(1);
+
+      if (statusRow?.blocksBooking) {
         return {
           ok: false,
-          error:
-            "Akun penyewa sedang dibatasi (blacklist). Silakan hubungi Admin secara langsung.",
+          error: `Akun penyewa berstatus ${statusRow.label} sehingga dibatasi untuk booking otomatis. Silakan hubungi Admin secara langsung.`,
         };
       }
 

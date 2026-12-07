@@ -3,6 +3,8 @@ import { asc, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   branches,
+  crmLevels,
+  crmStatuses,
   customers,
   orders,
   promoUsages,
@@ -10,30 +12,41 @@ import {
   unitModels,
   waConversations,
 } from "@/db/schema";
+import {
+  resolveCustomerLevel,
+  type CrmStatusTone,
+} from "./crm-level";
 
 export async function getCustomersOverviewData() {
-  const [customerRows, orderRows, conversationRows] = await Promise.all([
-    db.select().from(customers).orderBy(desc(customers.id)),
-    db.query.orders.findMany({
-      with: {
-        status: true,
-        branch: true,
-        items: {
-          with: {
-            unit: { with: { unitModel: true } },
+  const [customerRows, orderRows, conversationRows, statusRows, levelRows] =
+    await Promise.all([
+      db.select().from(customers).orderBy(desc(customers.id)),
+      db.query.orders.findMany({
+        with: {
+          status: true,
+          branch: true,
+          items: {
+            with: {
+              unit: { with: { unitModel: true } },
+            },
           },
         },
-      },
-      orderBy: [desc(orders.id)],
-    }),
-    db.query.waConversations.findMany({
-      with: {
-        labels: { with: { label: true } },
-      },
-      orderBy: [desc(waConversations.lastMessageAt)],
-    }),
-  ]);
+        orderBy: [desc(orders.id)],
+      }),
+      db.query.waConversations.findMany({
+        with: {
+          labels: { with: { label: true } },
+        },
+        orderBy: [desc(waConversations.lastMessageAt)],
+      }),
+      db
+        .select()
+        .from(crmStatuses)
+        .orderBy(asc(crmStatuses.sortOrder), asc(crmStatuses.id)),
+      db.select().from(crmLevels).orderBy(asc(crmLevels.levelNumber)),
+    ]);
 
+  const statusByCode = new Map(statusRows.map((row) => [row.code, row]));
   const convByCustomerId = new Map<number, (typeof conversationRows)[number]>();
   const convByPhone = new Map<string, (typeof conversationRows)[number]>();
   for (const conv of conversationRows) {
@@ -80,7 +93,11 @@ export async function getCustomersOverviewData() {
 
     const latest = custOrders[0] ?? null;
     const conv =
-      convByCustomerId.get(customer.id) ?? convByPhone.get(customer.phone) ?? null;
+      convByCustomerId.get(customer.id) ??
+      convByPhone.get(customer.phone) ??
+      null;
+    const matchedStatus = statusByCode.get(customer.status);
+    const level = resolveCustomerLevel(totalSpent, levelRows);
 
     return {
       id: customer.id,
@@ -90,6 +107,13 @@ export async function getCustomersOverviewData() {
       phone: customer.phone,
       notes: customer.notes,
       status: customer.status,
+      statusMeta: {
+        code: customer.status,
+        label: matchedStatus?.label ?? customer.status,
+        colorTone: (matchedStatus?.colorTone ?? "zinc") as CrmStatusTone,
+        blocksBooking: matchedStatus?.blocksBooking ?? false,
+      },
+      level,
       createdAt: customer.createdAt.toISOString(),
       orderCount: custOrders.length,
       completedCount,
@@ -148,7 +172,10 @@ export async function getPromosOverviewData() {
       .from(promoUsages)
       .groupBy(promoUsages.promoId),
     db.select().from(branches).orderBy(asc(branches.id)),
-    db.select().from(unitModels).orderBy(asc(unitModels.brand), asc(unitModels.name)),
+    db
+      .select()
+      .from(unitModels)
+      .orderBy(asc(unitModels.brand), asc(unitModels.name)),
   ]);
 
   const usageMap = new Map(
@@ -166,7 +193,8 @@ export async function getPromosOverviewData() {
       ...promo,
       totalDiscountGiven: usageMap.get(promo.id)?.totalDiscountGiven ?? 0,
       hasHistoricalUsage:
-        promo.usageCount > 0 || (usageMap.get(promo.id)?.usageRowsCount ?? 0) > 0,
+        promo.usageCount > 0 ||
+        (usageMap.get(promo.id)?.usageRowsCount ?? 0) > 0,
     })),
     branches: branchRows,
     models: modelRows,

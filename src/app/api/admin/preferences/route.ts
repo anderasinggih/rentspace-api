@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiAdmin } from "@/lib/api-auth";
+import { THEME_COOKIE_NAME } from "@/lib/theme";
 import {
-  assertChatFontSize,
-  getAdminChatFontSize,
-  updateAdminChatFontSize,
+  getAdminUserPreferences,
+  updateAdminUserPreferences,
 } from "@/services/admin-preference.service";
 
 export async function GET() {
@@ -13,8 +13,8 @@ export async function GET() {
   }
 
   try {
-    const chatFontSize = await getAdminChatFontSize(session.userId);
-    return NextResponse.json({ chatFontSize });
+    const preferences = await getAdminUserPreferences(session.userId);
+    return NextResponse.json({ preferences });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Gagal memuat preferensi akun.";
@@ -29,10 +29,33 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as { chatFontSize?: unknown };
-    const size = assertChatFontSize(body.chatFontSize);
-    const saved = await updateAdminChatFontSize(session.userId, size);
-    return NextResponse.json({ ok: true, chatFontSize: saved });
+    const body = (await request.json()) as Record<string, unknown>;
+    const preferences = await updateAdminUserPreferences(session.userId, {
+      chatFontSize: body.chatFontSize,
+      themePreference: body.themePreference,
+      defaultDashboardTimeframe: body.defaultDashboardTimeframe,
+      defaultBranchId: body.defaultBranchId,
+      defaultLandingPath: body.defaultLandingPath,
+      tableDensity: body.tableDensity,
+    });
+
+    const response = NextResponse.json({ ok: true, preferences });
+    if (
+      preferences.themePreference === "dark" ||
+      preferences.themePreference === "light"
+    ) {
+      response.cookies.set(THEME_COOKIE_NAME, preferences.themePreference, {
+        httpOnly: false,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+      });
+    } else if (body.themePreference === "system") {
+      response.cookies.delete(THEME_COOKIE_NAME);
+    }
+
+    return response;
   } catch (error) {
     const message =
       error instanceof Error

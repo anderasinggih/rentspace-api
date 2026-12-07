@@ -1,26 +1,52 @@
 import { AppShell } from "@/components/app-shell";
 import { FinanceWorkspace } from "@/components/finance/finance-workspace";
-import { requireAdminSession } from "@/lib/auth";
+import { AccessDeniedView } from "@/components/ui/access-denied";
+import { requirePagePermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
 import { getFinanceOverviewData } from "@/services/finance.service";
 
 export const dynamic = "force-dynamic";
 
 export default async function FinancePage() {
-  const [session, initialTheme, initialData] = await Promise.all([
-    requireAdminSession(),
-    resolveInitialTheme(),
-    getFinanceOverviewData(),
-  ]);
+  const { user, allowed } = await requirePagePermission("finance.view");
+  const initialTheme = await resolveInitialTheme(
+    user.preferences.themePreference
+  );
+
+  if (!allowed) {
+    return (
+      <AppShell
+        title="Keuangan"
+        subtitle="Buku kas cabang & ekspor CSV."
+        adminName={user.displayName}
+        roleName={user.roleName}
+        permissions={user.permissions}
+        initialTheme={initialTheme}
+      >
+        <AccessDeniedView />
+      </AppShell>
+    );
+  }
+
+  const initialData = await getFinanceOverviewData({
+    branchId: user.preferences.defaultBranchId ?? undefined,
+  });
 
   return (
     <AppShell
       title="Keuangan"
       subtitle="Buku kas cabang & ekspor CSV."
-      adminName={session.displayName}
+      adminName={user.displayName}
+      roleName={user.roleName}
+      permissions={user.permissions}
       initialTheme={initialTheme}
     >
-      <FinanceWorkspace initialData={initialData} />
+      <FinanceWorkspace
+        initialData={initialData}
+        canWrite={hasPermission(user.permissions, "finance.write")}
+        canExport={hasPermission(user.permissions, "finance.view")}
+      />
     </AppShell>
   );
 }

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { customers, waConversations } from "@/db/schema";
-import { getMysqlErrorMessage, requireApiAdmin } from "@/lib/api-auth";
+import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import { getCustomersOverviewData } from "@/lib/crm";
 import {
   assertNonEmpty,
@@ -10,8 +10,10 @@ import {
   assertPositiveInt,
   assertValidEmail,
 } from "@/lib/validation";
-
-const VALID_STATUSES = new Set(["active", "vip", "blacklisted"]);
+import {
+  assertValidCrmStatusCode,
+  getDefaultCrmStatusCode,
+} from "@/services/crm-config.service";
 
 function parseOptionalText(value: unknown): string | null {
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -21,7 +23,7 @@ function parseOptionalText(value: unknown): string | null {
 }
 
 export async function GET() {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("customers.view");
   if (errorResponse) {
     return errorResponse;
   }
@@ -30,28 +32,24 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("customers.write");
   if (errorResponse) {
     return errorResponse;
   }
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const fullNameKtp = assertNonEmpty(body.fullNameKtp, "Nama lengkap sesuai KTP");
+    const fullNameKtp = assertNonEmpty(
+      body.fullNameKtp,
+      "Nama lengkap sesuai KTP"
+    );
     const address = assertNonEmpty(body.address, "Alamat lengkap");
     const email = assertValidEmail(body.email, "Email");
     const phone = assertPhone08(body.phone, "Nomor telepon");
-    const status = assertNonEmpty(body.status ?? "active", "Status penyewa") as
-      | "active"
-      | "vip"
-      | "blacklisted";
-
-    if (!VALID_STATUSES.has(status)) {
-      return NextResponse.json(
-        { error: "Status penyewa tidak valid." },
-        { status: 400 }
-      );
-    }
+    const status =
+      typeof body.status === "string" && body.status.trim().length > 0
+        ? await assertValidCrmStatusCode(body.status)
+        : await getDefaultCrmStatusCode();
 
     const now = new Date();
     const [inserted] = await db
@@ -86,7 +84,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("customers.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -94,21 +92,14 @@ export async function PATCH(request: NextRequest) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const id = assertPositiveInt(body.id, "ID penyewa");
-    const fullNameKtp = assertNonEmpty(body.fullNameKtp, "Nama lengkap sesuai KTP");
+    const fullNameKtp = assertNonEmpty(
+      body.fullNameKtp,
+      "Nama lengkap sesuai KTP"
+    );
     const address = assertNonEmpty(body.address, "Alamat lengkap");
     const email = assertValidEmail(body.email, "Email");
     const phone = assertPhone08(body.phone, "Nomor telepon");
-    const status = assertNonEmpty(body.status, "Status penyewa") as
-      | "active"
-      | "vip"
-      | "blacklisted";
-
-    if (!VALID_STATUSES.has(status)) {
-      return NextResponse.json(
-        { error: "Status penyewa tidak valid." },
-        { status: 400 }
-      );
-    }
+    const status = await assertValidCrmStatusCode(body.status);
 
     await db
       .update(customers)
@@ -133,13 +124,16 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("customers.write");
   if (errorResponse) {
     return errorResponse;
   }
 
   try {
-    const id = assertPositiveInt(request.nextUrl.searchParams.get("id"), "ID penyewa");
+    const id = assertPositiveInt(
+      request.nextUrl.searchParams.get("id"),
+      "ID penyewa"
+    );
     await db.delete(customers).where(eq(customers.id, id));
     return NextResponse.json({ ok: true });
   } catch (error) {

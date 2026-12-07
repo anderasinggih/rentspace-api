@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { adminUsers } from "@/db/schema";
 import { setAdminSessionCookie } from "@/lib/auth";
 import { verifyPassword } from "@/lib/crypto";
+import { resolveAllowedLandingPath } from "@/lib/rbac";
 import { assertNonEmpty } from "@/lib/validation";
 
 export async function POST(request: NextRequest) {
@@ -12,16 +13,28 @@ export async function POST(request: NextRequest) {
     const username = assertNonEmpty(body.username, "Username").toLowerCase();
     const password = assertNonEmpty(body.password, "Kata sandi");
 
-    const [user] = await db
-      .select()
-      .from(adminUsers)
-      .where(eq(adminUsers.username, username))
-      .limit(1);
+    const user = await db.query.adminUsers.findFirst({
+      where: eq(adminUsers.username, username),
+      with: {
+        role: {
+          with: {
+            permissions: true,
+          },
+        },
+      },
+    });
 
     if (!user) {
       return NextResponse.json(
         { error: "Username atau kata sandi salah." },
         { status: 401 }
+      );
+    }
+
+    if (!user.isActive) {
+      return NextResponse.json(
+        { error: "Akun Anda sedang dinonaktifkan oleh Admin." },
+        { status: 403 }
       );
     }
 
@@ -39,7 +52,15 @@ export async function POST(request: NextRequest) {
       displayName: user.displayName,
     });
 
-    return NextResponse.json({ ok: true });
+    const permissions = (user.role?.permissions ?? []).map(
+      (item) => item.permissionKey
+    );
+    const redirectTo = resolveAllowedLandingPath(
+      user.defaultLandingPath,
+      permissions
+    );
+
+    return NextResponse.json({ ok: true, redirectTo });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Gagal login.";
     return NextResponse.json({ error: message }, { status: 400 });

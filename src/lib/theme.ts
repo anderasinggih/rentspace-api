@@ -7,7 +7,13 @@ import { appSettings } from "@/db/schema";
 export type ThemeMode = "dark" | "light";
 export const THEME_COOKIE_NAME = "rp_theme";
 
-export async function resolveInitialTheme(): Promise<ThemeMode> {
+export async function resolveInitialTheme(
+  userThemePreference?: "system" | "dark" | "light"
+): Promise<ThemeMode> {
+  if (userThemePreference === "dark" || userThemePreference === "light") {
+    return userThemePreference;
+  }
+
   const cookieStore = await cookies();
   const fromCookie = cookieStore.get(THEME_COOKIE_NAME)?.value;
   if (fromCookie === "dark" || fromCookie === "light") {

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth";
+import { getAuthenticatedUserContext } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import { processDueReminders } from "@/services/reminder.service";
 
 function isValidCronBearer(authHeader: string | null): boolean {
@@ -30,23 +31,36 @@ function isValidBotSecret(secretHeader: string | null): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-async function authorizeCronOrAdmin(request: NextRequest): Promise<boolean> {
+async function authorizeCronOrAdmin(
+  request: NextRequest
+): Promise<"allowed" | "unauthorized" | "forbidden"> {
   if (isValidCronBearer(request.headers.get("authorization"))) {
-    return true;
+    return "allowed";
   }
   if (isValidBotSecret(request.headers.get("x-bot-secret"))) {
-    return true;
+    return "allowed";
   }
-  const session = await getAdminSession();
-  return Boolean(session);
+  const user = await getAuthenticatedUserContext();
+  if (!user) {
+    return "unauthorized";
+  }
+  return hasPermission(user.permissions, "settings.write")
+    ? "allowed"
+    : "forbidden";
 }
 
 export async function POST(request: NextRequest) {
-  const allowed = await authorizeCronOrAdmin(request);
-  if (!allowed) {
+  const authResult = await authorizeCronOrAdmin(request);
+  if (authResult === "unauthorized") {
     return NextResponse.json(
-      { error: "Token cron atau sesi admin tidak valid." },
+      { error: "Token cron atau sesi pengguna tidak valid." },
       { status: 401 }
+    );
+  }
+  if (authResult === "forbidden") {
+    return NextResponse.json(
+      { error: "Anda tidak memiliki izin menjalankan cron pengingat." },
+      { status: 403 }
     );
   }
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import {
   listSettingsWithCatalog,
   SETTING_CATALOG,
@@ -62,12 +62,9 @@ async function saveOneSetting(
 }
 
 export async function GET() {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Sesi admin tidak valid." },
-      { status: 401 }
-    );
+  const { errorResponse } = await requireApiPermission("settings.view");
+  if (errorResponse) {
+    return errorResponse;
   }
   const items = await listSettingsWithCatalog();
   return NextResponse.json({ items });
@@ -79,12 +76,9 @@ const OPTIONAL_SETTING_KEYS = new Set([
 ]);
 
 export async function PUT(request: NextRequest) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Sesi admin tidak valid." },
-      { status: 401 }
-    );
+  const { errorResponse } = await requireApiPermission("settings.write");
+  if (errorResponse) {
+    return errorResponse;
   }
 
   try {

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { adminUsers } from "@/db/schema";
@@ -53,8 +53,26 @@ export async function PATCH(request: NextRequest) {
 
     if (!existing) {
       return NextResponse.json(
-        { error: "Akun admin tidak ditemukan." },
+        { error: "Akun tidak ditemukan." },
         { status: 404 }
+      );
+    }
+
+    const [duplicateUser] = await db
+      .select({ id: adminUsers.id })
+      .from(adminUsers)
+      .where(
+        and(
+          eq(adminUsers.username, nextUsername),
+          ne(adminUsers.id, existing.id)
+        )
+      )
+      .limit(1);
+
+    if (duplicateUser) {
+      return NextResponse.json(
+        { error: `Username "${nextUsername}" sudah digunakan akun lain.` },
+        { status: 409 }
       );
     }
 

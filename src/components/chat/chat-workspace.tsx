@@ -79,6 +79,7 @@ interface ChatWorkspaceProps {
   initialChatFontSize: ChatFontSize;
   initialOpenThread?: boolean;
   initialHighlightMessageId?: number | null;
+  canReply?: boolean;
 }
 
 const CHAT_FONT_SIZE_OPTIONS: Array<{
@@ -201,6 +202,7 @@ export function ChatWorkspace({
   initialChatFontSize,
   initialOpenThread = false,
   initialHighlightMessageId = null,
+  canReply = true,
 }: ChatWorkspaceProps) {
   const router = useRouter();
   const [botStatus, setBotStatus] = useState(initialBotStatus);
@@ -1555,6 +1557,7 @@ export function ChatWorkspace({
                 )}
               </div>
 
+              {canReply ? (
               <form
                 onSubmit={handleSendMessage}
                 className="rp-safe-chat-composer pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pt-2 sm:px-5"
@@ -1834,6 +1837,13 @@ export function ChatWorkspace({
                   </div>
                 )}
               </form>
+              ) : (
+                <div className="rp-safe-chat-composer absolute inset-x-0 bottom-0 z-20 px-3.5 pt-2 sm:px-5">
+                  <div className="rp-chrome-glass rounded-full border border-zinc-200/80 px-4 py-2.5 text-center text-xs text-zinc-500 shadow-md dark:border-zinc-700/70 dark:text-zinc-400">
+                    Mode hanya baca — peran Anda tidak memiliki izin membalas chat.
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center text-xs text-zinc-500 dark:text-zinc-400">

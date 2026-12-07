@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMysqlErrorMessage, requireApiAdmin } from "@/lib/api-auth";
+import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import {
   createOrder,
@@ -35,7 +35,7 @@ function parseNonNegativeInt(value: unknown, label: string): number {
 }
 
 export async function GET() {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("orders.view");
   if (errorResponse) {
     return errorResponse;
   }
@@ -45,7 +45,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const { session, errorResponse } = await requireApiAdmin();
+  const { session, errorResponse } = await requireApiPermission("orders.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { session, errorResponse } = await requireApiAdmin();
+  const { session, errorResponse } = await requireApiPermission("orders.write");
   if (errorResponse) {
     return errorResponse;
   }

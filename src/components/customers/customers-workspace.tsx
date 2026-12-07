@@ -14,6 +14,12 @@ import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
 import { CustomerAvatar } from "@/components/shared/customer-avatar";
 import { FormSheet } from "@/components/ui/form-sheet";
+import {
+  CRM_STATUS_TONE_BADGE,
+  type CrmStatusItem,
+  type CrmStatusTone,
+  type CustomerLevelProgress,
+} from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { WaLabelView } from "@/services/whatsapp.service";
 
@@ -24,7 +30,14 @@ export interface CustomerRowDto {
   email: string;
   phone: string;
   notes: string | null;
-  status: "active" | "vip" | "blacklisted";
+  status: string;
+  statusMeta: {
+    code: string;
+    label: string;
+    colorTone: CrmStatusTone;
+    blocksBooking: boolean;
+  };
+  level: CustomerLevelProgress;
   createdAt: string;
   orderCount: number;
   completedCount: number;
@@ -52,30 +65,25 @@ export interface CustomerRowDto {
 interface CustomersWorkspaceProps {
   initialCustomers: CustomerRowDto[];
   initialLabels: WaLabelView[];
+  initialStatuses: CrmStatusItem[];
+  canWrite: boolean;
 }
-
-const STATUS_LABELS: Record<CustomerRowDto["status"], string> = {
-  active: "Aktif",
-  vip: "VIP",
-  blacklisted: "Blacklist",
-};
-
-const STATUS_BADGE_CLASS: Record<CustomerRowDto["status"], string> = {
-  active:
-    "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-  vip: "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
-  blacklisted:
-    "bg-red-500/12 text-red-700 dark:bg-red-500/15 dark:text-red-400",
-};
 
 export function CustomersWorkspace({
   initialCustomers,
   initialLabels,
+  initialStatuses,
+  canWrite,
 }: CustomersWorkspaceProps) {
+  const defaultStatusCode =
+    initialStatuses.find((st) => st.isDefault)?.code ??
+    initialStatuses[0]?.code ??
+    "active";
   const router = useRouter();
   const [items, setItems] = useState<CustomerRowDto[]>(initialCustomers);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [levelFilter, setLevelFilter] = useState<string>("all");
   const [labelFilter, setLabelFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("latest");
 
@@ -86,20 +94,26 @@ export function CustomersWorkspace({
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
-  const [status, setStatus] = useState<CustomerRowDto["status"]>("active");
+  const [status, setStatus] = useState<string>(defaultStatusCode);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{
     type: "ok" | "error";
     text: string;
   } | null>(null);
 
-  const totalVip = items.filter((item) => item.status === "vip").length;
+  const totalVip = items.filter((item) => item.level.levelNumber !== null).length;
   const totalRevenue = items.reduce((sum, item) => sum + item.totalSpent, 0);
   const totalUnpaid = items.reduce((sum, item) => sum + item.unpaidAmount, 0);
 
   const filtered = items
     .filter((item) => {
       if (statusFilter !== "all" && item.status !== statusFilter) {
+        return false;
+      }
+      if (levelFilter === "leveled" && item.level.levelNumber === null) {
+        return false;
+      }
+      if (levelFilter === "unleveled" && item.level.levelNumber !== null) {
         return false;
       }
       if (labelFilter !== "all") {
@@ -117,6 +131,8 @@ export function CustomersWorkspace({
         item.phone.includes(q) ||
         item.email.toLowerCase().includes(q) ||
         item.address.toLowerCase().includes(q) ||
+        item.level.levelName.toLowerCase().includes(q) ||
+        item.statusMeta.label.toLowerCase().includes(q) ||
         (item.notes ?? "").toLowerCase().includes(q) ||
         (item.chatNotes ?? "").toLowerCase().includes(q) ||
         (item.lastOrder?.bookingCode ?? "").toLowerCase().includes(q) ||
@@ -125,6 +141,10 @@ export function CustomersWorkspace({
       );
     })
     .sort((a, b) => {
+      if (sortBy === "level") {
+        const lvDiff = (b.level.levelNumber ?? 0) - (a.level.levelNumber ?? 0);
+        return lvDiff !== 0 ? lvDiff : b.totalSpent - a.totalSpent;
+      }
       if (sortBy === "spent") {
         return b.totalSpent - a.totalSpent;
       }
@@ -144,7 +164,7 @@ export function CustomersWorkspace({
     setEmail("");
     setAddress("");
     setNotes("");
-    setStatus("active");
+    setStatus(defaultStatusCode);
     setSheetOpen(true);
   }
 
@@ -293,9 +313,21 @@ export function CustomersWorkspace({
               className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:flex-none"
             >
               <option value="all">Semua Status ({items.length})</option>
-              <option value="active">Aktif</option>
-              <option value="vip">VIP</option>
-              <option value="blacklisted">Blacklist</option>
+              {initialStatuses.map((st) => (
+                <option key={st.code} value={st.code}>
+                  {st.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={levelFilter}
+              onChange={(event) => setLevelFilter(event.target.value)}
+              className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:flex-none"
+            >
+              <option value="all">Semua Level</option>
+              <option value="leveled">Sudah Berlevel ({totalVip})</option>
+              <option value="unleveled">Belum Berlevel</option>
             </select>
 
             {initialLabels.length > 0 && (
@@ -319,20 +351,23 @@ export function CustomersWorkspace({
               className="min-w-0 flex-1 rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black sm:flex-none"
             >
               <option value="latest">Urut: Terbaru</option>
+              <option value="level">Urut: Level Tertinggi</option>
               <option value="spent">Urut: Belanja Tertinggi</option>
               <option value="orders">Urut: Transaksi Terbanyak</option>
               <option value="name">Urut: Nama A-Z</option>
             </select>
           </div>
 
-          <Button
-            type="button"
-            onPress={openCreate}
-            className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff] sm:w-auto"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Tambah Penyewa</span>
-          </Button>
+          {canWrite && (
+            <Button
+              type="button"
+              onPress={openCreate}
+              className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff] sm:w-auto"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Tambah Penyewa</span>
+            </Button>
+          )}
         </div>
 
         <div className="divide-y divide-zinc-200 dark:divide-zinc-800 md:hidden">
@@ -350,18 +385,23 @@ export function CustomersWorkspace({
                     size="sm"
                   />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {customer.isPinned && (
                         <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
                       )}
                       <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
                         {customer.fullNameKtp}
                       </p>
-                      {customer.status !== "active" && (
+                      {customer.level.levelNumber !== null && (
+                        <span className="shrink-0 font-mono text-[10px] font-semibold text-[#007aff] dark:text-[#0a84ff]">
+                          Lv.{customer.level.levelNumber}
+                        </span>
+                      )}
+                      {customer.status !== defaultStatusCode && (
                         <span
-                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_BADGE_CLASS[customer.status]}`}
+                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${CRM_STATUS_TONE_BADGE[customer.statusMeta.colorTone]}`}
                         >
-                          {STATUS_LABELS[customer.status]}
+                          {customer.statusMeta.label}
                         </span>
                       )}
                     </div>
@@ -384,24 +424,28 @@ export function CustomersWorkspace({
                       <MessageCircle className="h-3.5 w-3.5" />
                     </Link>
                   )}
-                  <Button
-                    type="button"
-                    onPress={() => openEdit(customer)}
-                    aria-label={`Edit ${customer.fullNameKtp}`}
-                    className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    onPress={() => {
-                      void handleDelete(customer.id);
-                    }}
-                    aria-label={`Hapus ${customer.fullNameKtp}`}
-                    className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-red-600 dark:border-zinc-700 dark:text-red-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  {canWrite && (
+                    <>
+                      <Button
+                        type="button"
+                        onPress={() => openEdit(customer)}
+                        aria-label={`Edit ${customer.fullNameKtp}`}
+                        className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        onPress={() => {
+                          void handleDelete(customer.id);
+                        }}
+                        aria-label={`Hapus ${customer.fullNameKtp}`}
+                        className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-red-600 dark:border-zinc-700 dark:text-red-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -469,11 +513,16 @@ export function CustomersWorkspace({
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                             {customer.fullNameKtp}
                           </span>
-                          {customer.status !== "active" && (
+                          {customer.level.levelNumber !== null && (
+                            <span className="font-mono text-[10px] font-semibold text-[#007aff] dark:text-[#0a84ff]">
+                              Lv.{customer.level.levelNumber}
+                            </span>
+                          )}
+                          {customer.status !== defaultStatusCode && (
                             <span
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_BADGE_CLASS[customer.status]}`}
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${CRM_STATUS_TONE_BADGE[customer.statusMeta.colorTone]}`}
                             >
-                              {STATUS_LABELS[customer.status]}
+                              {customer.statusMeta.label}
                             </span>
                           )}
                         </div>
@@ -567,25 +616,29 @@ export function CustomersWorkspace({
                         </Link>
                       )}
 
-                      <Button
-                        type="button"
-                        onPress={() => openEdit(customer)}
-                        aria-label={`Edit ${customer.fullNameKtp}`}
-                        className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
+                      {canWrite && (
+                        <>
+                          <Button
+                            type="button"
+                            onPress={() => openEdit(customer)}
+                            aria-label={`Edit ${customer.fullNameKtp}`}
+                            className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
 
-                      <Button
-                        type="button"
-                        onPress={() => {
-                          void handleDelete(customer.id);
-                        }}
-                        aria-label={`Hapus ${customer.fullNameKtp}`}
-                        className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-red-600 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/40"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                          <Button
+                            type="button"
+                            onPress={() => {
+                              void handleDelete(customer.id);
+                            }}
+                            aria-label={`Hapus ${customer.fullNameKtp}`}
+                            className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-red-600 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -676,14 +729,14 @@ export function CustomersWorkspace({
             </label>
             <select
               value={status}
-              onChange={(event) =>
-                setStatus(event.target.value as CustomerRowDto["status"])
-              }
+              onChange={(event) => setStatus(event.target.value)}
               className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3.5 py-2 text-sm dark:border-zinc-700 dark:bg-black"
             >
-              <option value="active">Aktif</option>
-              <option value="vip">VIP</option>
-              <option value="blacklisted">Blacklist</option>
+              {initialStatuses.map((st) => (
+                <option key={st.code} value={st.code}>
+                  {st.label}
+                </option>
+              ))}
             </select>
           </div>
 

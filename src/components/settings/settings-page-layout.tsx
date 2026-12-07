@@ -1,5 +1,6 @@
 import { AppShell } from "@/components/app-shell";
-import { requireAdminSession } from "@/lib/auth";
+import { AccessDeniedView } from "@/components/ui/access-denied";
+import { requirePagePermission } from "@/lib/auth";
 import { listSettingsByGroup, type SettingGroup } from "@/lib/settings";
 import { resolveInitialTheme } from "@/lib/theme";
 import { SettingsGroupForm } from "./settings-group-form";
@@ -16,20 +17,39 @@ export async function SettingsGroupPage({
   title,
   subtitle,
 }: SettingsGroupPageProps) {
-  const [session, initialTheme, items] = await Promise.all([
-    requireAdminSession(),
-    resolveInitialTheme(),
-    listSettingsByGroup(group),
-  ]);
+  const { user, allowed } = await requirePagePermission("settings.view");
+  const initialTheme = await resolveInitialTheme(
+    user.preferences.themePreference
+  );
+
+  if (!allowed) {
+    return (
+      <AppShell
+        title={title}
+        subtitle={subtitle}
+        adminName={user.displayName}
+        roleName={user.roleName}
+        permissions={user.permissions}
+        initialTheme={initialTheme}
+      >
+        <SettingsTabsNav permissions={user.permissions} />
+        <AccessDeniedView />
+      </AppShell>
+    );
+  }
+
+  const items = await listSettingsByGroup(group);
 
   return (
     <AppShell
       title={title}
       subtitle={subtitle}
-      adminName={session.displayName}
+      adminName={user.displayName}
+      roleName={user.roleName}
+      permissions={user.permissions}
       initialTheme={initialTheme}
     >
-      <SettingsTabsNav />
+      <SettingsTabsNav permissions={user.permissions} />
       <SettingsGroupForm items={items} />
     </AppShell>
   );

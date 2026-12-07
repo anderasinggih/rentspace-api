@@ -4,6 +4,8 @@ import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   appSettings,
+  crmStatuses,
+  customers,
   orderHistories,
   orderItems,
   orders,
@@ -210,6 +212,28 @@ export async function createOrder(input: {
   const extraFeeAmount = input.extraFeeAmount ?? 0;
 
   const created = await db.transaction(async (tx) => {
+    const [customerRow] = await tx
+      .select({
+        id: customers.id,
+        fullNameKtp: customers.fullNameKtp,
+        status: customers.status,
+        statusLabel: crmStatuses.label,
+        blocksBooking: crmStatuses.blocksBooking,
+      })
+      .from(customers)
+      .leftJoin(crmStatuses, eq(customers.status, crmStatuses.code))
+      .where(eq(customers.id, input.customerId))
+      .limit(1);
+
+    if (!customerRow) {
+      throw new Error("Data penyewa tidak ditemukan.");
+    }
+    if (customerRow.blocksBooking) {
+      throw new Error(
+        `Penyewa "${customerRow.fullNameKtp}" berstatus CRM "${customerRow.statusLabel ?? customerRow.status}" sehingga tidak dapat membuat pesanan baru.`
+      );
+    }
+
     await assertUnitsAvailable(tx, {
       unitIds: uniqueUnitIds,
       branchId: input.branchId,

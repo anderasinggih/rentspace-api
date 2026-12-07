@@ -37,14 +37,17 @@ export function AuthForm({ mode }: AuthFormProps) {
         body: JSON.stringify(payload),
       });
 
-      const data = (await response.json()) as { error?: string };
+      const data = (await response.json()) as {
+        error?: string;
+        redirectTo?: string;
+      };
       if (!response.ok) {
         setError(data.error ?? "Terjadi kesalahan autentikasi.");
         setSubmitting(false);
         return;
       }
 
-      router.replace("/dashboard");
+      router.replace(data.redirectTo || "/dashboard");
       router.refresh();
     } catch {
       setError("Koneksi ke server gagal.");

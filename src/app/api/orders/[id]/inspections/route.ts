@@ -7,7 +7,7 @@ import {
   waConversations,
   waMessages,
 } from "@/db/schema";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import { saveChatMediaBuffer } from "@/lib/media-storage";
 import { assertPositiveInt } from "@/lib/validation";
 import { phone08ToWaJid } from "@/lib/whatsapp-format";
@@ -68,7 +68,7 @@ interface RouteContext {
 }
 
 export async function GET(_request: NextRequest, context: RouteContext) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("orders.view");
   if (errorResponse) {
     return errorResponse;
   }
@@ -86,7 +86,8 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {
-  const { session, errorResponse } = await requireApiAdmin();
+  const { session, errorResponse } =
+    await requireApiPermission("orders.process");
   if (errorResponse || !session) {
     return (
       errorResponse ??

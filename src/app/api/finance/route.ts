@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMysqlErrorMessage, requireApiAdmin } from "@/lib/api-auth";
+import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import {
   createManualFinanceEntry,
   deleteManualFinanceEntry,
@@ -24,7 +24,7 @@ function parseFilter(searchParams: URLSearchParams) {
 }
 
 export async function GET(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("finance.view");
   if (errorResponse) {
     return errorResponse;
   }
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("finance.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("finance.write");
   if (errorResponse) {
     return errorResponse;
   }

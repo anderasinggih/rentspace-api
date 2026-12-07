@@ -10,6 +10,8 @@ import type { FinanceOverviewData } from "@/services/finance.service";
 
 interface FinanceWorkspaceProps {
   initialData: FinanceOverviewData;
+  canWrite?: boolean;
+  canExport?: boolean;
 }
 
 function getTodayDateString(): string {
@@ -20,7 +22,11 @@ function getTodayDateString(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
+export function FinanceWorkspace({
+  initialData,
+  canWrite = true,
+  canExport = true,
+}: FinanceWorkspaceProps) {
   const [data, setData] = useState<FinanceOverviewData>(initialData);
   const [branchFilter, setBranchFilter] = useState<string>("all");
   const [startDateFilter, setStartDateFilter] = useState<string>("");
@@ -235,22 +241,26 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
         </div>
 
         <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-          <a
-            href={`/api/finance/export${buildFilterQuery()}`}
-            className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>CSV</span>
-          </a>
+          {canExport && (
+            <a
+              href={`/api/finance/export${buildFilterQuery()}`}
+              className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>CSV</span>
+            </a>
+          )}
 
-          <Button
-            type="button"
-            onPress={() => setSheetOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Catat Kas</span>
-          </Button>
+          {canWrite && (
+            <Button
+              type="button"
+              onPress={() => setSheetOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Catat Kas</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -359,7 +369,7 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
                   {formatRupiah(entry.amount)}
                 </span>
 
-                {!entry.isSystemGenerated && (
+                {canWrite && !entry.isSystemGenerated && (
                   <Button
                     type="button"
                     isDisabled={deletingId === entry.id}

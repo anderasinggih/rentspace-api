@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMysqlErrorMessage, requireApiAdmin } from "@/lib/api-auth";
+import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import {
   clearAiApiKeySlot,
@@ -9,7 +9,7 @@ import {
 } from "@/services/ai-keys.service";
 
 export async function GET() {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("ai.view");
   if (errorResponse) {
     return errorResponse;
   }
@@ -18,7 +18,7 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("ai.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -48,7 +48,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("ai.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -68,7 +68,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("ai.write");
   if (errorResponse) {
     return errorResponse;
   }

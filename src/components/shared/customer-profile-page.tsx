@@ -19,7 +19,6 @@ import {
   Search,
   Star,
   Tag,
-  Type,
   UserCheck,
   UserPlus,
 } from "lucide-react";
@@ -32,41 +31,21 @@ import {
   getLabelToneClass,
 } from "@/components/chat/chat-label-utils";
 import { ChatImageLightbox } from "@/components/chat/chat-media-content";
+import { CRM_STATUS_TONE_BADGE } from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
-import type { ChatFontSize } from "@/services/admin-preference.service";
 import type { CustomerFullProfileView } from "@/services/customer-profile.service";
 import { CustomerAvatar } from "./customer-avatar";
 
 interface CustomerProfilePageProps {
   initialProfile: CustomerFullProfileView;
-  initialChatFontSize: ChatFontSize;
+  canEditCustomer?: boolean;
+  canReplyChat?: boolean;
   backHref: string;
   backLabel: string;
 }
 
-const CHAT_FONT_SIZE_CHOICES: Array<{ id: ChatFontSize; label: string }> = [
-  { id: "xs", label: "Kecil" },
-  { id: "sm", label: "Standar" },
-  { id: "md", label: "Besar" },
-  { id: "lg", label: "Ekstra" },
-];
-
 type SectionTab = "orders" | "media" | "starred";
 type MediaSubTab = "visual" | "audio" | "document" | "links";
-
-const CRM_STATUS_LABEL: Record<string, string> = {
-  active: "Aktif",
-  vip: "VIP",
-  blacklisted: "Blacklist",
-};
-
-const CRM_STATUS_CLASS: Record<string, string> = {
-  active:
-    "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-  vip: "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
-  blacklisted:
-    "bg-red-500/12 text-red-700 dark:bg-red-500/15 dark:text-red-400",
-};
 
 function formatSenderName(senderType: string, contactName: string): string {
   if (senderType === "customer") {
@@ -83,14 +62,12 @@ function formatSenderName(senderType: string, contactName: string): string {
 
 export function CustomerProfilePage({
   initialProfile,
-  initialChatFontSize,
+  canEditCustomer = true,
+  canReplyChat = true,
   backHref,
   backLabel,
 }: CustomerProfilePageProps) {
   const [profile, setProfile] = useState(initialProfile);
-  const [chatFontSize, setChatFontSize] =
-    useState<ChatFontSize>(initialChatFontSize);
-  const [savingFontSize, setSavingFontSize] = useState(false);
   const [activeTab, setActiveTab] = useState<SectionTab>("orders");
   const [mediaSubTab, setMediaSubTab] = useState<MediaSubTab>("visual");
   const [orderSearch, setOrderSearch] = useState("");
@@ -126,8 +103,12 @@ export function CustomerProfilePage({
   const [crmAddress, setCrmAddress] = useState(
     initialProfile.customer?.address ?? ""
   );
-  const [crmStatus, setCrmStatus] = useState<"active" | "vip" | "blacklisted">(
-    initialProfile.customer?.status ?? "active"
+  const defaultStatusCode =
+    initialProfile.availableStatuses.find((st) => st.isDefault)?.code ??
+    initialProfile.availableStatuses[0]?.code ??
+    "active";
+  const [crmStatus, setCrmStatus] = useState<string>(
+    initialProfile.customer?.status ?? defaultStatusCode
   );
   const [crmNotes, setCrmNotes] = useState(
     initialProfile.customer?.notes ?? ""
@@ -397,7 +378,7 @@ export function CustomerProfilePage({
           <span>{backLabel}</span>
         </Link>
 
-        {profile.conversation && (
+        {profile.conversation && canReplyChat && (
           <div className="flex flex-wrap items-center gap-1.5">
             <Button
               type="button"
@@ -539,11 +520,16 @@ export function CustomerProfilePage({
                 <h2 className="text-lg font-semibold tracking-tight">
                   {displayName}
                 </h2>
-                {profile.customer && profile.customer.status !== "active" && (
+                {profile.level.levelNumber !== null && (
+                  <span className="rounded-md bg-[#007aff]/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#007aff] dark:bg-[#0a84ff]/15 dark:text-[#0a84ff]">
+                    {profile.level.levelName}
+                  </span>
+                )}
+                {profile.customer && (
                   <span
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${CRM_STATUS_CLASS[profile.customer.status]}`}
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${CRM_STATUS_TONE_BADGE[profile.customer.statusMeta.colorTone]}`}
                   >
-                    {CRM_STATUS_LABEL[profile.customer.status]}
+                    {profile.customer.statusMeta.label}
                   </span>
                 )}
               </div>
@@ -586,6 +572,47 @@ export function CustomerProfilePage({
             </div>
           </div>
         </div>
+
+        <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-zinc-700 dark:text-zinc-200">
+              Peringkat CRM:{" "}
+              <strong className="font-semibold">
+                {profile.level.levelName}
+              </strong>
+            </span>
+            <span className="tabular-nums text-[11px] text-zinc-500 dark:text-zinc-400">
+              {profile.level.nextLevelName
+                ? `${formatRupiah(profile.level.remainingToNext)} lagi menuju ${profile.level.nextLevelName}`
+                : "Level tertinggi tercapai"}
+            </span>
+          </div>
+          <svg
+            viewBox="0 0 100 4"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full"
+          >
+            <rect
+              x={0}
+              y={0}
+              width={100}
+              height={4}
+              rx={2}
+              className="fill-zinc-200 dark:fill-zinc-800"
+            />
+            {profile.level.progressPercent > 0 && (
+              <rect
+                x={0}
+                y={0}
+                width={Math.min(100, profile.level.progressPercent)}
+                height={4}
+                rx={2}
+                className="fill-[#007aff] dark:fill-[#0a84ff]"
+              />
+            )}
+          </svg>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -593,24 +620,26 @@ export function CustomerProfilePage({
           <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
             <div className="mb-3 flex items-center justify-between gap-2">
               <p className="text-xs font-semibold">Data CRM Penyewa</p>
-              <button
-                type="button"
-                onClick={() => setEditingCrm((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
-              >
-                {profile.customer ? (
-                  <Pencil className="h-3.5 w-3.5" />
-                ) : (
-                  <UserPlus className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {editingCrm
-                    ? "Batal"
-                    : profile.customer
-                      ? "Edit CRM"
-                      : "Simpan ke CRM"}
-                </span>
-              </button>
+              {canEditCustomer && (
+                <button
+                  type="button"
+                  onClick={() => setEditingCrm((prev) => !prev)}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
+                >
+                  {profile.customer ? (
+                    <Pencil className="h-3.5 w-3.5" />
+                  ) : (
+                    <UserPlus className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {editingCrm
+                      ? "Batal"
+                      : profile.customer
+                        ? "Edit CRM"
+                        : "Simpan ke CRM"}
+                  </span>
+                </button>
+              )}
             </div>
 
             {editingCrm ? (
@@ -652,16 +681,14 @@ export function CustomerProfilePage({
                 />
                 <select
                   value={crmStatus}
-                  onChange={(event) =>
-                    setCrmStatus(
-                      event.target.value as "active" | "vip" | "blacklisted"
-                    )
-                  }
+                  onChange={(event) => setCrmStatus(event.target.value)}
                   className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
                 >
-                  <option value="active">Aktif</option>
-                  <option value="vip">VIP</option>
-                  <option value="blacklisted">Blacklist</option>
+                  {profile.availableStatuses.map((st) => (
+                    <option key={st.code} value={st.code}>
+                      {st.label}
+                    </option>
+                  ))}
                 </select>
                 <textarea
                   rows={2}
@@ -825,68 +852,6 @@ export function CustomerProfilePage({
                       "Belum ada catatan internal."}
                   </p>
                 )}
-              </div>
-
-              <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold">
-                    <Type className="h-3.5 w-3.5 text-zinc-500" />
-                    <span>Ukuran Teks Chat</span>
-                  </p>
-                  <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                    Akun ini
-                  </span>
-                </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {CHAT_FONT_SIZE_CHOICES.map((opt) => {
-                    const active = chatFontSize === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={savingFontSize}
-                        onClick={() => {
-                          setChatFontSize(opt.id);
-                          setSavingFontSize(true);
-                          setFeedback(null);
-                          void fetch("/api/admin/preferences", {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ chatFontSize: opt.id }),
-                          })
-                            .then(async (res) => {
-                              if (!res.ok) {
-                                const payload = (await res
-                                  .json()
-                                  .catch(() => ({}))) as { error?: string };
-                                setFeedback({
-                                  type: "error",
-                                  text:
-                                    payload.error ??
-                                    "Gagal menyimpan ukuran teks chat.",
-                                });
-                                return;
-                              }
-                              setFeedback({
-                                type: "ok",
-                                text: `Ukuran teks chat diatur ke ${opt.label}.`,
-                              });
-                            })
-                            .finally(() => {
-                              setSavingFontSize(false);
-                            });
-                        }}
-                        className={
-                          active
-                            ? "cursor-pointer rounded-xl bg-zinc-900 px-2 py-2 text-[11px] font-semibold text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
-                            : "cursor-pointer rounded-xl border border-zinc-200 px-2 py-2 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
-                        }
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
             </>
           )}

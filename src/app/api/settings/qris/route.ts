@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import { assertNonEmpty } from "@/lib/validation";
 import {
   deleteStaticQrisPayload,
@@ -8,7 +8,7 @@ import {
 } from "@/services/qris-settings.service";
 
 export async function GET() {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("settings.view");
   if (errorResponse) {
     return errorResponse;
   }
@@ -24,7 +24,7 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("settings.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -44,7 +44,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE() {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("settings.write");
   if (errorResponse) {
     return errorResponse;
   }

@@ -46,7 +46,7 @@ export function AdminAccountPanel({
         passwordChanged?: boolean;
       };
       if (!response.ok) {
-        setError(data.error ?? "Gagal memperbarui akun admin.");
+        setError(data.error ?? "Gagal memperbarui profil akun.");
         return;
       }
       if (data.username) {
@@ -60,8 +60,8 @@ export function AdminAccountPanel({
       setConfirmPassword("");
       setFeedback(
         data.passwordChanged
-          ? "Username, nama tampilan, & kata sandi admin diperbarui."
-          : "Profil akun admin diperbarui."
+          ? "Username, nama tampilan, & kata sandi akun diperbarui."
+          : "Profil akun diperbarui."
       );
     } finally {
       setSaving(false);
@@ -78,9 +78,9 @@ export function AdminAccountPanel({
           <KeyRound className="h-4 w-4" />
         </div>
         <div>
-          <h2 className="text-sm font-semibold">Keamanan Akun Admin</h2>
+          <h2 className="text-sm font-semibold">Keamanan Akun</h2>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Ubah username, nama tampilan, atau kata sandi login dashboard.
+            Ubah username, nama tampilan, atau kata sandi akun Anda.
           </p>
         </div>
       </div>
@@ -195,7 +195,7 @@ export function AdminAccountPanel({
           isDisabled={saving}
           className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
         >
-          {saving ? "Menyimpan..." : "Simpan Akun Admin"}
+          {saving ? "Menyimpan..." : "Simpan Perubahan Akun"}
         </Button>
       </div>
     </form>

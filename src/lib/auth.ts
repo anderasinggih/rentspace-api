@@ -1,9 +1,14 @@
 import "server-only";
-import { count } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { adminUsers } from "@/db/schema";
+import {
+  hasAnyPermission,
+  hasPermission,
+  type PermissionKey,
+} from "./rbac";
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
@@ -11,6 +16,26 @@ import {
   signSessionToken,
   verifySessionToken,
 } from "./session-token";
+
+export interface UserPreferencesState {
+  chatFontSize: "xs" | "sm" | "md" | "lg";
+  themePreference: "system" | "dark" | "light";
+  defaultDashboardTimeframe: "7d" | "30d" | "90d" | "mtd" | "1y";
+  defaultBranchId: number | null;
+  defaultLandingPath: string;
+  tableDensity: "comfortable" | "compact";
+}
+
+export interface AuthenticatedUserContext {
+  userId: number;
+  username: string;
+  displayName: string;
+  roleId: number;
+  roleCode: string;
+  roleName: string;
+  permissions: PermissionKey[];
+  preferences: UserPreferencesState;
+}
 
 export async function hasAnyAdminUser(): Promise<boolean> {
   const [row] = await db.select({ total: count() }).from(adminUsers);
@@ -23,13 +48,75 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
   return verifySessionToken(token);
 }
 
-export async function requireAdminSession(): Promise<SessionPayload> {
+export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserContext | null> {
   const session = await getAdminSession();
   if (!session) {
+    return null;
+  }
+
+  const user = await db.query.adminUsers.findFirst({
+    where: eq(adminUsers.id, session.userId),
+    with: {
+      role: {
+        with: {
+          permissions: true,
+        },
+      },
+    },
+  });
+
+  if (!user || !user.isActive || !user.role) {
+    return null;
+  }
+
+  return {
+    userId: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    roleId: user.role.id,
+    roleCode: user.role.code,
+    roleName: user.role.name,
+    permissions: user.role.permissions.map(
+      (item) => item.permissionKey as PermissionKey
+    ),
+    preferences: {
+      chatFontSize: user.chatFontSize,
+      themePreference: user.themePreference,
+      defaultDashboardTimeframe: user.defaultDashboardTimeframe,
+      defaultBranchId: user.defaultBranchId,
+      defaultLandingPath: user.defaultLandingPath,
+      tableDensity: user.tableDensity,
+    },
+  };
+}
+
+export async function requireAdminSession(): Promise<AuthenticatedUserContext> {
+  const user = await getAuthenticatedUserContext();
+  if (!user) {
     const initialized = await hasAnyAdminUser();
     redirect(initialized ? "/login" : "/setup");
   }
-  return session;
+  return user;
+}
+
+export async function requirePagePermission(
+  permission: PermissionKey
+): Promise<{ user: AuthenticatedUserContext; allowed: boolean }> {
+  const user = await requireAdminSession();
+  return {
+    user,
+    allowed: hasPermission(user.permissions, permission),
+  };
+}
+
+export async function requireAnyPagePermission(
+  permissions: readonly PermissionKey[]
+): Promise<{ user: AuthenticatedUserContext; allowed: boolean }> {
+  const user = await requireAdminSession();
+  return {
+    user,
+    allowed: hasAnyPermission(user.permissions, permissions),
+  };
 }
 
 export async function setAdminSessionCookie(user: {

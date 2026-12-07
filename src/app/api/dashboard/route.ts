@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { requireApiPermission } from "@/lib/api-auth";
 import { getDashboardOverviewData } from "@/services/dashboard.service";
 
 export async function GET(request: NextRequest) {
-  const { errorResponse } = await requireApiAdmin();
+  const { errorResponse } = await requireApiPermission("dashboard.view");
   if (errorResponse) {
     return errorResponse;
   }

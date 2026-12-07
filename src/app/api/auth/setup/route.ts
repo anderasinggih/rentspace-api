@@ -1,6 +1,7 @@
+import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { adminUsers } from "@/db/schema";
+import { adminUsers, roles } from "@/db/schema";
 import { hasAnyAdminUser, setAdminSessionCookie } from "@/lib/auth";
 import { hashPassword } from "@/lib/crypto";
 import { assertNonEmpty } from "@/lib/validation";
@@ -30,6 +31,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const [adminRole] = await db
+      .select({ id: roles.id })
+      .from(roles)
+      .where(eq(roles.code, "admin"))
+      .limit(1);
+
+    if (!adminRole) {
+      return NextResponse.json(
+        { error: "Role sistem admin belum tersedia di database. Jalankan migrasi & seed." },
+        { status: 500 }
+      );
+    }
+
     const passwordHash = await hashPassword(password);
     const now = new Date();
 
@@ -39,6 +53,8 @@ export async function POST(request: NextRequest) {
         username,
         displayName,
         passwordHash,
+        roleId: adminRole.id,
+        isActive: true,
         createdAt: now,
         updatedAt: now,
       })
@@ -50,7 +66,7 @@ export async function POST(request: NextRequest) {
       displayName,
     });
 
-    return NextResponse.json({ ok: true }, { status: 201 });
+    return NextResponse.json({ ok: true, redirectTo: "/dashboard" }, { status: 201 });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Gagal membuat akun admin.";
