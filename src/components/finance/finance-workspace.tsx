@@ -322,39 +322,24 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
           {data.entries.map((entry) => (
             <div
               key={entry.id}
-              className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center"
+              className="flex items-start justify-between gap-3 px-4 py-3.5 sm:items-center sm:px-5"
             >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={
-                      entry.direction === "income"
-                        ? "rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
-                        : "rounded-md bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:text-red-400"
-                    }
-                  >
-                    {entry.direction === "income" ? "Pemasukan" : "Pengeluaran"}
-                  </span>
-                  <span className="text-xs font-semibold">
-                    {entry.categoryName}
-                  </span>
-                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                  <span className="font-semibold">{entry.categoryName}</span>
+                  <span className="text-zinc-500 dark:text-zinc-400">
                     · {entry.branchName}
                   </span>
-                  {entry.orderId && entry.bookingCode ? (
+                  {entry.orderId && entry.bookingCode && (
                     <Link
                       href={`/orders/${entry.orderId}/invoice`}
-                      className="rounded-md border border-zinc-300 px-2 py-0.5 font-mono text-[11px] text-[#007aff] dark:border-zinc-700 dark:text-[#0a84ff]"
+                      className="font-mono text-[11px] font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
                     >
                       {entry.bookingCode}
                     </Link>
-                  ) : (
-                    <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                      Input Manual
-                    </span>
                   )}
                 </div>
-                <p className="text-xs text-zinc-700 dark:text-zinc-300">
+                <p className="text-xs text-zinc-600 dark:text-zinc-300">
                   {entry.description}
                 </p>
                 <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -362,12 +347,12 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-3">
+              <div className="flex shrink-0 items-center gap-2.5">
                 <span
                   className={
                     entry.direction === "income"
-                      ? "text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"
-                      : "text-sm font-semibold tabular-nums text-red-600 dark:text-red-400"
+                      ? "text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-sm"
+                      : "text-xs font-semibold tabular-nums text-red-600 dark:text-red-400 sm:text-sm"
                   }
                 >
                   {entry.direction === "income" ? "+" : "-"}
@@ -382,7 +367,7 @@ export function FinanceWorkspace({ initialData }: FinanceWorkspaceProps) {
                       void handleDeleteEntry(entry.id);
                     }}
                     aria-label="Hapus mutasi manual"
-                    className="cursor-pointer rounded-xl border border-zinc-300 p-2 text-zinc-500 hover:text-red-600 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-red-400"
+                    className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 text-zinc-500 hover:text-red-600 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>

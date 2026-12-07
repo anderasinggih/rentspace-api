@@ -275,20 +275,13 @@ export function OrdersWorkspace({
                 </p>
               </div>
 
-              <div className="flex flex-wrap shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <Link
                   href={`/orders/${order.id}/invoice`}
                   className="rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                 >
                   Invoice
                 </Link>
-                <Button
-                  type="button"
-                  onPress={() => openEdit(order)}
-                  className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
-                >
-                  Edit
-                </Button>
                 <Button
                   type="button"
                   onPress={() => setProcessOrderId(order.id)}

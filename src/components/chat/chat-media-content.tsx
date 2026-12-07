@@ -10,17 +10,20 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect } from "react";
 import type { WaMessageView } from "@/services/whatsapp.service";
 
 interface ChatMediaContentProps {
   msg: WaMessageView;
   isOutbound: boolean;
+  frameless?: boolean;
   onPreviewImage: (media: { url: string; caption: string }) => void;
 }
 
 export function ChatMediaContent({
   msg,
   isOutbound,
+  frameless = false,
   onPreviewImage,
 }: ChatMediaContentProps) {
   if (msg.messageType === "text") {
@@ -42,15 +45,23 @@ export function ChatMediaContent({
               caption: msg.body,
             })
           }
-          className="mb-1.5 block cursor-pointer overflow-hidden rounded-xl bg-black/15"
+          className={
+            frameless
+              ? "block w-[260px] max-w-[78vw] cursor-pointer overflow-hidden rounded-2xl border border-zinc-200/70 bg-zinc-200/40 dark:border-zinc-800/80 dark:bg-zinc-900 sm:w-[320px]"
+              : "block w-[250px] max-w-full cursor-pointer overflow-hidden rounded-xl bg-black/15 sm:w-[300px]"
+          }
         >
           <Image
             src={msg.mediaUrl}
             alt={msg.mediaFileName ?? "Foto WhatsApp"}
-            width={640}
-            height={640}
+            width={960}
+            height={960}
             unoptimized
-            className="max-h-72 w-auto max-w-full object-contain"
+            className={
+              frameless
+                ? "block max-h-[420px] w-full object-contain"
+                : "block max-h-[380px] w-full object-contain"
+            }
           />
         </button>
       );
@@ -79,7 +90,7 @@ export function ChatMediaContent({
             controls
             playsInline
             preload="metadata"
-            className="max-h-72 w-full rounded-xl"
+            className="max-h-80 w-full rounded-xl"
           />
         </div>
       );
@@ -128,7 +139,7 @@ export function ChatMediaContent({
           rel="noopener noreferrer"
           className={
             isOutbound
-              ? "mb-1.5 flex items-center justify-between gap-2.5 rounded-xl bg-black/15 px-3 py-2 text-xs text-white hover:bg-black/25"
+              ? "mb-1.5 flex items-center justify-between gap-2.5 rounded-xl bg-black/20 px-3 py-2 text-xs text-white hover:bg-black/30"
               : "mb-1.5 flex items-center justify-between gap-2.5 rounded-xl bg-zinc-100 px-3 py-2 text-xs text-zinc-900 hover:bg-zinc-200 dark:bg-black/60 dark:text-zinc-100 dark:hover:bg-black"
           }
         >
@@ -158,6 +169,19 @@ export function ChatImageLightbox({
   media: { url: string; caption: string } | null;
   onClose: () => void;
 }) {
+  useEffect(() => {
+    if (!media) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [media, onClose]);
+
   if (!media) {
     return null;
   }

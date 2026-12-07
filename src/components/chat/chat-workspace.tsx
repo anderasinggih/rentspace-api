@@ -51,7 +51,7 @@ import {
 import { CustomerAvatar } from "@/components/shared/customer-avatar";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { IosSpinner } from "@/components/ui/ios-spinner";
-import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import { formatRupiah } from "@/lib/format";
 import type { ChatFontSize } from "@/services/admin-preference.service";
 import type { WaBotStatusView } from "@/services/wa-gateway.service";
 import type {
@@ -114,10 +114,35 @@ const CHAT_FONT_SIZE_OPTIONS: Array<{
 ];
 
 const SENDER_BADGE: Record<string, string> = {
-  ai: "Gemini AI",
+  ai: "AI",
   admin: "Admin",
   system: "Sistem",
 };
+
+function formatChatTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (sameDay) {
+    return new Intl.DateTimeFormat("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
+  }
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
 
 function stripPreviewMarkup(text: string): string {
   return text.replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim();
@@ -1087,16 +1112,32 @@ export function ChatWorkspace({
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
-                  <Link
-                    href={`/chat/${detail.conversation.id}/profile`}
-                    className="flex min-w-0 items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                  >
-                    <CustomerAvatar
-                      name={activeName}
-                      avatarUrl={detail.conversation.avatarUrl}
-                      size="sm"
-                    />
-                    <div className="min-w-0">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (detail.conversation.avatarUrl) {
+                          setLightboxMedia({
+                            url: detail.conversation.avatarUrl,
+                            caption: activeName,
+                          });
+                          return;
+                        }
+                        router.push(`/chat/${detail.conversation.id}/profile`);
+                      }}
+                      aria-label={`Lihat foto profil ${activeName}`}
+                      className="shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-85"
+                    >
+                      <CustomerAvatar
+                        name={activeName}
+                        avatarUrl={detail.conversation.avatarUrl}
+                        size="sm"
+                      />
+                    </button>
+                    <Link
+                      href={`/chat/${detail.conversation.id}/profile`}
+                      className="min-w-0 rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                    >
                       <div className="flex items-center gap-1.5">
                         <p className="truncate text-sm font-semibold">
                           {activeName}
@@ -1105,51 +1146,14 @@ export function ChatWorkspace({
                           <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <p className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                          {detail.conversation.phone}
-                        </p>
-                        {detail.conversation.labels.slice(0, 2).map((tag) => (
-                          <span
-                            key={tag.id}
-                            className={`hidden items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-medium sm:inline-flex ${getLabelToneClass(tag.colorTone)}`}
-                          >
-                            {tag.name}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </Link>
+                      <p className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {detail.conversation.phone}
+                      </p>
+                    </Link>
+                  </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <Button
-                    type="button"
-                    isDisabled={togglingMode}
-                    onPress={() => {
-                      const nextPin = !detail.conversation.isPinned;
-                      void patchConversation(
-                        detail.conversation.id,
-                        { isPinned: nextPin },
-                        nextPin ? "Chat disematkan." : "Pin dilepas."
-                      );
-                    }}
-                    aria-label={
-                      detail.conversation.isPinned ? "Lepas pin chat" : "Pin chat"
-                    }
-                    className={
-                      detail.conversation.isPinned
-                        ? "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-[#007aff]/40 bg-[#007aff]/10 text-[#007aff] dark:border-[#0a84ff]/40 dark:bg-[#0a84ff]/15 dark:text-[#0a84ff]"
-                        : "hidden h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 sm:inline-flex"
-                    }
-                  >
-                    {detail.conversation.isPinned ? (
-                      <PinOff className="h-3.5 w-3.5" />
-                    ) : (
-                      <Pin className="h-3.5 w-3.5" />
-                    )}
-                  </Button>
-
                   {detail.conversation.mode === "ai_auto" ? (
                     <Button
                       type="button"
@@ -1362,6 +1366,20 @@ export function ChatWorkspace({
                   <div className="flex w-full flex-col gap-2">
                     {visibleMessages.map((msg) => {
                       const isOutbound = msg.direction === "outbound";
+                      const hasStoredImage =
+                        msg.messageType === "image" &&
+                        Boolean(
+                          msg.mediaUrl &&
+                            msg.mediaUrl.startsWith("/api/whatsapp/media/")
+                        );
+                      const isFramelessImage =
+                        hasStoredImage &&
+                        msg.body.trim().length === 0 &&
+                        !msg.replyTo;
+                      const senderLabel = isOutbound
+                        ? SENDER_BADGE[msg.senderType] ?? null
+                        : null;
+
                       return (
                         <div
                           key={msg.id}
@@ -1408,66 +1426,92 @@ export function ChatWorkspace({
                             </div>
                           )}
 
-                          <div
-                            className={
-                              isOutbound
-                                ? `max-w-[82%] rounded-2xl rounded-br-sm bg-[#007aff] px-3.5 py-2 text-white dark:bg-[#0a84ff] sm:max-w-xl ${activeFontPreset.bubbleClass}`
-                                : `max-w-[82%] rounded-2xl rounded-bl-sm border border-zinc-200 bg-white px-3.5 py-2 text-zinc-900 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100 sm:max-w-xl ${activeFontPreset.bubbleClass}`
-                            }
-                          >
-                            {isOutbound && SENDER_BADGE[msg.senderType] && (
-                              <p className="mb-1 text-[10px] font-semibold opacity-80">
-                                {SENDER_BADGE[msg.senderType]}
-                              </p>
-                            )}
-
-                            {msg.replyTo && (
-                              <button
-                                type="button"
-                                onClick={() => scrollToMessage(msg.replyTo!.id)}
+                          {isFramelessImage ? (
+                            <div className="max-w-[78vw] sm:max-w-sm">
+                              <ChatMediaContent
+                                msg={msg}
+                                isOutbound={isOutbound}
+                                frameless
+                                onPreviewImage={setLightboxMedia}
+                              />
+                              <div
                                 className={
                                   isOutbound
-                                    ? "mb-1.5 block w-full cursor-pointer rounded-lg border-l-2 border-white/80 bg-black/15 px-2.5 py-1.5 text-left text-[11px]"
-                                    : "mb-1.5 block w-full cursor-pointer rounded-lg border-l-2 border-[#007aff] bg-zinc-100 px-2.5 py-1.5 text-left text-[11px] dark:border-[#0a84ff] dark:bg-black/60"
+                                    ? "mt-1 flex items-center justify-end gap-1.5 px-1 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400"
+                                    : "mt-1 flex items-center justify-start gap-1.5 px-1 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400"
                                 }
                               >
-                                <p className="font-semibold opacity-90">
-                                  {getSenderDisplayName(
-                                    msg.replyTo.senderType,
-                                    activeName
-                                  )}
-                                </p>
-                                <p className="line-clamp-2 opacity-80">
-                                  {stripPreviewMarkup(msg.replyTo.body)}
-                                </p>
-                              </button>
-                            )}
-
-                            <ChatMediaContent
-                              msg={msg}
-                              isOutbound={isOutbound}
-                              onPreviewImage={setLightboxMedia}
-                            />
-
-                            {msg.body.trim().length > 0 && (
-                              <WaFormattedText
-                                text={msg.body}
-                                isOutbound={isOutbound}
-                              />
-                            )}
-
-                            <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] opacity-75">
-                              {msg.isStarred && (
-                                <Star className="h-2.5 w-2.5 fill-current" />
-                              )}
-                              <span>{formatDateTimeId(msg.createdAt)}</span>
-                              {isOutbound && msg.deliveryStatus === "failed" && (
-                                <span className="font-semibold text-red-200">
-                                  Gagal
-                                </span>
-                              )}
+                                {msg.isStarred && (
+                                  <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                                )}
+                                <span>{formatChatTime(msg.createdAt)}</span>
+                                {senderLabel && <span>· {senderLabel}</span>}
+                                {isOutbound && msg.deliveryStatus === "failed" && (
+                                  <span className="font-semibold text-red-500">
+                                    Gagal
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          </div>
+                          ) : (
+                            <div
+                              className={
+                                isOutbound
+                                  ? `max-w-[82%] rounded-2xl rounded-br-sm bg-[#1d4078] text-[#f5f8fc] dark:bg-[#19355c] dark:text-[#eef4fc] sm:max-w-xl ${hasStoredImage ? "p-1.5" : "px-3.5 py-2"} ${activeFontPreset.bubbleClass}`
+                                  : `max-w-[82%] rounded-2xl rounded-bl-sm border border-zinc-200/90 bg-white text-zinc-900 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100 sm:max-w-xl ${hasStoredImage ? "p-1.5" : "px-3.5 py-2"} ${activeFontPreset.bubbleClass}`
+                              }
+                            >
+                              {msg.replyTo && (
+                                <button
+                                  type="button"
+                                  onClick={() => scrollToMessage(msg.replyTo!.id)}
+                                  className={
+                                    isOutbound
+                                      ? "mb-1.5 block w-full cursor-pointer rounded-lg border-l-2 border-blue-200/80 bg-black/20 px-2.5 py-1.5 text-left text-[11px]"
+                                      : "mb-1.5 block w-full cursor-pointer rounded-lg border-l-2 border-[#1d4078] bg-zinc-100 px-2.5 py-1.5 text-left text-[11px] dark:border-blue-400 dark:bg-black/60"
+                                  }
+                                >
+                                  <p className="font-semibold opacity-90">
+                                    {getSenderDisplayName(
+                                      msg.replyTo.senderType,
+                                      activeName
+                                    )}
+                                  </p>
+                                  <p className="line-clamp-2 opacity-80">
+                                    {stripPreviewMarkup(msg.replyTo.body)}
+                                  </p>
+                                </button>
+                              )}
+
+                              <ChatMediaContent
+                                msg={msg}
+                                isOutbound={isOutbound}
+                                onPreviewImage={setLightboxMedia}
+                              />
+
+                              <div className={hasStoredImage ? "px-2 pt-1.5 pb-0.5" : ""}>
+                                {msg.body.trim().length > 0 && (
+                                  <WaFormattedText
+                                    text={msg.body}
+                                    isOutbound={isOutbound}
+                                  />
+                                )}
+
+                                <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] tabular-nums opacity-70">
+                                  {msg.isStarred && (
+                                    <Star className="h-2.5 w-2.5 fill-current" />
+                                  )}
+                                  <span>{formatChatTime(msg.createdAt)}</span>
+                                  {senderLabel && <span>· {senderLabel}</span>}
+                                  {isOutbound && msg.deliveryStatus === "failed" && (
+                                    <span className="font-semibold text-red-200">
+                                      Gagal
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          )}
 
                           {!isOutbound && (
                             <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 sm:opacity-0">

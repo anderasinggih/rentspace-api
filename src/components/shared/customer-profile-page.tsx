@@ -509,27 +509,41 @@ export function CustomerProfilePage({
       <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
-            <CustomerAvatar
-              name={displayName}
-              avatarUrl={profile.conversation?.avatarUrl}
-              size="lg"
-            />
+            {profile.conversation?.avatarUrl ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxMedia({
+                    url: profile.conversation!.avatarUrl!,
+                    caption: displayName,
+                  })
+                }
+                aria-label={`Lihat foto profil ${displayName}`}
+                className="shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-85"
+              >
+                <CustomerAvatar
+                  name={displayName}
+                  avatarUrl={profile.conversation.avatarUrl}
+                  size="lg"
+                />
+              </button>
+            ) : (
+              <CustomerAvatar
+                name={displayName}
+                avatarUrl={profile.conversation?.avatarUrl}
+                size="lg"
+              />
+            )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-semibold tracking-tight">
                   {displayName}
                 </h2>
-                {profile.customer && (
+                {profile.customer && profile.customer.status !== "active" && (
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${CRM_STATUS_CLASS[profile.customer.status]}`}
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${CRM_STATUS_CLASS[profile.customer.status]}`}
                   >
                     {CRM_STATUS_LABEL[profile.customer.status]}
-                  </span>
-                )}
-                {profile.conversation?.isPinned && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#007aff]/12 px-2 py-0.5 text-[10px] font-semibold text-[#007aff] dark:text-[#0a84ff]">
-                    <Pin className="h-3 w-3" />
-                    <span>Dipin</span>
                   </span>
                 )}
               </div>
@@ -940,91 +954,144 @@ export function CustomerProfilePage({
         </div>
 
         {activeTab === "orders" && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-zinc-200 bg-[#f5f5f7] text-[11px] font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-black/60 dark:text-zinc-400">
-                  <th className="px-4 py-3">Kode Booking</th>
-                  <th className="px-4 py-3">Unit & Cabang</th>
-                  <th className="px-4 py-3">Jadwal Sewa</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Total & Bayar</th>
-                  <th className="px-4 py-3 text-right">Sisa</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {filteredOrders.map((ord) => (
-                  <tr
-                    key={ord.id}
-                    className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
-                  >
-                    <td className="px-4 py-3 align-top">
-                      <p className="font-mono font-semibold">
+          <>
+            <div className="divide-y divide-zinc-200 dark:divide-zinc-800 md:hidden">
+              {filteredOrders.map((ord) => (
+                <div key={ord.id} className="space-y-2 px-4 py-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="font-mono font-semibold">
                         {ord.bookingCode}
-                      </p>
-                      <p className="mt-0.5 text-[10px] text-zinc-500">
-                        {ord.source === "whatsapp" ? "WhatsApp AI" : "Admin Web"}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <p className="font-medium">{ord.unitSummary}</p>
-                      <p className="mt-0.5 text-[11px] text-zinc-500">
-                        {ord.branchName}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 align-top text-[11px] text-zinc-600 dark:text-zinc-300">
-                      <p>{formatDateTimeId(ord.startAt)}</p>
-                      <p className="text-zinc-500">
-                        s/d {formatDateTimeId(ord.endAt)}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <span className="rounded-full bg-zinc-200 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                      </span>
+                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                         {ord.statusLabel}
                       </span>
-                    </td>
-                    <td className="px-4 py-3 text-right align-top tabular-nums">
-                      <p className="font-semibold">
-                        {formatRupiah(ord.totalAmount)}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400">
-                        Bayar {formatRupiah(ord.paidAmount)}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 text-right align-top tabular-nums">
-                      {ord.remainingAmount > 0 ? (
-                        <span className="font-semibold text-amber-600 dark:text-amber-400">
-                          {formatRupiah(ord.remainingAmount)}
-                        </span>
-                      ) : (
-                        <span className="text-zinc-400">Rp0</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right align-top">
-                      <Link
-                        href={`/orders/${ord.id}/invoice`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        <span>Invoice</span>
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-                {filteredOrders.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="px-4 py-12 text-center text-xs text-zinc-500"
+                    </div>
+                    <Link
+                      href={`/orders/${ord.id}/invoice`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                     >
-                      Belum ada riwayat transaksi yang cocok.
-                    </td>
+                      <FileText className="h-3 w-3" />
+                      <span>Invoice</span>
+                    </Link>
+                  </div>
+
+                  <p className="font-medium text-zinc-800 dark:text-zinc-200">
+                    {ord.unitSummary} · {ord.branchName}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {formatDateTimeId(ord.startAt)} — {formatDateTimeId(ord.endAt)}
+                  </p>
+                  <div className="flex items-center justify-between pt-0.5 tabular-nums">
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Total {formatRupiah(ord.totalAmount)} · Masuk{" "}
+                      {formatRupiah(ord.paidAmount)}
+                    </span>
+                    {ord.remainingAmount > 0 ? (
+                      <span className="font-semibold text-amber-600 dark:text-amber-400">
+                        Sisa {formatRupiah(ord.remainingAmount)}
+                      </span>
+                    ) : (
+                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                        Lunas
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {filteredOrders.length === 0 && (
+                <p className="px-4 py-10 text-center text-xs text-zinc-500">
+                  Belum ada riwayat transaksi yang cocok.
+                </p>
+              )}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-zinc-200 bg-[#f5f5f7] text-[11px] font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-black/60 dark:text-zinc-400">
+                    <th className="px-4 py-3">Kode Booking</th>
+                    <th className="px-4 py-3">Unit & Cabang</th>
+                    <th className="px-4 py-3">Jadwal Sewa</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Total & Bayar</th>
+                    <th className="px-4 py-3 text-right">Sisa</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  {filteredOrders.map((ord) => (
+                    <tr
+                      key={ord.id}
+                      className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
+                    >
+                      <td className="px-4 py-3 align-top">
+                        <p className="font-mono font-semibold">
+                          {ord.bookingCode}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-zinc-500">
+                          {ord.source === "whatsapp" ? "WhatsApp AI" : "Admin Web"}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 align-top">
+                        <p className="font-medium">{ord.unitSummary}</p>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">
+                          {ord.branchName}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 align-top text-[11px] text-zinc-600 dark:text-zinc-300">
+                        <p>{formatDateTimeId(ord.startAt)}</p>
+                        <p className="text-zinc-500">
+                          s/d {formatDateTimeId(ord.endAt)}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 align-top text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+                        {ord.statusLabel}
+                      </td>
+                      <td className="px-4 py-3 text-right align-top tabular-nums">
+                        <p className="font-semibold">
+                          {formatRupiah(ord.totalAmount)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400">
+                          Bayar {formatRupiah(ord.paidAmount)}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 text-right align-top tabular-nums">
+                        {ord.remainingAmount > 0 ? (
+                          <span className="font-semibold text-amber-600 dark:text-amber-400">
+                            {formatRupiah(ord.remainingAmount)}
+                          </span>
+                        ) : (
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            Lunas
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right align-top">
+                        <Link
+                          href={`/orders/${ord.id}/invoice`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          <span>Invoice</span>
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredOrders.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-4 py-12 text-center text-xs text-zinc-500"
+                      >
+                        Belum ada riwayat transaksi yang cocok.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {activeTab === "media" && (

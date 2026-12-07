@@ -367,10 +367,78 @@ export function MonitoringWorkspace({ initialData }: MonitoringWorkspaceProps) {
 
       <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:space-y-4 sm:p-5">
         <h2 className="text-xs font-semibold sm:text-sm">
-          Timeline Armada (7 Hari Mulai {data.anchorDate})
+          Jadwal Armada (7 Hari Mulai {data.anchorDate})
         </h2>
 
-        <div className="overflow-x-auto pb-1">
+        <div className="divide-y divide-zinc-200 dark:divide-zinc-800 md:hidden">
+          {data.units.map((unit) => {
+            const unitOrders = activeOrders.filter(
+              (order) =>
+                order.items.some((item) => item.unitId === unit.id) &&
+                computeSpan(order.startAt, order.endAt) !== null
+            );
+            const unitMaint = data.maintenances.filter(
+              (m) =>
+                m.unitId === unit.id && computeSpan(m.startAt, m.endAt) !== null
+            );
+
+            return (
+              <div key={unit.id} className="space-y-2 py-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono font-semibold">{unit.unitCode}</p>
+                    <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {unit.unitModel.name} · {unit.branch.name}
+                    </p>
+                  </div>
+                  {unitOrders.length === 0 && unitMaint.length === 0 && (
+                    <span className="shrink-0 text-[11px] text-emerald-600 dark:text-emerald-400">
+                      Tersedia
+                    </span>
+                  )}
+                </div>
+
+                {unitOrders.map((order) => {
+                  const tone =
+                    ORDER_STATUS_TONE[order.status.code] ??
+                    "border-zinc-500/30 bg-zinc-500/10";
+                  return (
+                    <button
+                      key={order.id}
+                      type="button"
+                      onClick={() => setSelectedOrderId(order.id)}
+                      className={`w-full cursor-pointer rounded-xl border px-3 py-2 text-left transition-opacity hover:opacity-85 ${tone}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-semibold">
+                          {order.customer.fullNameKtp}
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px]">
+                          {order.bookingCode}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] opacity-80">
+                        {formatDateTimeId(order.startAt)} —{" "}
+                        {formatDateTimeId(order.endAt)}
+                      </p>
+                    </button>
+                  );
+                })}
+
+                {unitMaint.map((maint) => (
+                  <div
+                    key={`mm-${maint.id}`}
+                    className="rounded-xl border border-zinc-400/40 bg-zinc-400/15 px-3 py-2 text-[11px] text-zinc-600 dark:text-zinc-300"
+                  >
+                    Perawatan: {maint.title}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden overflow-x-auto pb-1 md:block">
           <div className="min-w-[680px] space-y-2">
           <div className="grid grid-cols-12 gap-2 border-b border-zinc-200 pb-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <div className="col-span-3">Unit</div>

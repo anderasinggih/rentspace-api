@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Eye,
   MessageCircle,
   Pencil,
   Pin,
@@ -13,10 +12,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
-import {
-  getLabelDotClass,
-  getLabelToneClass,
-} from "@/components/chat/chat-label-utils";
 import { CustomerAvatar } from "@/components/shared/customer-avatar";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
@@ -340,14 +335,114 @@ export function CustomersWorkspace({
           </Button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] border-collapse text-left text-xs">
+        <div className="divide-y divide-zinc-200 dark:divide-zinc-800 md:hidden">
+          {filtered.map((customer) => (
+            <div
+              key={customer.id}
+              onClick={() => router.push(`/customers/${customer.id}`)}
+              className="cursor-pointer space-y-2.5 px-4 py-3.5 text-xs transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <CustomerAvatar
+                    name={customer.fullNameKtp}
+                    avatarUrl={customer.avatarUrl}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      {customer.isPinned && (
+                        <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
+                      )}
+                      <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
+                        {customer.fullNameKtp}
+                      </p>
+                      {customer.status !== "active" && (
+                        <span
+                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_BADGE_CLASS[customer.status]}`}
+                        >
+                          {STATUS_LABELS[customer.status]}
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {customer.phone}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className="flex shrink-0 items-center gap-1"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {customer.conversationId && (
+                    <Link
+                      href={`/chat?conversationId=${customer.conversationId}`}
+                      aria-label={`Buka chat ${customer.fullNameKtp}`}
+                      className="inline-flex items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-[#007aff] dark:border-zinc-700 dark:text-[#0a84ff]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
+                  <Button
+                    type="button"
+                    onPress={() => openEdit(customer)}
+                    aria-label={`Edit ${customer.fullNameKtp}`}
+                    className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    onPress={() => {
+                      void handleDelete(customer.id);
+                    }}
+                    aria-label={`Hapus ${customer.fullNameKtp}`}
+                    className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-red-600 dark:border-zinc-700 dark:text-red-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+
+              {customer.labels.length > 0 && (
+                <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Grup: {customer.labels.map((lbl) => lbl.name).join(", ")}
+                </p>
+              )}
+
+              <div className="flex items-center justify-between gap-2 border-t border-zinc-200/70 pt-2 tabular-nums dark:border-zinc-800/70">
+                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {customer.orderCount} order · {customer.completedCount} selesai
+                </span>
+                <div className="text-right">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    {formatRupiah(customer.totalSpent)}
+                  </span>
+                  {customer.unpaidAmount > 0 && (
+                    <span className="ml-2 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                      Sisa {formatRupiah(customer.unpaidAmount)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <p className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              Tidak ada data penyewa yang sesuai filter.
+            </p>
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[780px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-zinc-200 bg-[#f5f5f7] text-[11px] font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-black/60 dark:text-zinc-400">
-                <th className="px-4 py-3">Penyewa & Grup</th>
+                <th className="px-4 py-3">Penyewa</th>
                 <th className="px-4 py-3">Kontak & Alamat</th>
-                <th className="px-4 py-3">Riwayat Transaksi</th>
-                <th className="px-4 py-3">Transaksi Terakhir</th>
+                <th className="px-4 py-3">Transaksi</th>
+                <th className="px-4 py-3">Order Terakhir</th>
                 <th className="px-4 py-3 text-right">Total Belanja</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
@@ -374,31 +469,23 @@ export function CustomersWorkspace({
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                             {customer.fullNameKtp}
                           </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_BADGE_CLASS[customer.status]}`}
-                          >
-                            {STATUS_LABELS[customer.status]}
-                          </span>
+                          {customer.status !== "active" && (
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_BADGE_CLASS[customer.status]}`}
+                            >
+                              {STATUS_LABELS[customer.status]}
+                            </span>
+                          )}
                         </div>
 
                         {customer.labels.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-1">
-                            {customer.labels.map((lbl) => (
-                              <span
-                                key={lbl.id}
-                                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${getLabelToneClass(lbl.colorTone)}`}
-                              >
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full ${getLabelDotClass(lbl.colorTone)}`}
-                                />
-                                <span>{lbl.name}</span>
-                              </span>
-                            ))}
-                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                            {customer.labels.map((lbl) => lbl.name).join(" · ")}
+                          </p>
                         )}
 
                         {(customer.chatNotes || customer.notes) && (
-                          <p className="mt-1 line-clamp-1 max-w-xs text-[11px] text-zinc-500 dark:text-zinc-400">
+                          <p className="mt-0.5 line-clamp-1 max-w-xs text-[11px] text-zinc-500 dark:text-zinc-400">
                             {customer.chatNotes ?? customer.notes}
                           </p>
                         )}
@@ -434,14 +521,12 @@ export function CustomersWorkspace({
                   <td className="px-4 py-3 align-top">
                     {customer.lastOrder ? (
                       <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[11px] font-semibold">
+                        <p className="text-[11px]">
+                          <span className="font-mono font-semibold">
                             {customer.lastOrder.bookingCode}
-                          </span>
-                          <span className="rounded-md bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                            {customer.lastOrder.statusLabel}
-                          </span>
-                        </div>
+                          </span>{" "}
+                          · {customer.lastOrder.statusLabel}
+                        </p>
                         <p className="mt-0.5 text-[11px] text-zinc-700 dark:text-zinc-300">
                           {customer.lastOrder.unitSummary}
                         </p>
@@ -472,15 +557,6 @@ export function CustomersWorkspace({
                     onClick={(event) => event.stopPropagation()}
                   >
                     <div className="inline-flex items-center justify-end gap-1.5">
-                      <Link
-                        href={`/customers/${customer.id}`}
-                        aria-label={`Detail ${customer.fullNameKtp}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>Detail</span>
-                      </Link>
-
                       {customer.conversationId && (
                         <Link
                           href={`/chat?conversationId=${customer.conversationId}`}
