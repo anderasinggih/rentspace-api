@@ -13,6 +13,7 @@ import { FormSheet } from "@/components/ui/form-sheet";
 import { CRM_STATUS_TONE_BADGE, type CrmStatusTone } from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { RentalPurposeItem } from "@/lib/rental-purpose";
+import { getOrderInvoiceHref } from "@/lib/route-slugs";
 import { OrderProcessPanel } from "./order-process-panel";
 import {
   ORDER_STATUS_TONE,
@@ -331,7 +332,7 @@ export function OrdersWorkspace({
 
               <div className="flex shrink-0 items-center gap-2">
                 <Link
-                  href={`/orders/${order.id}/invoice`}
+                  href={getOrderInvoiceHref(order.bookingCode)}
                   className="rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                 >
                   Invoice

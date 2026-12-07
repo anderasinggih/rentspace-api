@@ -52,6 +52,7 @@ import { CustomerAvatar } from "@/components/shared/customer-avatar";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import { formatRupiah } from "@/lib/format";
+import { getChatProfileHref, getChatThreadHref } from "@/lib/route-slugs";
 import type { ChatFontSize } from "@/services/admin-preference.service";
 import type { WaBotStatusView } from "@/services/wa-gateway.service";
 import type {
@@ -238,6 +239,7 @@ export function ChatWorkspace({
     caption: string;
   } | null>(null);
   const [sending, setSending] = useState(false);
+  const [syncingOlder, setSyncingOlder] = useState(false);
   const [togglingMode, setTogglingMode] = useState(false);
   const [connectionSheetOpen, setConnectionSheetOpen] = useState(false);
   const [invoiceSheetOpen, setInvoiceSheetOpen] = useState(false);
@@ -379,6 +381,13 @@ export function ChatWorkspace({
         | { error?: string };
       if ("conversation" in payload) {
         setDetail(payload);
+        if (typeof window !== "undefined") {
+          window.history.replaceState(
+            null,
+            "",
+            getChatThreadHref(payload.conversation)
+          );
+        }
         setConversations((prev) =>
           prev.map((c) =>
             c.id === conversationId
@@ -394,6 +403,34 @@ export function ChatWorkspace({
       }
     } finally {
       setLoadingThread(false);
+    }
+  }
+
+  async function handleLoadOlderFromWa() {
+    if (!detail) {
+      return;
+    }
+    setSyncingOlder(true);
+    setNotice(null);
+    try {
+      const response = await fetch(
+        `/api/whatsapp/conversations/${detail.conversation.id}/sync-history`,
+        { method: "POST" }
+      );
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setNotice({
+          type: "error",
+          text: payload.error ?? "Gagal meminta pesan lebih lama dari WhatsApp.",
+        });
+        return;
+      }
+      setNotice({
+        type: "ok",
+        text: "Permintaan riwayat lama dikirim ke WhatsApp. Pesan akan muncul otomatis beberapa detik lagi.",
+      });
+    } finally {
+      setSyncingOlder(false);
     }
   }
 
@@ -431,13 +468,29 @@ export function ChatWorkspace({
             }
           }
         }
+        if (
+          botStatus.status === "connecting" ||
+          botStatus.historySync?.status === "syncing"
+        ) {
+          const statusRes = await fetch("/api/whatsapp/status", {
+            cache: "no-store",
+          });
+          if (statusRes.ok) {
+            const statusPayload = (await statusRes.json()) as {
+              bot?: WaBotStatusView;
+            };
+            if (statusPayload.bot) {
+              setBotStatus(statusPayload.bot);
+            }
+          }
+        }
       } catch {
         return;
       }
     }, 4000);
 
     return () => clearInterval(timer);
-  }, [selectedId]);
+  }, [selectedId, botStatus.status, botStatus.historySync?.status]);
 
   async function patchConversation(
     conversationId: number,
@@ -838,6 +891,12 @@ export function ChatWorkspace({
     if (activeFilter === "pinned" && !conv.isPinned) {
       return false;
     }
+    if (activeFilter === "personal" && conv.isGroup) {
+      return false;
+    }
+    if (activeFilter === "groups" && !conv.isGroup) {
+      return false;
+    }
     if (activeFilter === "ai" && conv.mode !== "ai_auto") {
       return false;
     }
@@ -1006,6 +1065,8 @@ export function ChatWorkspace({
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {[
                 { id: "all", label: "Semua" },
+                { id: "personal", label: "Pribadi" },
+                { id: "groups", label: "Grup WA" },
                 { id: "unread", label: "Belum Dibaca" },
                 { id: "pinned", label: "Pin" },
                 { id: "ai", label: "AI" },
@@ -1049,6 +1110,17 @@ export function ChatWorkspace({
             </div>
           </div>
 
+          {botStatus.historySync?.status === "syncing" && (
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-200 bg-sky-500/10 px-3.5 py-2 text-[11px] font-medium text-sky-700 dark:border-zinc-800 dark:text-sky-300">
+              <span>Menyinkronkan riwayat WhatsApp...</span>
+              <span className="tabular-nums">
+                {botStatus.historySync.progress !== null
+                  ? `${botStatus.historySync.progress}%`
+                  : `${botStatus.historySync.totalChatsSynced} chat`}
+              </span>
+            </div>
+          )}
+
           <div className="rp-safe-chat-list min-h-0 flex-1 divide-y divide-zinc-200/70 overflow-y-auto overscroll-y-contain touch-pan-y dark:divide-zinc-900">
             {filteredConversations.map((conv) => {
               const active = conv.id === selectedId;
@@ -1086,12 +1158,18 @@ export function ChatWorkspace({
                       </div>
                       <span
                         className={
-                          conv.mode === "ai_auto"
-                            ? "shrink-0 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
-                            : "shrink-0 rounded-md bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                          conv.isGroup
+                            ? "shrink-0 rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300"
+                            : conv.mode === "ai_auto"
+                              ? "shrink-0 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
+                              : "shrink-0 rounded-md bg-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
                         }
                       >
-                        {conv.mode === "ai_auto" ? "AI" : "Admin"}
+                        {conv.isGroup
+                          ? "Grup"
+                          : conv.mode === "ai_auto"
+                            ? "AI"
+                            : "Admin"}
                       </span>
                     </div>
 
@@ -1157,7 +1235,12 @@ export function ChatWorkspace({
                 <div className="flex min-w-0 items-center gap-2">
                   <Button
                     type="button"
-                    onPress={() => setMobileShowThread(false)}
+                    onPress={() => {
+                      setMobileShowThread(false);
+                      if (typeof window !== "undefined") {
+                        window.history.replaceState(null, "", "/chat");
+                      }
+                    }}
                     aria-label="Kembali ke daftar chat"
                     className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-900 md:hidden"
                   >
@@ -1174,7 +1257,7 @@ export function ChatWorkspace({
                           });
                           return;
                         }
-                        router.push(`/chat/${detail.conversation.id}/profile`);
+                        router.push(getChatProfileHref(detail.conversation));
                       }}
                       aria-label={`Lihat foto profil ${activeName}`}
                       className="shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-85"
@@ -1186,58 +1269,66 @@ export function ChatWorkspace({
                       />
                     </button>
                     <Link
-                      href={`/chat/${detail.conversation.id}/profile`}
+                      href={getChatProfileHref(detail.conversation)}
                       className="min-w-0 rounded-xl px-1 py-0.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
                     >
                       <div className="flex items-center gap-1.5">
                         <p className="truncate text-sm font-semibold">
                           {activeName}
                         </p>
+                        {detail.conversation.isGroup && (
+                          <span className="shrink-0 rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
+                            Grup
+                          </span>
+                        )}
                         {detail.conversation.isPinned && (
                           <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
                         )}
                       </div>
                       <p className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {detail.conversation.phone}
+                        {detail.conversation.isGroup
+                          ? "Grup WhatsApp · Mode Manual"
+                          : detail.conversation.phone}
                       </p>
                     </Link>
                   </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {detail.conversation.mode === "ai_auto" ? (
-                    <Button
-                      type="button"
-                      isDisabled={togglingMode}
-                      onPress={() => {
-                        void patchConversation(
-                          detail.conversation.id,
-                          { mode: "human_takeover" },
-                          "Chat diambil alih Admin. AI aktif kembali otomatis jika idle."
-                        );
-                      }}
-                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-                    >
-                      <UserCheck className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Ambil Alih</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      isDisabled={togglingMode}
-                      onPress={() => {
-                        void patchConversation(
-                          detail.conversation.id,
-                          { mode: "ai_auto" },
-                          "AI Auto aktif untuk chat ini."
-                        );
-                      }}
-                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-2.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
-                    >
-                      <Bot className="h-3.5 w-3.5" />
-                      <span>AI Auto</span>
-                    </Button>
-                  )}
+                  {!detail.conversation.isGroup &&
+                    (detail.conversation.mode === "ai_auto" ? (
+                      <Button
+                        type="button"
+                        isDisabled={togglingMode}
+                        onPress={() => {
+                          void patchConversation(
+                            detail.conversation.id,
+                            { mode: "human_takeover" },
+                            "Chat diambil alih Admin. AI aktif kembali otomatis jika idle."
+                          );
+                        }}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                      >
+                        <UserCheck className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Ambil Alih</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        isDisabled={togglingMode}
+                        onPress={() => {
+                          void patchConversation(
+                            detail.conversation.id,
+                            { mode: "ai_auto" },
+                            "AI Auto aktif untuk chat ini."
+                          );
+                        }}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-2.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+                      >
+                        <Bot className="h-3.5 w-3.5" />
+                        <span>AI Auto</span>
+                      </Button>
+                    ))}
 
                   <MenuTrigger>
                     <Button
@@ -1264,9 +1355,7 @@ export function ChatWorkspace({
                           } else if (action === "labels") {
                             setLabelsSheetOpen(true);
                           } else if (action === "notes") {
-                            router.push(
-                              `/chat/${detail.conversation.id}/profile`
-                            );
+                            router.push(getChatProfileHref(detail.conversation));
                           } else if (action === "starred") {
                             setShowStarredOnly((prev) => !prev);
                           } else if (action === "invoice") {
@@ -1372,7 +1461,7 @@ export function ChatWorkspace({
 
               {detail.conversation.adminNotes && (
                 <Link
-                  href={`/chat/${detail.conversation.id}/profile`}
+                  href={getChatProfileHref(detail.conversation)}
                   className="flex w-full items-center gap-2 border-b border-zinc-200 bg-amber-500/8 px-3.5 py-1.5 text-left text-[11px] text-amber-800 transition-colors hover:bg-amber-500/12 dark:border-zinc-800/80 dark:bg-[#1c1c1e] dark:text-amber-300 sm:px-5"
                 >
                   <StickyNote className="h-3.5 w-3.5 shrink-0" />
@@ -1415,6 +1504,25 @@ export function ChatWorkspace({
                   </div>
                 ) : (
                   <div className="flex w-full flex-col gap-2">
+                    {!showStarredOnly &&
+                      canReply &&
+                      botStatus.status === "open" &&
+                      visibleMessages.length > 0 && (
+                        <div className="mb-1 flex justify-center">
+                          <Button
+                            type="button"
+                            isDisabled={syncingOlder}
+                            onPress={() => {
+                              void handleLoadOlderFromWa();
+                            }}
+                            className="cursor-pointer rounded-full border border-zinc-200 bg-white px-3 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50 data-[disabled]:opacity-50 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-300 dark:hover:bg-zinc-900"
+                          >
+                            {syncingOlder
+                              ? "Meminta riwayat dari WA..."
+                              : "Muat pesan lebih lama dari WA"}
+                          </Button>
+                        </div>
+                      )}
                     {visibleMessages.map((msg) => {
                       const isOutbound = msg.direction === "outbound";
                       const hasStoredImage =

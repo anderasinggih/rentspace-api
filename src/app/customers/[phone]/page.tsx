@@ -1,24 +1,27 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { CustomerProfilePage } from "@/components/shared/customer-profile-page";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
-import { getCustomerFullProfile } from "@/services/customer-profile.service";
+import {
+  getCustomerFullProfile,
+  resolveCustomerByRouteSegment,
+} from "@/services/customer-profile.service";
 
 export const dynamic = "force-dynamic";
 
-interface ChatProfilePageProps {
-  params: Promise<{ id: string }>;
+interface CustomerDetailPageProps {
+  params: Promise<{ phone: string }>;
 }
 
-export default async function ChatProfilePage({
+export default async function CustomerDetailPage({
   params,
-}: ChatProfilePageProps) {
-  const [{ id }, { user, allowed }] = await Promise.all([
+}: CustomerDetailPageProps) {
+  const [{ phone }, { user, allowed }] = await Promise.all([
     params,
-    requirePagePermission("chat.view"),
+    requirePagePermission("customers.view"),
   ]);
   const initialTheme = await resolveInitialTheme(
     user.preferences.themePreference
@@ -27,8 +30,7 @@ export default async function ChatProfilePage({
   if (!allowed) {
     return (
       <AppShell
-        title="Profil Kontak"
-        subtitle="Profil kontak WhatsApp, media, & riwayat transaksi."
+        title="Profil Penyewa"
         adminName={user.displayName}
         roleName={user.roleName}
         permissions={user.permissions}
@@ -39,28 +41,26 @@ export default async function ChatProfilePage({
     );
   }
 
-  const conversationId = Number(id);
-  if (!Number.isInteger(conversationId) || conversationId <= 0) {
+  const resolved = await resolveCustomerByRouteSegment(phone);
+  if (!resolved) {
     notFound();
+  }
+  if (resolved.redirectTo) {
+    redirect(resolved.redirectTo);
   }
 
   let profile;
   try {
-    profile = await getCustomerFullProfile({ conversationId });
+    profile = await getCustomerFullProfile({
+      customerId: resolved.customerId,
+    });
   } catch {
     notFound();
   }
 
-  const title =
-    profile.customer?.fullNameKtp ??
-    profile.conversation?.displayName ??
-    profile.conversation?.phone ??
-    "Profil Kontak";
-
   return (
     <AppShell
-      title={title}
-      subtitle="Profil kontak WhatsApp, level CRM, media, & riwayat transaksi."
+      title={profile.customer?.fullNameKtp ?? "Profil Penyewa"}
       adminName={user.displayName}
       roleName={user.roleName}
       permissions={user.permissions}
@@ -70,8 +70,8 @@ export default async function ChatProfilePage({
         initialProfile={profile}
         canEditCustomer={hasPermission(user.permissions, "customers.write")}
         canReplyChat={hasPermission(user.permissions, "chat.reply")}
-        backHref={`/chat?conversationId=${conversationId}`}
-        backLabel="Kembali ke Chat"
+        backHref="/customers"
+        backLabel="Kembali ke CRM Penyewa"
       />
     </AppShell>
   );

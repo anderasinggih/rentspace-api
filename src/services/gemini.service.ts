@@ -399,6 +399,7 @@ export async function runGeminiPromptWithFailover(input: {
   systemInstruction: string;
   prompt: string;
   responseMimeType?: "text/plain" | "application/json";
+  maxOutputTokens?: number;
   conversationId?: number | null;
 }): Promise<{ text: string; modelName: string }> {
   const config = await getGeminiConfig();
@@ -420,6 +421,7 @@ export async function runGeminiPromptWithFailover(input: {
         config: {
           systemInstruction: input.systemInstruction,
           responseMimeType: input.responseMimeType,
+          maxOutputTokens: input.maxOutputTokens,
         },
       });
       const text = response.text?.trim() ?? "";

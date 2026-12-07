@@ -163,13 +163,13 @@ export async function buildLiveRentalContextMarkdown(): Promise<{
 
   lines.push("", "### Daftar Tujuan Sewa (Database)");
   if (purposeRows.length === 0) {
-    lines.push("- Belum ada kategori tujuan sewa aktif.");
+    lines.push("- Belum ada kategori aktif.");
   } else {
-    for (const purpose of purposeRows) {
-      lines.push(
-        `- \`${purpose.code}\` (${purpose.label})${purpose.aiHint ? ` — ${purpose.aiHint}` : ""}`
-      );
-    }
+    lines.push(
+      purposeRows
+        .map((purpose) => `${purpose.code} (${purpose.label})`)
+        .join(", ")
+    );
   }
 
   return {
@@ -304,6 +304,29 @@ export async function buildCustomerLiveOrdersMarkdown(
     ? purposeLabelByCode.get(customer.primaryPurposeCode) ??
       customer.primaryPurposeCode
     : null;
+  const personalizationParts: string[] = [];
+  if (primaryPurposeLabel) {
+    personalizationParts.push(
+      `Tujuan: ${primaryPurposeLabel} (${customer.primaryPurposeCode})`
+    );
+  }
+  if (customer.preferredCommunicationStyle) {
+    personalizationParts.push(`Gaya: ${customer.preferredCommunicationStyle}`);
+  }
+  if (customer.preferredModelHint) {
+    personalizationParts.push(`Unit: ${customer.preferredModelHint}`);
+  }
+  if (customer.personalizationSummary) {
+    personalizationParts.push(
+      `Profil: ${customer.personalizationSummary.slice(0, 180)}`
+    );
+  }
+  if (customer.marketingAngle) {
+    personalizationParts.push(
+      `Angle: ${customer.marketingAngle.slice(0, 160)}`
+    );
+  }
+
   const profileLines = [
     "### Profil Penyewa (CRM)",
     `- Panggilan (nama depan): kak ${firstName}`,
@@ -313,13 +336,7 @@ export async function buildCustomerLiveOrdersMarkdown(
     `- Alamat: ${customer.address}`,
     `- Status CRM: ${crmStatusRow?.label ?? customer.status}`,
     `- Peringkat Level: ${customerLevel.levelName} (Total bayar: ${formatRupiah(totalSpent)})`,
-    "",
-    "### Personalisasi Individu",
-    `- Tujuan Sewa Utama: ${primaryPurposeLabel ? `${primaryPurposeLabel} (\`${customer.primaryPurposeCode}\`)` : "Belum teridentifikasi"}`,
-    `- Gaya Komunikasi Disukai: ${customer.preferredCommunicationStyle ?? "Belum dicatat"}`,
-    `- Preferensi Unit/Model: ${customer.preferredModelHint ?? "Belum dicatat"}`,
-    `- Ringkasan Profil: ${customer.personalizationSummary ?? "Belum ada ringkasan personalisasi."}`,
-    `- Angle Marketing Individu: ${customer.marketingAngle ?? "Sesuaikan dengan kebutuhan saat ini."}`,
+    `- Personalisasi: ${personalizationParts.length > 0 ? personalizationParts.join(" | ") : "Belum tercatat"}`,
     "",
     "### Daftar Pesanan Milik Nomor Ini",
   ];

@@ -52,6 +52,125 @@ const processedInboundIds = new Set();
 const sentMessageStore = new Map();
 const avatarFetchCache = new Map();
 const pendingInboundBatches = new Map();
+const contactNameMap = new Map();
+const lidToPhoneMap = new Map();
+const groupSubjectCache = new Map();
+const historySyncState = {
+  status: "idle",
+  progress: null,
+  totalChatsSynced: 0,
+  totalMessagesSynced: 0,
+  lastSyncedAt: null,
+  lastError: null,
+};
+let historySyncChain = Promise.resolve();
+
+function extractTimestampMs(rawTs) {
+  if (!rawTs) {
+    return Date.now();
+  }
+  let num = 0;
+  if (typeof rawTs === "number") {
+    num = rawTs;
+  } else if (typeof rawTs === "string") {
+    num = Number(rawTs);
+  } else if (typeof rawTs === "object") {
+    if (typeof rawTs.toNumber === "function") {
+      num = rawTs.toNumber();
+    } else if (typeof rawTs.low === "number") {
+      num = rawTs.low;
+    }
+  }
+  if (!Number.isFinite(num) || num <= 0) {
+    return Date.now();
+  }
+  return num < 10_000_000_000 ? num * 1000 : num;
+}
+
+function unwrapMessageContent(message) {
+  if (!message || typeof message !== "object") {
+    return null;
+  }
+  let current = message;
+  for (let depth = 0; depth < 4; depth += 1) {
+    if (current.ephemeralMessage?.message) {
+      current = current.ephemeralMessage.message;
+    } else if (current.viewOnceMessage?.message) {
+      current = current.viewOnceMessage.message;
+    } else if (current.viewOnceMessageV2?.message) {
+      current = current.viewOnceMessageV2.message;
+    } else if (current.documentWithCaptionMessage?.message) {
+      current = current.documentWithCaptionMessage.message;
+    } else {
+      break;
+    }
+  }
+  return current;
+}
+
+function recordContactMeta(contact) {
+  if (!contact || !contact.id) {
+    return;
+  }
+  const name = (
+    contact.name ||
+    contact.notify ||
+    contact.verifiedName ||
+    ""
+  ).trim();
+  if (name) {
+    contactNameMap.set(contact.id, name);
+  }
+  if (contact.lid && contact.id.endsWith("@s.whatsapp.net")) {
+    lidToPhoneMap.set(contact.lid, contact.id);
+    if (name && !contactNameMap.has(contact.lid)) {
+      contactNameMap.set(contact.lid, name);
+    }
+  }
+  if (contact.id.endsWith("@lid") && contact.phoneNumber) {
+    lidToPhoneMap.set(contact.id, String(contact.phoneNumber));
+  }
+}
+
+async function resolveGroupSubject(jid) {
+  if (groupSubjectCache.has(jid)) {
+    return groupSubjectCache.get(jid);
+  }
+  if (contactNameMap.has(jid)) {
+    return contactNameMap.get(jid);
+  }
+  if (!sock || connectionStatus !== "open") {
+    return null;
+  }
+  try {
+    const meta = await sock.groupMetadata(jid);
+    if (meta?.subject) {
+      groupSubjectCache.set(jid, meta.subject);
+      contactNameMap.set(jid, meta.subject);
+      return meta.subject;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function postHistoryBatch(payload) {
+  const syncUrl = new URL("/api/wa/history-sync", NEXT_WEBHOOK_URL).toString();
+  const response = await fetch(syncUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-bot-secret": WA_BOT_SECRET,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(`HTTP ${response.status}: ${errText.slice(0, 160)}`);
+  }
+  return response.json().catch(() => ({ ok: true }));
+}
 
 async function dispatchWebhookAndReply(waJid, payload, options) {
   const { fromMe, quoteMsg } = options;
@@ -318,7 +437,8 @@ function isAuthorized(req) {
   return crypto.timingSafeEqual(a, b);
 }
 
-function extractMessageText(message) {
+function extractMessageText(rawMessage) {
+  const message = unwrapMessageContent(rawMessage);
   if (!message) {
     return "";
   }
@@ -328,12 +448,14 @@ function extractMessageText(message) {
     message.imageMessage?.caption ||
     message.videoMessage?.caption ||
     message.documentMessage?.caption ||
-    message.documentWithCaptionMessage?.message?.documentMessage?.caption ||
+    message.buttonsResponseMessage?.selectedDisplayText ||
+    message.listResponseMessage?.title ||
     ""
   ).trim();
 }
 
-function extractMediaDescriptor(message) {
+function extractMediaDescriptor(rawMessage) {
+  const message = unwrapMessageContent(rawMessage);
   if (!message) {
     return null;
   }
@@ -358,9 +480,7 @@ function extractMediaDescriptor(message) {
       fileName: null,
     };
   }
-  const doc =
-    message.documentMessage ||
-    message.documentWithCaptionMessage?.message?.documentMessage;
+  const doc = message.documentMessage;
   if (doc) {
     return {
       type: "document",
@@ -371,7 +491,8 @@ function extractMediaDescriptor(message) {
   return null;
 }
 
-function extractQuotedExternalId(message) {
+function extractQuotedExternalId(rawMessage) {
+  const message = unwrapMessageContent(rawMessage);
   if (!message) {
     return null;
   }
@@ -405,7 +526,7 @@ async function startSocket() {
     logger,
     printQRInTerminal: false,
     browser: ["RentalPlus", "Chrome", "1.0.0"],
-    syncFullHistory: false,
+    syncFullHistory: true,
     markOnlineOnConnect: false,
     getMessage: async (key) => {
       if (!key?.id) {
@@ -416,6 +537,207 @@ async function startSocket() {
   });
 
   sock.ev.on("creds.update", saveCreds);
+
+  sock.ev.on("contacts.upsert", (contacts) => {
+    for (const contact of contacts || []) {
+      recordContactMeta(contact);
+    }
+  });
+
+  sock.ev.on("contacts.update", (updates) => {
+    for (const contact of updates || []) {
+      recordContactMeta(contact);
+    }
+  });
+
+  sock.ev.on("chats.phoneNumberShare", ({ lid, jid }) => {
+    if (lid && jid) {
+      lidToPhoneMap.set(lid, jid);
+    }
+  });
+
+  sock.ev.on("chats.upsert", (chats) => {
+    const batchChats = [];
+    for (const chat of chats || []) {
+      const waJid = chat?.id || "";
+      if (
+        !waJid ||
+        waJid === "status@broadcast" ||
+        waJid.endsWith("@newsletter")
+      ) {
+        continue;
+      }
+      if (chat.name) {
+        contactNameMap.set(waJid, chat.name);
+        if (waJid.endsWith("@g.us")) {
+          groupSubjectCache.set(waJid, chat.name);
+        }
+      }
+      const mappedPhone = lidToPhoneMap.get(waJid) || null;
+      batchChats.push({
+        waJid,
+        phone: mappedPhone,
+        displayName: chat.name || contactNameMap.get(waJid) || null,
+        unreadCount:
+          typeof chat.unreadCount === "number" && chat.unreadCount > 0
+            ? chat.unreadCount
+            : 0,
+        lastMessageAtMs: chat.conversationTimestamp
+          ? extractTimestampMs(chat.conversationTimestamp)
+          : null,
+      });
+    }
+    if (batchChats.length > 0) {
+      historySyncChain = historySyncChain
+        .then(() =>
+          postHistoryBatch({ chats: batchChats, messages: [], isLatest: false })
+        )
+        .catch(() => {});
+    }
+  });
+
+  sock.ev.on(
+    "messaging-history.set",
+    ({ chats, contacts, messages, isLatest, progress }) => {
+      for (const contact of contacts || []) {
+        recordContactMeta(contact);
+      }
+
+      const normalizedChats = [];
+      for (const chat of chats || []) {
+        const waJid = chat?.id || "";
+        if (
+          !waJid ||
+          waJid === "status@broadcast" ||
+          waJid.endsWith("@newsletter")
+        ) {
+          continue;
+        }
+        if (chat.name) {
+          contactNameMap.set(waJid, chat.name);
+          if (waJid.endsWith("@g.us")) {
+            groupSubjectCache.set(waJid, chat.name);
+          }
+        }
+        normalizedChats.push({
+          waJid,
+          phone: lidToPhoneMap.get(waJid) || null,
+          displayName: chat.name || contactNameMap.get(waJid) || null,
+          unreadCount:
+            typeof chat.unreadCount === "number" && chat.unreadCount > 0
+              ? chat.unreadCount
+              : 0,
+          lastMessageAtMs: chat.conversationTimestamp
+            ? extractTimestampMs(chat.conversationTimestamp)
+            : null,
+        });
+      }
+
+      const normalizedMessages = [];
+      for (const msg of messages || []) {
+        const waJid = msg?.key?.remoteJid || "";
+        if (
+          !waJid ||
+          waJid === "status@broadcast" ||
+          waJid.endsWith("@newsletter")
+        ) {
+          continue;
+        }
+        const rawBody = extractMessageText(msg.message);
+        const mediaDesc = extractMediaDescriptor(msg.message);
+        if (!rawBody && !mediaDesc) {
+          continue;
+        }
+        const fromMe = Boolean(msg.key?.fromMe);
+        const isGroup = waJid.endsWith("@g.us");
+        const senderLabel =
+          !fromMe && isGroup
+            ? (
+                msg.pushName ||
+                contactNameMap.get(msg.key?.participant || "") ||
+                ""
+              ).trim()
+            : "";
+        const finalBody =
+          senderLabel && rawBody
+            ? `[${senderLabel}]: ${rawBody}`
+            : senderLabel && !rawBody
+              ? `[${senderLabel}]`
+              : rawBody;
+        const senderPn =
+          msg.key?.senderPn ||
+          msg.key?.participantPn ||
+          lidToPhoneMap.get(waJid) ||
+          null;
+
+        normalizedMessages.push({
+          waJid,
+          senderPn,
+          externalId: msg.key?.id || null,
+          fromMe,
+          timestampMs: extractTimestampMs(msg.messageTimestamp),
+          messageType: mediaDesc ? mediaDesc.type : "text",
+          body: finalBody,
+          quotedExternalId: extractQuotedExternalId(msg.message),
+          mediaMimeType: mediaDesc ? mediaDesc.mimeType : null,
+          mediaFileName: mediaDesc ? mediaDesc.fileName : null,
+          pushName: isGroup
+            ? contactNameMap.get(waJid) || null
+            : msg.pushName || contactNameMap.get(waJid) || null,
+        });
+      }
+
+      historySyncState.status = "syncing";
+      historySyncState.progress =
+        typeof progress === "number" ? progress : historySyncState.progress;
+      historySyncState.lastError = null;
+
+      historySyncChain = historySyncChain
+        .then(async () => {
+          const chunkSize = 150;
+          const totalChunks = Math.max(
+            1,
+            Math.ceil(normalizedMessages.length / chunkSize)
+          );
+          for (let i = 0; i < totalChunks; i += 1) {
+            const msgChunk = normalizedMessages.slice(
+              i * chunkSize,
+              (i + 1) * chunkSize
+            );
+            const chatChunk = i === 0 ? normalizedChats : [];
+            const isFinalChunk = Boolean(isLatest) && i === totalChunks - 1;
+            const res = await postHistoryBatch({
+              chats: chatChunk,
+              messages: msgChunk,
+              isLatest: isFinalChunk,
+              totalChatsSynced:
+                historySyncState.totalChatsSynced + chatChunk.length,
+              totalMessagesSynced:
+                historySyncState.totalMessagesSynced + msgChunk.length,
+            });
+            historySyncState.totalChatsSynced += Number(
+              res?.upsertedChats ?? chatChunk.length
+            );
+            historySyncState.totalMessagesSynced += Number(
+              res?.insertedMessages ?? msgChunk.length
+            );
+          }
+          if (isLatest) {
+            historySyncState.status = "completed";
+            historySyncState.progress = 100;
+            historySyncState.lastSyncedAt = new Date().toISOString();
+          }
+        })
+        .catch((error) => {
+          historySyncState.lastError =
+            error instanceof Error ? error.message : String(error);
+          console.error(
+            "[RentalPlus WA Bot] Gagal sync history:",
+            historySyncState.lastError
+          );
+        });
+    }
+  );
 
   sock.ev.on("connection.update", async (update) => {
     const { connection, lastDisconnect, qr } = update;
@@ -503,6 +825,72 @@ async function startSocket() {
             );
           }
         }
+        const groupSubject = await resolveGroupSubject(waJid);
+        const senderLabel = !fromMe
+          ? (
+              msg.pushName ||
+              contactNameMap.get(msg.key?.participant || "") ||
+              ""
+            ).trim()
+          : "";
+        const groupBody =
+          senderLabel && body
+            ? `[${senderLabel}]: ${body}`
+            : senderLabel && !body
+              ? `[${senderLabel}]`
+              : body;
+        void enqueueChat(waJid, async () => {
+          try {
+            let mediaPayload = null;
+            if (mediaDesc && sock) {
+              try {
+                const downloaded = await downloadMediaMessage(
+                  msg,
+                  "buffer",
+                  {},
+                  {
+                    logger,
+                    reuploadRequest: sock.updateMediaMessage,
+                  }
+                );
+                if (
+                  Buffer.isBuffer(downloaded) &&
+                  downloaded.length > 0 &&
+                  downloaded.length <= 25 * 1024 * 1024
+                ) {
+                  mediaPayload = {
+                    type: mediaDesc.type,
+                    mimeType: mediaDesc.mimeType,
+                    fileName: mediaDesc.fileName,
+                    base64: downloaded.toString("base64"),
+                  };
+                }
+              } catch {}
+            }
+            if (!groupBody && !mediaPayload) {
+              return;
+            }
+            await dispatchWebhookAndReply(
+              waJid,
+              {
+                waJid,
+                senderPn: null,
+                body: groupBody,
+                pushName: groupSubject || null,
+                externalId,
+                quotedExternalId: extractQuotedExternalId(msg.message),
+                fromMe,
+                media: mediaPayload,
+              },
+              { fromMe, quoteMsg: msg }
+            );
+          } catch (error) {
+            console.error(
+              "[RentalPlus WA Bot] Gagal memproses pesan grup:",
+              error instanceof Error ? error.message : String(error)
+            );
+          }
+        });
         continue;
       }
 
@@ -698,7 +1086,44 @@ app.get("/status", (_req, res) => {
     qrDataUrl,
     phone: rawId,
     pushName: botUser?.name || null,
+    historySync: historySyncState,
   });
+});
+
+app.post("/sync-chat-history", async (req, res) => {
+  try {
+    if (!sock || connectionStatus !== "open") {
+      res.status(503).json({ error: "WhatsApp Bot belum terhubung." });
+      return;
+    }
+    const { jid, oldestExternalId, oldestFromMe, oldestTimestampMs, count } =
+      req.body || {};
+    if (!jid || !oldestExternalId || !oldestTimestampMs) {
+      res.status(400).json({
+        error:
+          "Parameter jid, oldestExternalId, dan oldestTimestampMs wajib diisi.",
+      });
+      return;
+    }
+    const safeCount = Math.min(100, Math.max(10, Number(count || 50)));
+    const requestId = await sock.fetchMessageHistory(
+      safeCount,
+      {
+        remoteJid: String(jid),
+        fromMe: Boolean(oldestFromMe),
+        id: String(oldestExternalId),
+      },
+      Number(oldestTimestampMs)
+    );
+    res.json({ ok: true, requestId: requestId || null });
+  } catch (error) {
+    res.status(500).json({
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal menarik riwayat pesan lebih lama.",
+    });
+  }
 });
 
 app.get("/profile-picture", async (req, res) => {
@@ -927,6 +1352,12 @@ app.post("/logout", async (_req, res) => {
     fs.rmSync(AUTH_DIR, { recursive: true, force: true });
     qrDataUrl = null;
     connectionStatus = "close";
+    historySyncState.status = "idle";
+    historySyncState.progress = null;
+    historySyncState.totalChatsSynced = 0;
+    historySyncState.totalMessagesSynced = 0;
+    historySyncState.lastSyncedAt = null;
+    historySyncState.lastError = null;
     await startSocket();
     res.json({ ok: true });
   } catch (error) {

@@ -9,6 +9,7 @@ import {
   verifyInvoiceShareToken,
 } from "@/lib/invoice-token";
 import { generateDynamicQrisDataUrl } from "@/lib/qris";
+import { getOrderInvoiceHref, isLegacyNumericId } from "@/lib/route-slugs";
 import { getStaticQrisInfo } from "./qris-settings.service";
 
 export interface DynamicQrisOption {
@@ -375,4 +376,54 @@ export async function getPublicOrderInvoiceByCode(
   }
 
   return getOrderInvoiceData(matched.id);
+}
+
+export async function resolveOrderInvoiceByRouteSegment(
+  rawSegment: string
+): Promise<{
+  orderId: number;
+  bookingCode: string;
+  redirectTo: string | null;
+} | null> {
+  const segment = decodeURIComponent(rawSegment).trim();
+  if (!segment) {
+    return null;
+  }
+
+  if (isLegacyNumericId(segment)) {
+    const id = Number.parseInt(segment, 10);
+    const [matched] = await db
+      .select({ id: orders.id, bookingCode: orders.bookingCode })
+      .from(orders)
+      .where(eq(orders.id, id))
+      .limit(1);
+    if (!matched) {
+      return null;
+    }
+    return {
+      orderId: matched.id,
+      bookingCode: matched.bookingCode,
+      redirectTo: getOrderInvoiceHref(matched.bookingCode),
+    };
+  }
+
+  const normalizedCode = segment.toUpperCase();
+  const [matched] = await db
+    .select({ id: orders.id, bookingCode: orders.bookingCode })
+    .from(orders)
+    .where(eq(orders.bookingCode, normalizedCode))
+    .limit(1);
+
+  if (!matched) {
+    return null;
+  }
+
+  return {
+    orderId: matched.id,
+    bookingCode: matched.bookingCode,
+    redirectTo:
+      segment !== matched.bookingCode
+        ? getOrderInvoiceHref(matched.bookingCode)
+        : null,
+  };
 }

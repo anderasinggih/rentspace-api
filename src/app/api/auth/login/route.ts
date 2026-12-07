@@ -6,6 +6,7 @@ import { setAdminSessionCookie } from "@/lib/auth";
 import { verifyPassword } from "@/lib/crypto";
 import { resolveAllowedLandingPath } from "@/lib/rbac";
 import { assertNonEmpty } from "@/lib/validation";
+import { recordActivity } from "@/services/activity.service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,6 +51,18 @@ export async function POST(request: NextRequest) {
       id: user.id,
       username: user.username,
       displayName: user.displayName,
+    });
+
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: user.id,
+      actorName: user.displayName,
+      module: "auth",
+      action: "auth.login",
+      entityType: "user",
+      entityId: user.username,
+      entityLabel: user.displayName,
+      summary: `${user.displayName} (${user.username}) masuk ke dashboard`,
     });
 
     const permissions = (user.role?.permissions ?? []).map(

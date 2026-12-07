@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
+import { formatRupiah } from "@/lib/format";
+import { recordActivity } from "@/services/activity.service";
 import {
   createManualFinanceEntry,
   deleteManualFinanceEntry,
@@ -44,7 +46,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("finance.write");
+  const { session, errorResponse } =
+    await requireApiPermission("finance.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -58,12 +61,27 @@ export async function POST(request: NextRequest) {
       transactionDate?: unknown;
     };
 
+    const amount = Number(body.amount);
+    const description = String(body.description ?? "");
     const id = await createManualFinanceEntry({
       branchId: Number(body.branchId),
       categoryId: Number(body.categoryId),
-      amount: Number(body.amount),
-      description: String(body.description ?? ""),
+      amount,
+      description,
       transactionDate: String(body.transactionDate ?? ""),
+    });
+
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "finance",
+      action: "finance.entry_created",
+      entityType: "finance",
+      entityId: String(id),
+      entityLabel: description.slice(0, 80) || `Kas #${id}`,
+      entityHref: "/finance",
+      summary: `Mencatat mutasi kas ${formatRupiah(amount)}: ${description.slice(0, 120)}`,
     });
 
     const filter = parseFilter(request.nextUrl.searchParams);
@@ -83,14 +101,28 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("finance.write");
+  const { session, errorResponse } =
+    await requireApiPermission("finance.write");
   if (errorResponse) {
     return errorResponse;
   }
 
   try {
     const body = (await request.json()) as { id?: unknown };
-    await deleteManualFinanceEntry(Number(body.id));
+    const id = Number(body.id);
+    await deleteManualFinanceEntry(id);
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "finance",
+      action: "finance.entry_deleted",
+      entityType: "finance",
+      entityId: String(id),
+      entityLabel: `Kas #${id}`,
+      entityHref: "/finance",
+      summary: `Menghapus catatan kas manual #${id}`,
+    });
     const filter = parseFilter(request.nextUrl.searchParams);
     const data = await getFinanceOverviewData(filter);
     return NextResponse.json(data);

@@ -2,7 +2,9 @@ import { relations } from "drizzle-orm";
 import {
   boolean,
   datetime,
+  index,
   int,
+  longtext,
   mysqlEnum,
   mysqlTable,
   text,
@@ -89,6 +91,35 @@ export const appSettings = mysqlTable("app_settings", {
   updatedAt: datetime("updated_at").notNull(),
 });
 
+export const activityLogs = mysqlTable(
+  "activity_logs",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    actorType: mysqlEnum("actor_type", ["admin", "ai", "system"]).notNull(),
+    actorUserId: int("actor_user_id").references(() => adminUsers.id, {
+      onDelete: "set null",
+    }),
+    actorName: varchar("actor_name", { length: 120 }).notNull(),
+    module: varchar("module", { length: 48 }).notNull(),
+    action: varchar("action", { length: 80 }).notNull(),
+    entityType: varchar("entity_type", { length: 60 }),
+    entityId: varchar("entity_id", { length: 80 }),
+    entityLabel: varchar("entity_label", { length: 180 }),
+    entityHref: varchar("entity_href", { length: 240 }),
+    summary: varchar("summary", { length: 255 }).notNull(),
+    changesJson: longtext("changes_json"),
+    createdAt: datetime("created_at").notNull(),
+  },
+  (table) => [
+    index("activity_logs_created_idx").on(table.createdAt),
+    index("activity_logs_module_created_idx").on(table.module, table.createdAt),
+    index("activity_logs_actor_created_idx").on(
+      table.actorType,
+      table.createdAt
+    ),
+  ]
+);
+
 export const rolesRelations = relations(roles, ({ many }) => ({
   permissions: many(rolePermissions),
   users: many(adminUsers),
@@ -104,7 +135,7 @@ export const rolePermissionsRelations = relations(
   })
 );
 
-export const adminUsersRelations = relations(adminUsers, ({ one }) => ({
+export const adminUsersRelations = relations(adminUsers, ({ one, many }) => ({
   role: one(roles, {
     fields: [adminUsers.roleId],
     references: [roles.id],
@@ -112,5 +143,13 @@ export const adminUsersRelations = relations(adminUsers, ({ one }) => ({
   defaultBranch: one(branches, {
     fields: [adminUsers.defaultBranchId],
     references: [branches.id],
+  }),
+  activityLogs: many(activityLogs),
+}));
+
+export const activityLogsRelations = relations(activityLogs, ({ one }) => ({
+  actorUser: one(adminUsers, {
+    fields: [activityLogs.actorUserId],
+    references: [adminUsers.id],
   }),
 }));

@@ -11,7 +11,7 @@ import {
   waMessages,
 } from "@/db/schema";
 import { resolveCustomerLevel } from "@/lib/crm-level";
-import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import { formatRupiah } from "@/lib/format";
 import {
   assertCommunicationStyle,
   computePrimaryPurposeCode,
@@ -168,7 +168,7 @@ export async function analyzeCustomerPersonalizationWithAi(
         items: { with: { unit: { with: { unitModel: true } } } },
       },
       orderBy: [desc(orders.id)],
-      limit: 20,
+      limit: 8,
     }),
     listRentalPurposes(false),
     db
@@ -191,13 +191,14 @@ export async function analyzeCustomerPersonalizationWithAi(
         })
         .from(waMessages)
         .where(eq(waMessages.conversationId, conv.id))
-        .orderBy(desc(waMessages.id))
-        .limit(40)
+        .orderBy(desc(waMessages.createdAt), desc(waMessages.id))
+        .limit(16)
     : [];
 
   const chatTranscript = [...recentMessages]
     .reverse()
-    .map((m) => `[${m.senderType}] ${m.body.slice(0, 220)}`)
+    .filter((m) => m.senderType !== "system" && m.body.trim().length > 0)
+    .map((m) => `[${m.senderType}] ${m.body.trim().slice(0, 140)}`)
     .join("\n");
 
   const orderSummary =
@@ -207,41 +208,35 @@ export async function analyzeCustomerPersonalizationWithAi(
             const models = ord.items
               .map((i) => i.unit.unitModel.name)
               .join(", ");
-            return `- ${ord.bookingCode} | ${ord.status.label} | ${models} | Cabang ${ord.branch.name} | Tujuan: ${ord.rentalPurposeCode ?? "belum dicatat"}${ord.rentalPurposeDetail ? ` (${ord.rentalPurposeDetail})` : ""} | Total ${formatRupiah(ord.totalAmount)} | ${formatDateTimeId(ord.startAt)}`;
+            return `${ord.bookingCode}|${ord.status.code}|${models}|${ord.rentalPurposeCode ?? "-"}${ord.rentalPurposeDetail ? `(${ord.rentalPurposeDetail.slice(0, 40)})` : ""}`;
           })
           .join("\n")
-      : "- Belum ada transaksi.";
+      : "-";
 
   const purposeCatalogText = purposes
-    .map((p) => `- ${p.code}: ${p.label}${p.aiHint ? ` (${p.aiHint})` : ""}`)
-    .join("\n");
+    .map((p) => `${p.code}=${p.label}`)
+    .join(", ");
 
   const systemInstruction = [
-    "Kamu adalah analis CRM & pemasaran untuk bisnis rental HP.",
-    "Tugasmu menyusun profil personalisasi individu yang akurat, objektif, dan ringkas dalam Bahasa Indonesia berdasarkan data transaksi & riwayat chat nyata.",
-    "Jangan mengarang fakta yang tidak ada di data. Kembalikan HANYA JSON valid dengan struktur tepat:",
-    '{"primaryPurposeCode": string | null, "preferredCommunicationStyle": "santai" | "ringkas" | "formal" | "detail" | null, "preferredModelHint": string | null, "personalizationSummary": string, "marketingAngle": string}',
+    "Analis CRM rental HP. Kembalikan HANYA JSON valid ringkas (Bahasa Indonesia, tanpa mengarang fakta):",
+    '{"primaryPurposeCode":string|null,"preferredCommunicationStyle":"santai"|"ringkas"|"formal"|"detail"|null,"preferredModelHint":string|null,"personalizationSummary":string,"marketingAngle":string}',
+    "Batasi personalizationSummary <= 160 karakter dan marketingAngle <= 140 karakter.",
   ].join("\n");
 
   const prompt = [
-    `Nama Penyewa: ${customer.fullNameKtp}`,
-    `Catatan CRM: ${customer.notes ?? "-"}`,
-    `Catatan Chat Admin: ${conv?.adminNotes ?? "-"}`,
-    "",
-    "Daftar Kode Tujuan Sewa Valid (pilih salah satu code di bawah atau null):",
-    purposeCatalogText,
-    "",
-    "Riwayat Transaksi:",
-    orderSummary,
-    "",
-    "Riwayat Chat WhatsApp Terbaru:",
-    chatTranscript || "- Belum ada riwayat chat.",
+    `Nama: ${customer.fullNameKtp}`,
+    ...(customer.notes ? [`Catatan: ${customer.notes.slice(0, 120)}`] : []),
+    ...(conv?.adminNotes ? [`CatatanChat: ${conv.adminNotes.slice(0, 120)}`] : []),
+    `KodeTujuan: ${purposeCatalogText}`,
+    `Order:\n${orderSummary}`,
+    `Chat:\n${chatTranscript || "-"}`,
   ].join("\n");
 
   const { text } = await runGeminiPromptWithFailover({
     systemInstruction,
     prompt,
     responseMimeType: "application/json",
+    maxOutputTokens: 280,
     conversationId: conv?.id ?? null,
   });
 
@@ -344,42 +339,36 @@ export async function generatePersonalizedMarketingDraft(
   const promoLines =
     activePromos.length > 0
       ? activePromos
+          .slice(0, 4)
           .map(
             (p) =>
-              `- Kode ${p.code} (${p.name}): diskon ${p.discountType === "percent" ? `${p.discountValue}%` : formatRupiah(p.discountValue)}`
+              `${p.code}:${p.discountType === "percent" ? `${p.discountValue}%` : formatRupiah(p.discountValue)}`
           )
-          .join("\n")
-      : "- Tidak ada promo aktif saat ini (dilarang mengarang diskon).";
+          .join(", ")
+      : "tidak ada";
 
   const systemInstruction = [
-    `Kamu menulis 1 pesan WhatsApp personal dari tim ${businessName} untuk satu pelanggan spesifik.`,
-    "Aturan wajib:",
-    "- Bahasa Indonesia natural, manusiawi, sopan, singkat (2-4 kalimat), tanpa embel-embel lebay atau klise iklan.",
-    "- Sapa memakai nama depan pelanggan.",
-    "- Sesuaikan nada bicara dengan gaya komunikasi pelanggan dan tujuan sewa utamanya.",
-    "- Dilarang mengarang diskon atau harga; sebutkan promo hanya jika tercantum pada daftar Promo Aktif.",
-    "- Kembalikan HANYA teks pesan WhatsApp siap kirim tanpa penjelasan pembuka atau tanda kutip.",
-  ].join("\n");
+    `Tulis 1 pesan WA personal dari ${businessName} (Bahasa Indonesia natural, 2-3 kalimat, sapa nama depan, sesuaikan gaya & kebutuhan, tanpa klise/mengarang promo). Balas HANYA isi pesan.`,
+  ].join(" ");
 
   const prompt = [
-    `Tujuan Pesan: ${goal}`,
-    `Nama Depan: Kak ${firstName}`,
-    `Level CRM: ${levelInfo.levelName}`,
-    `Tujuan Sewa Utama: ${purposeMeta ? `${purposeMeta.label}${purposeMeta.aiHint ? ` — ${purposeMeta.aiHint}` : ""}` : "Belum ditentukan"}`,
-    `Gaya Komunikasi: ${customer.preferredCommunicationStyle ?? "santai"}`,
-    `Preferensi Unit: ${customer.preferredModelHint ?? "-"}`,
-    `Ringkasan Profil Individu: ${customer.personalizationSummary ?? "-"}`,
-    `Angle Marketing: ${customer.marketingAngle ?? "-"}`,
-    `Riwayat Unit Terakhir: ${orderRows[0]?.items.map((i) => i.unit.unitModel.name).join(", ") || "-"}`,
-    "",
-    "Promo Aktif di Database:",
-    promoLines,
+    `TujuanPesan: ${goal}`,
+    `Sapa: Kak ${firstName} (${levelInfo.levelName})`,
+    `TujuanSewa: ${purposeMeta?.label ?? "-"} | Gaya: ${customer.preferredCommunicationStyle ?? "santai"} | Unit: ${customer.preferredModelHint ?? orderRows[0]?.items.map((i) => i.unit.unitModel.name).join(", ") ?? "-"}`,
+    ...(customer.personalizationSummary
+      ? [`Profil: ${customer.personalizationSummary.slice(0, 160)}`]
+      : []),
+    ...(customer.marketingAngle
+      ? [`Angle: ${customer.marketingAngle.slice(0, 140)}`]
+      : []),
+    `PromoAktif: ${promoLines}`,
   ].join("\n");
 
   const result = await runGeminiPromptWithFailover({
     systemInstruction,
     prompt,
     responseMimeType: "text/plain",
+    maxOutputTokens: 220,
   });
 
   return {

@@ -75,7 +75,7 @@ export function ChatMediaContent({
             Lihat Gambar / Invoice
           </Link>
         ) : (
-          <span>Gambar QRIS / Media</span>
+          <span>Foto (riwayat WA)</span>
         )}
       </div>
     );
@@ -98,7 +98,7 @@ export function ChatMediaContent({
     return (
       <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-lg bg-black/15 px-2.5 py-1 text-[11px] font-medium">
         <Video className="h-3.5 w-3.5 shrink-0" />
-        <span>Video</span>
+        <span>Video (riwayat WA)</span>
       </div>
     );
   }

@@ -1,6 +1,7 @@
 export type PermissionKey =
   | "dashboard.view"
   | "monitoring.view"
+  | "activity.view"
   | "orders.view"
   | "orders.write"
   | "orders.process"
@@ -47,6 +48,11 @@ export const PERMISSION_GROUPS: PermissionGroupDefinition[] = [
         key: "monitoring.view",
         label: "Lihat Monitoring",
         description: "Akses kalender dan jadwal timeline armada.",
+      },
+      {
+        key: "activity.view",
+        label: "Lihat Riwayat Aktivitas",
+        description: "Melihat log audit perubahan sistem, order, CRM, dan AI.",
       },
     ],
   },
@@ -229,6 +235,14 @@ export const MENU_ACCESS_MODULES: MenuAccessModule[] = [
     dependentActionPermissions: [],
   },
   {
+    id: "activity",
+    label: "Activity",
+    route: "/activity",
+    description: "Log audit perubahan transaksi, CRM, unit, pengaturan, dan AI.",
+    viewPermission: "activity.view",
+    dependentActionPermissions: [],
+  },
+  {
     id: "chat",
     label: "Live Chat WA",
     route: "/chat",
@@ -389,6 +403,7 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
     permissions: [
       "dashboard.view",
       "monitoring.view",
+      "activity.view",
       "orders.view",
       "orders.write",
       "orders.process",
@@ -409,6 +424,7 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
     permissions: [
       "dashboard.view",
       "monitoring.view",
+      "activity.view",
       "orders.view",
       "chat.view",
       "units.view",
@@ -428,6 +444,7 @@ export const LANDING_PATH_OPTIONS: Array<{
 }> = [
   { path: "/dashboard", label: "Dashboard", permission: "dashboard.view" },
   { path: "/monitoring", label: "Monitoring", permission: "monitoring.view" },
+  { path: "/activity", label: "Activity", permission: "activity.view" },
   { path: "/orders", label: "Transaksi", permission: "orders.view" },
   { path: "/chat", label: "Live Chat WA", permission: "chat.view" },
   { path: "/units", label: "Unit & Cabang", permission: "units.view" },

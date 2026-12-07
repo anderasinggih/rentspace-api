@@ -10,6 +10,7 @@ import {
   listRolesWithPermissions,
   updateRoleWithPermissions,
 } from "@/services/access-control.service";
+import { recordActivity } from "@/services/activity.service";
 
 export async function GET() {
   const { errorResponse } = await requireApiAnyPermission([
@@ -24,7 +25,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("roles.manage");
+  const { session, errorResponse } =
+    await requireApiPermission("roles.manage");
   if (errorResponse) {
     return errorResponse;
   }
@@ -37,6 +39,18 @@ export async function POST(request: NextRequest) {
       description: body.description,
       permissions: body.permissions,
     });
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "access",
+      action: "role.created",
+      entityType: "role",
+      entityId: String(body.code ?? id),
+      entityLabel: String(body.name ?? body.code ?? id),
+      entityHref: "/settings/access",
+      summary: `Membuat role baru "${String(body.name ?? body.code ?? id)}"`,
+    });
     const items = await listRolesWithPermissions();
     return NextResponse.json({ ok: true, id, items }, { status: 201 });
   } catch (error) {
@@ -48,7 +62,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("roles.manage");
+  const { session, errorResponse } =
+    await requireApiPermission("roles.manage");
   if (errorResponse) {
     return errorResponse;
   }
@@ -61,6 +76,18 @@ export async function PATCH(request: NextRequest) {
       description: body.description,
       permissions: body.permissions,
     });
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "access",
+      action: "role.updated",
+      entityType: "role",
+      entityId: String(body.id ?? ""),
+      entityLabel: String(body.name ?? `Role #${body.id}`),
+      entityHref: "/settings/access",
+      summary: `Memperbarui hak akses role "${String(body.name ?? `#${body.id}`)}"`,
+    });
     const items = await listRolesWithPermissions();
     return NextResponse.json({ ok: true, items });
   } catch (error) {
@@ -72,7 +99,8 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("roles.manage");
+  const { session, errorResponse } =
+    await requireApiPermission("roles.manage");
   if (errorResponse) {
     return errorResponse;
   }
@@ -80,6 +108,18 @@ export async function DELETE(request: NextRequest) {
   try {
     const id = request.nextUrl.searchParams.get("id");
     await deleteCustomRole(id);
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "access",
+      action: "role.deleted",
+      entityType: "role",
+      entityId: String(id ?? ""),
+      entityLabel: `Role #${id ?? ""}`,
+      entityHref: "/settings/access",
+      summary: `Menghapus role kustom #${id ?? ""}`,
+    });
     const items = await listRolesWithPermissions();
     return NextResponse.json({ ok: true, items });
   } catch (error) {

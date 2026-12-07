@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import { getOrderInvoiceHref } from "@/lib/route-slugs";
 import type { FinanceOverviewData } from "@/services/finance.service";
 
 interface FinanceWorkspaceProps {
@@ -327,7 +328,7 @@ export function FinanceWorkspace({
                   </span>
                   {entry.orderId && entry.bookingCode && (
                     <Link
-                      href={`/orders/${entry.orderId}/invoice`}
+                      href={getOrderInvoiceHref(entry.bookingCode)}
                       className="font-mono text-[11px] font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
                     >
                       {entry.bookingCode}

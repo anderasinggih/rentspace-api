@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import { getOrderInvoiceHref } from "@/lib/route-slugs";
 import { OrderInspectionSection } from "./order-inspection-section";
 import {
   ORDER_STATUS_TONE,
@@ -189,7 +190,7 @@ export function OrderProcessPanel({
 
           <div className="flex shrink-0 items-center gap-1.5">
             <Link
-              href={`/orders/${order.id}/invoice`}
+              href={getOrderInvoiceHref(order.bookingCode)}
               className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-200"
             >
               Invoice

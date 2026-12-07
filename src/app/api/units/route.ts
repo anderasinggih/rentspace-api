@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { units } from "@/db/schema";
 import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import { recordActivity } from "@/services/activity.service";
 
 const VALID_STATUSES = new Set(["available", "maintenance", "retired"]);
 
@@ -26,7 +27,7 @@ function parseOptionalBatteryHealth(value: unknown): number | null {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("units.write");
+  const { session, errorResponse } = await requireApiPermission("units.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -67,6 +68,19 @@ export async function POST(request: NextRequest) {
       })
       .$returningId();
 
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "units",
+      action: "unit.created",
+      entityType: "unit",
+      entityId: unitCode,
+      entityLabel: unitCode,
+      entityHref: "/units",
+      summary: `Menambahkan unit baru ${unitCode} (${color})`,
+    });
+
     return NextResponse.json({ ok: true, id: inserted.id }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -77,7 +91,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("units.write");
+  const { session, errorResponse } = await requireApiPermission("units.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -117,6 +131,19 @@ export async function PATCH(request: NextRequest) {
       })
       .where(eq(units.id, id));
 
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "units",
+      action: "unit.updated",
+      entityType: "unit",
+      entityId: unitCode,
+      entityLabel: unitCode,
+      entityHref: "/units",
+      summary: `Memperbarui unit ${unitCode} (status: ${operationalStatus})`,
+    });
+
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
@@ -127,14 +154,32 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("units.write");
+  const { session, errorResponse } = await requireApiPermission("units.write");
   if (errorResponse) {
     return errorResponse;
   }
 
   try {
     const id = assertPositiveInt(request.nextUrl.searchParams.get("id"), "ID unit");
+    const [existing] = await db
+      .select({ unitCode: units.unitCode })
+      .from(units)
+      .where(eq(units.id, id))
+      .limit(1);
     await db.delete(units).where(eq(units.id, id));
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "units",
+      action: "unit.deleted",
+      entityType: "unit",
+      entityId: existing?.unitCode ?? String(id),
+      entityLabel: existing?.unitCode ?? `Unit #${id}`,
+      entityHref: "/units",
+      summary: `Menghapus unit ${existing?.unitCode ?? `#${id}`}`,
+    });
+
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiPermission } from "@/lib/api-auth";
+import { getChatThreadHref } from "@/lib/route-slugs";
+import { recordActivity } from "@/services/activity.service";
 import {
   getWaConversationDetail,
   listWaConversations,
@@ -34,7 +36,7 @@ export async function PATCH(
   request: NextRequest,
   context: ConversationRouteContext
 ) {
-  const { errorResponse } = await requireApiPermission("chat.reply");
+  const { session, errorResponse } = await requireApiPermission("chat.reply");
   if (errorResponse) {
     return errorResponse;
   }
@@ -122,6 +124,28 @@ export async function PATCH(
       getWaConversationDetail(conversationId, false),
       listWaConversations(),
     ]);
+    if (patch.mode !== undefined || patch.adminNotes !== undefined) {
+      const label =
+        detail.conversation.customerName ??
+        detail.conversation.displayName ??
+        detail.conversation.phone;
+      await recordActivity({
+        actorType: "admin",
+        actorUserId: session.userId,
+        actorName: session.displayName,
+        module: "chat",
+        action:
+          patch.mode !== undefined ? "chat.mode_changed" : "chat.notes_updated",
+        entityType: "conversation",
+        entityId: detail.conversation.phone,
+        entityLabel: label,
+        entityHref: getChatThreadHref(detail.conversation),
+        summary:
+          patch.mode !== undefined
+            ? `Mengubah mode chat ${label} ke ${patch.mode === "ai_auto" ? "AI Auto" : "Mode Admin"}`
+            : `Memperbarui catatan internal chat ${label}`,
+      });
+    }
     return NextResponse.json({ ok: true, detail, conversations });
   } catch (error) {
     const message =

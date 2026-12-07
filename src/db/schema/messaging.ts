@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import {
   boolean,
   datetime,
+  index,
   int,
   longtext,
   mysqlEnum,
@@ -13,67 +14,84 @@ import {
 import { customers } from "./crm";
 import { orders } from "./orders";
 
-export const waConversations = mysqlTable("wa_conversations", {
-  id: int("id").primaryKey().autoincrement(),
-  customerId: int("customer_id").references(() => customers.id, {
-    onDelete: "set null",
-  }),
-  waJid: varchar("wa_jid", { length: 120 }).notNull().unique(),
-  phone: varchar("phone", { length: 24 }).notNull(),
-  displayName: varchar("display_name", { length: 160 }),
-  avatarUrl: text("avatar_url"),
-  mode: mysqlEnum("mode", ["ai_auto", "human_takeover"])
-    .notNull()
-    .default("ai_auto"),
-  humanTakeoverUntil: datetime("human_takeover_until"),
-  isPinned: boolean("is_pinned").notNull().default(false),
-  isMarkedUnread: boolean("is_marked_unread").notNull().default(false),
-  adminNotes: text("admin_notes"),
-  lastMessageAt: datetime("last_message_at").notNull(),
-  unreadCount: int("unread_count").notNull().default(0),
-  createdAt: datetime("created_at").notNull(),
-  updatedAt: datetime("updated_at").notNull(),
-});
+export const waConversations = mysqlTable(
+  "wa_conversations",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    customerId: int("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    waJid: varchar("wa_jid", { length: 120 }).notNull().unique(),
+    phone: varchar("phone", { length: 24 }).notNull(),
+    displayName: varchar("display_name", { length: 160 }),
+    avatarUrl: text("avatar_url"),
+    mode: mysqlEnum("mode", ["ai_auto", "human_takeover"])
+      .notNull()
+      .default("ai_auto"),
+    humanTakeoverUntil: datetime("human_takeover_until"),
+    isPinned: boolean("is_pinned").notNull().default(false),
+    isMarkedUnread: boolean("is_marked_unread").notNull().default(false),
+    adminNotes: text("admin_notes"),
+    lastMessageAt: datetime("last_message_at").notNull(),
+    unreadCount: int("unread_count").notNull().default(0),
+    createdAt: datetime("created_at").notNull(),
+    updatedAt: datetime("updated_at").notNull(),
+  },
+  (table) => [index("wa_conversations_phone_idx").on(table.phone)]
+);
 
-export const waMessages = mysqlTable("wa_messages", {
-  id: int("id").primaryKey().autoincrement(),
-  conversationId: int("conversation_id")
-    .notNull()
-    .references(() => waConversations.id, { onDelete: "cascade" }),
-  externalId: varchar("external_id", { length: 160 }),
-  replyToMessageId: int("reply_to_message_id"),
-  direction: mysqlEnum("direction", ["inbound", "outbound"]).notNull(),
-  senderType: mysqlEnum("sender_type", [
-    "customer",
-    "ai",
-    "admin",
-    "system",
-  ]).notNull(),
-  messageType: mysqlEnum("message_type", [
-    "text",
-    "image",
-    "video",
-    "audio",
-    "document",
-  ])
-    .notNull()
-    .default("text"),
-  body: longtext("body").notNull(),
-  mediaUrl: text("media_url"),
-  mediaMimeType: varchar("media_mime_type", { length: 120 }),
-  mediaFileName: varchar("media_file_name", { length: 255 }),
-  isStarred: boolean("is_starred").notNull().default(false),
-  deliveryStatus: mysqlEnum("delivery_status", [
-    "queued",
-    "sent",
-    "delivered",
-    "failed",
-  ])
-    .notNull()
-    .default("queued"),
-  errorMessage: text("error_message"),
-  createdAt: datetime("created_at").notNull(),
-});
+export const waMessages = mysqlTable(
+  "wa_messages",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    conversationId: int("conversation_id")
+      .notNull()
+      .references(() => waConversations.id, { onDelete: "cascade" }),
+    externalId: varchar("external_id", { length: 160 }),
+    replyToMessageId: int("reply_to_message_id"),
+    direction: mysqlEnum("direction", ["inbound", "outbound"]).notNull(),
+    senderType: mysqlEnum("sender_type", [
+      "customer",
+      "ai",
+      "admin",
+      "system",
+    ]).notNull(),
+    messageType: mysqlEnum("message_type", [
+      "text",
+      "image",
+      "video",
+      "audio",
+      "document",
+    ])
+      .notNull()
+      .default("text"),
+    body: longtext("body").notNull(),
+    mediaUrl: text("media_url"),
+    mediaMimeType: varchar("media_mime_type", { length: 120 }),
+    mediaFileName: varchar("media_file_name", { length: 255 }),
+    isStarred: boolean("is_starred").notNull().default(false),
+    deliveryStatus: mysqlEnum("delivery_status", [
+      "queued",
+      "sent",
+      "delivered",
+      "failed",
+    ])
+      .notNull()
+      .default("queued"),
+    errorMessage: text("error_message"),
+    createdAt: datetime("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("wa_messages_conv_ext_unique").on(
+      table.conversationId,
+      table.externalId
+    ),
+    index("wa_messages_conv_created_idx").on(
+      table.conversationId,
+      table.createdAt
+    ),
+  ]
+);
 
 export const waLabels = mysqlTable("wa_labels", {
   id: int("id").primaryKey().autoincrement(),

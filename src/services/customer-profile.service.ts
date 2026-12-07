@@ -1,8 +1,16 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { customers, orders, waConversations, waMessages } from "@/db/schema";
+import {
+  getChatContactSlug,
+  getChatProfileHref,
+  getChatThreadHref,
+  getCustomerProfileHref,
+  isLegacyNumericId,
+} from "@/lib/route-slugs";
 import { assertPositiveInt } from "@/lib/validation";
+import { normalizePhoneTo08 } from "@/lib/whatsapp-format";
 import {
   resolveCustomerLevel,
   type CrmStatusItem,
@@ -409,5 +417,166 @@ export async function getCustomerFullProfile(input: {
     mediaItems,
     links: links.slice(0, 80),
     starredMessages,
+  };
+}
+
+export async function resolveCustomerByRouteSegment(rawSegment: string): Promise<{
+  customerId: number;
+  phone: string;
+  redirectTo: string | null;
+} | null> {
+  const segment = decodeURIComponent(rawSegment).trim();
+  if (!segment) {
+    return null;
+  }
+
+  if (isLegacyNumericId(segment)) {
+    const id = Number.parseInt(segment, 10);
+    const [matched] = await db
+      .select({ id: customers.id, phone: customers.phone })
+      .from(customers)
+      .where(eq(customers.id, id))
+      .limit(1);
+    if (!matched) {
+      return null;
+    }
+    return {
+      customerId: matched.id,
+      phone: matched.phone,
+      redirectTo: getCustomerProfileHref(matched.phone),
+    };
+  }
+
+  const normalized = normalizePhoneTo08(segment);
+  const candidates = Array.from(
+    new Set([segment, ...(normalized ? [normalized] : [])])
+  );
+  const [matched] = await db
+    .select({ id: customers.id, phone: customers.phone })
+    .from(customers)
+    .where(
+      candidates.length > 1
+        ? or(
+            eq(customers.phone, candidates[0]),
+            eq(customers.phone, candidates[1])
+          )
+        : eq(customers.phone, candidates[0])
+    )
+    .limit(1);
+
+  if (!matched) {
+    return null;
+  }
+
+  return {
+    customerId: matched.id,
+    phone: matched.phone,
+    redirectTo:
+      segment !== matched.phone ? getCustomerProfileHref(matched.phone) : null,
+  };
+}
+
+export async function resolveConversationByRouteSegment(
+  rawSegment: string,
+  target: "thread" | "profile"
+): Promise<{
+  conversationId: number;
+  phone: string;
+  waJid: string;
+  redirectTo: string | null;
+} | null> {
+  const segment = decodeURIComponent(rawSegment).trim();
+  if (!segment) {
+    return null;
+  }
+
+  const buildCanonicalHref = (conv: { phone: string; waJid: string }) =>
+    target === "profile"
+      ? getChatProfileHref(conv)
+      : getChatThreadHref(conv);
+
+  if (isLegacyNumericId(segment)) {
+    const id = Number.parseInt(segment, 10);
+    const [matched] = await db
+      .select({
+        id: waConversations.id,
+        phone: waConversations.phone,
+        waJid: waConversations.waJid,
+      })
+      .from(waConversations)
+      .where(eq(waConversations.id, id))
+      .limit(1);
+    if (!matched) {
+      return null;
+    }
+    return {
+      conversationId: matched.id,
+      phone: matched.phone,
+      waJid: matched.waJid,
+      redirectTo: buildCanonicalHref(matched),
+    };
+  }
+
+  let matched:
+    | { id: number; phone: string; waJid: string }
+    | undefined;
+
+  if (segment.startsWith("group-")) {
+    const groupJid = `${segment.slice("group-".length)}@g.us`;
+    const [row] = await db
+      .select({
+        id: waConversations.id,
+        phone: waConversations.phone,
+        waJid: waConversations.waJid,
+      })
+      .from(waConversations)
+      .where(eq(waConversations.waJid, groupJid))
+      .limit(1);
+    matched = row;
+  } else if (segment.startsWith("lid-")) {
+    const lidJid = `${segment.slice("lid-".length)}@lid`;
+    const [row] = await db
+      .select({
+        id: waConversations.id,
+        phone: waConversations.phone,
+        waJid: waConversations.waJid,
+      })
+      .from(waConversations)
+      .where(eq(waConversations.waJid, lidJid))
+      .limit(1);
+    matched = row;
+  } else {
+    const normalized = normalizePhoneTo08(segment);
+    const conditions = [
+      eq(waConversations.phone, segment),
+      eq(waConversations.waJid, `${segment}@s.whatsapp.net`),
+      eq(waConversations.waJid, `${segment}@lid`),
+    ];
+    if (normalized && normalized !== segment) {
+      conditions.push(eq(waConversations.phone, normalized));
+    }
+    const [row] = await db
+      .select({
+        id: waConversations.id,
+        phone: waConversations.phone,
+        waJid: waConversations.waJid,
+      })
+      .from(waConversations)
+      .where(or(...conditions))
+      .limit(1);
+    matched = row;
+  }
+
+  if (!matched) {
+    return null;
+  }
+
+  const canonicalSlug = getChatContactSlug(matched);
+  return {
+    conversationId: matched.id,
+    phone: matched.phone,
+    waJid: matched.waJid,
+    redirectTo:
+      segment !== canonicalSlug ? buildCanonicalHref(matched) : null,
   };
 }

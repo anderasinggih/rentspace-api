@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
+import { formatRupiah } from "@/lib/format";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import { recordActivity } from "@/services/activity.service";
 import {
   cancelOrderProcess,
   completeReturnProcess,
@@ -59,6 +61,18 @@ export async function POST(
         notes,
         actorName: session.displayName,
       });
+      await recordActivity({
+        actorType: "admin",
+        actorUserId: session.userId,
+        actorName: session.displayName,
+        module: "orders",
+        action: "order.payment_validated",
+        entityType: "order",
+        entityId: String(orderId),
+        entityLabel: `Order #${orderId}`,
+        entityHref: `/orders/${orderId}/invoice`,
+        summary: `Memvalidasi pembayaran (${paymentType}) sebesar ${formatRupiah(amount)} untuk transaksi #${orderId}`,
+      });
       return NextResponse.json({ ok: true, ...result });
     }
 
@@ -71,6 +85,18 @@ export async function POST(
         orderId,
         notes,
         actorName: session.displayName,
+      });
+      await recordActivity({
+        actorType: "admin",
+        actorUserId: session.userId,
+        actorName: session.displayName,
+        module: "orders",
+        action: "order.handover",
+        entityType: "order",
+        entityId: String(orderId),
+        entityLabel: `Order #${orderId}`,
+        entityHref: `/orders/${orderId}/invoice`,
+        summary: `Menyerahkan unit transaksi #${orderId} ke penyewa`,
       });
       return NextResponse.json({ ok: true });
     }
@@ -103,6 +129,18 @@ export async function POST(
         notes,
         actorName: session.displayName,
       });
+      await recordActivity({
+        actorType: "admin",
+        actorUserId: session.userId,
+        actorName: session.displayName,
+        module: "orders",
+        action: "order.returned",
+        entityType: "order",
+        entityId: String(orderId),
+        entityLabel: `Order #${orderId}`,
+        entityHref: `/orders/${orderId}/invoice`,
+        summary: `Menyelesaikan pengembalian unit transaksi #${orderId}`,
+      });
       return NextResponse.json({ ok: true, ...result });
     }
 
@@ -112,6 +150,18 @@ export async function POST(
         orderId,
         reason,
         actorName: session.displayName,
+      });
+      await recordActivity({
+        actorType: "admin",
+        actorUserId: session.userId,
+        actorName: session.displayName,
+        module: "orders",
+        action: "order.cancelled",
+        entityType: "order",
+        entityId: String(orderId),
+        entityLabel: `Order #${orderId}`,
+        entityHref: `/orders/${orderId}/invoice`,
+        summary: `Membatalkan transaksi #${orderId}: ${reason}`,
       });
       return NextResponse.json({ ok: true });
     }

@@ -146,6 +146,8 @@ export async function getCustomersOverviewData() {
       totalSpent,
       unpaidAmount,
       conversationId: conv?.id ?? null,
+      conversationWaJid: conv?.waJid ?? null,
+      conversationPhone: conv?.phone ?? null,
       avatarUrl: conv?.avatarUrl ?? null,
       isPinned: conv?.isPinned ?? false,
       chatNotes: conv?.adminNotes ?? null,

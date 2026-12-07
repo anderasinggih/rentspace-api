@@ -165,6 +165,20 @@ export function WaConnectionSheet({
               <span className="font-medium">{botStatus.pushName}</span>
             </div>
           )}
+          {botStatus.historySync && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-500 dark:text-zinc-400">
+                Riwayat Chat
+              </span>
+              <span className="text-right font-medium tabular-nums">
+                {botStatus.historySync.status === "syncing"
+                  ? `Menyinkronkan${botStatus.historySync.progress !== null ? ` ${botStatus.historySync.progress}%` : "..."} (${botStatus.historySync.totalChatsSynced} chat · ${botStatus.historySync.totalMessagesSynced} pesan)`
+                  : botStatus.historySync.status === "completed"
+                    ? `Tersinkron (${botStatus.historySync.totalChatsSynced} chat · ${botStatus.historySync.totalMessagesSynced} pesan)`
+                    : "Siap saat scan QR baru"}
+              </span>
+            </div>
+          )}
           {botStatus.error && (
             <p className="pt-1 text-[11px] text-red-600 dark:text-red-400">
               {botStatus.error}
@@ -200,6 +214,13 @@ export function WaConnectionSheet({
               </p>
             </div>
           )
+        )}
+
+        {botStatus.status === "open" && (
+          <div className="rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[11px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-400">
+            Ingin menarik seluruh chat lama dari WhatsApp seperti login WhatsApp
+            Web? Klik <strong className="text-zinc-900 dark:text-zinc-100">Sync Semua Chat (Scan QR)</strong> untuk menautkan ulang sekali — pesan lama otomatis masuk tanpa dibalas AI.
+          </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -250,7 +271,7 @@ export function WaConnectionSheet({
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-300 px-3 py-2 text-xs font-medium text-red-600 dark:border-red-900 dark:text-red-400"
                 >
                   <Power className="h-3.5 w-3.5" />
-                  <span>Logout</span>
+                  <span>Sync Semua Chat (Scan QR)</span>
                 </Button>
               </>
             )}

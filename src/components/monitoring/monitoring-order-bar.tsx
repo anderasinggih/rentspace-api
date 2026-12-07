@@ -5,6 +5,10 @@ import Link from "next/link";
 import { Button } from "react-aria-components";
 import type { OrderRowDto } from "@/components/orders/types";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import {
+  getCustomerProfileHref,
+  getOrderInvoiceHref,
+} from "@/lib/route-slugs";
 import type { MonitoringCountdownResult } from "@/lib/monitoring-countdown";
 
 interface MonitoringOrderBarProps {
@@ -169,13 +173,13 @@ export function MonitoringOrderBar({
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             <Link
-              href={`/customers/${order.customer.id}`}
+              href={getCustomerProfileHref(order.customer.phone)}
               className="rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
               Profil
             </Link>
             <Link
-              href={`/orders/${order.id}/invoice`}
+              href={getOrderInvoiceHref(order.bookingCode)}
               className="rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               Invoice

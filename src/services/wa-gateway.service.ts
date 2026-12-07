@@ -1,11 +1,21 @@
 import "server-only";
 import { phone08ToWaJid } from "@/lib/whatsapp-format";
 
+export interface WaHistorySyncStatus {
+  status: "idle" | "syncing" | "completed";
+  progress: number | null;
+  totalChatsSynced: number;
+  totalMessagesSynced: number;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
+
 export interface WaBotStatusView {
   status: "open" | "connecting" | "close" | "offline";
   qrDataUrl: string | null;
   phone: string | null;
   pushName: string | null;
+  historySync?: WaHistorySyncStatus | null;
   error: string | null;
 }
 
@@ -74,6 +84,7 @@ export async function getWaBotStatus(): Promise<WaBotStatusView> {
       qrDataUrl?: string | null;
       phone?: string | null;
       pushName?: string | null;
+      historySync?: WaHistorySyncStatus | null;
     }>("/status", { method: "GET" });
 
     return {
@@ -81,6 +92,7 @@ export async function getWaBotStatus(): Promise<WaBotStatusView> {
       qrDataUrl: data.qrDataUrl ?? null,
       phone: data.phone ?? null,
       pushName: data.pushName ?? null,
+      historySync: data.historySync ?? null,
       error: null,
     };
   } catch (error) {
@@ -89,6 +101,7 @@ export async function getWaBotStatus(): Promise<WaBotStatusView> {
       qrDataUrl: null,
       phone: null,
       pushName: null,
+      historySync: null,
       error:
         error instanceof Error
           ? error.message
@@ -215,6 +228,31 @@ export async function revokeWaMessage(input: {
       fromMe: input.fromMe,
     },
   });
+}
+
+export async function requestWaOlderHistory(input: {
+  target: string;
+  oldestExternalId: string;
+  oldestFromMe: boolean;
+  oldestTimestampMs: number;
+  count?: number;
+}): Promise<{ requestId: string | null }> {
+  const jid = phone08ToWaJid(input.target);
+  const data = await callGateway<{ requestId?: string | null }>(
+    "/sync-chat-history",
+    {
+      method: "POST",
+      body: {
+        jid,
+        oldestExternalId: input.oldestExternalId,
+        oldestFromMe: input.oldestFromMe,
+        oldestTimestampMs: input.oldestTimestampMs,
+        count: input.count ?? 50,
+      },
+      timeoutMs: 20_000,
+    }
+  );
+  return { requestId: data.requestId ?? null };
 }
 
 export async function triggerWaBotAction(

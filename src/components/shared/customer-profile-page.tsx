@@ -33,6 +33,7 @@ import {
 import { ChatImageLightbox } from "@/components/chat/chat-media-content";
 import { CRM_STATUS_TONE_BADGE } from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import { getChatThreadHref, getOrderInvoiceHref } from "@/lib/route-slugs";
 import type { CustomerFullProfileView } from "@/services/customer-profile.service";
 import { CustomerAvatar } from "./customer-avatar";
 import { CustomerPersonalizationCard } from "./customer-personalization-card";
@@ -468,7 +469,7 @@ export function CustomerProfilePage({
             </Button>
 
             <Link
-              href={`/chat?conversationId=${profile.conversation.id}`}
+              href={getChatThreadHref(profile.conversation)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
             >
               <MessageCircle className="h-3.5 w-3.5" />
@@ -762,7 +763,11 @@ export function CustomerProfilePage({
           {profile.customer && (
             <CustomerPersonalizationCard
               customerId={profile.customer.id}
-              conversationId={profile.conversation?.id ?? null}
+              chatHref={
+                profile.conversation
+                  ? getChatThreadHref(profile.conversation)
+                  : null
+              }
               personalization={profile.personalization}
               availablePurposes={profile.availablePurposes}
               canEdit={canEditCustomer}
@@ -947,7 +952,7 @@ export function CustomerProfilePage({
                       </span>
                     </div>
                     <Link
-                      href={`/orders/${ord.id}/invoice`}
+                      href={getOrderInvoiceHref(ord.bookingCode)}
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                     >
                       <FileText className="h-3 w-3" />
@@ -1064,7 +1069,7 @@ export function CustomerProfilePage({
                       </td>
                       <td className="px-4 py-3 text-right align-top">
                         <Link
-                          href={`/orders/${ord.id}/invoice`}
+                          href={getOrderInvoiceHref(ord.bookingCode)}
                           className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                         >
                           <FileText className="h-3.5 w-3.5" />
@@ -1286,7 +1291,7 @@ export function CustomerProfilePage({
                     <div className="mt-2.5 flex items-center justify-end gap-3">
                       {profile.conversation && (
                         <Link
-                          href={`/chat?conversationId=${profile.conversation.id}&messageId=${msg.id}`}
+                          href={getChatThreadHref(profile.conversation, msg.id)}
                           className="text-[11px] font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
                         >
                           Lihat di Chat

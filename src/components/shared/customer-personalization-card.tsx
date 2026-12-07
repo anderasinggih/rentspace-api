@@ -22,7 +22,7 @@ import type { CustomerPersonalizationView } from "@/services/personalization.ser
 
 interface CustomerPersonalizationCardProps {
   customerId: number;
-  conversationId: number | null;
+  chatHref: string | null;
   personalization: CustomerPersonalizationView | null;
   availablePurposes: RentalPurposeItem[];
   canEdit: boolean;
@@ -48,7 +48,7 @@ function getStyleLabel(style: CommunicationStyle | null): string {
 
 export function CustomerPersonalizationCard({
   customerId,
-  conversationId,
+  chatHref,
   personalization,
   availablePurposes,
   canEdit,
@@ -486,9 +486,9 @@ export function CustomerPersonalizationCard({
                   )}
                   <span>{copied ? "Tersalin" : "Salin Pesan"}</span>
                 </Button>
-                {conversationId && (
+                {chatHref && (
                   <Link
-                    href={`/chat?conversationId=${conversationId}`}
+                    href={chatHref}
                     className="inline-flex items-center gap-1 rounded-lg bg-[#007aff] px-2.5 py-1 text-[11px] font-medium text-white dark:bg-[#0a84ff]"
                   >
                     <MessageCircle className="h-3 w-3" />

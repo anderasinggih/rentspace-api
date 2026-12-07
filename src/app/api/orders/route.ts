@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
+import { getOrderInvoiceHref } from "@/lib/route-slugs";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import { recordActivity } from "@/services/activity.service";
 import {
   createOrder,
   listOrdersWithRelations,
@@ -96,6 +98,29 @@ export async function POST(request: NextRequest) {
       actorName: session.displayName,
     });
 
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "orders",
+      action: "order.created",
+      entityType: "order",
+      entityId: created.bookingCode,
+      entityLabel: created.bookingCode,
+      entityHref: getOrderInvoiceHref(created.bookingCode),
+      summary: `Membuat transaksi baru ${created.bookingCode} (${unitIds.length} unit)`,
+      changes: rentalPurposeCode
+        ? [
+            {
+              field: "rentalPurposeCode",
+              label: "Tujuan Sewa",
+              before: "-",
+              after: rentalPurposeCode,
+            },
+          ]
+        : [],
+    });
+
     return NextResponse.json({ ok: true, ...created }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -174,6 +199,19 @@ export async function PATCH(request: NextRequest) {
       penaltyAmount,
       notes,
       actorName: session.displayName,
+    });
+
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "orders",
+      action: "order.updated",
+      entityType: "order",
+      entityId: String(orderId),
+      entityLabel: `Order #${orderId}`,
+      entityHref: `/orders/${orderId}/invoice`,
+      summary: `Mengubah detail transaksi #${orderId}`,
     });
 
     return NextResponse.json({ ok: true });

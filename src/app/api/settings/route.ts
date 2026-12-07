@@ -6,6 +6,7 @@ import {
   upsertSetting,
 } from "@/lib/settings";
 import { assertNonEmpty, assertPhone08 } from "@/lib/validation";
+import { recordActivity } from "@/services/activity.service";
 
 async function saveOneSetting(
   settingKey: string,
@@ -76,13 +77,15 @@ const OPTIONAL_SETTING_KEYS = new Set([
 ]);
 
 export async function PUT(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("settings.write");
+  const { session, errorResponse } =
+    await requireApiPermission("settings.write");
   if (errorResponse) {
     return errorResponse;
   }
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
+    const updatedKeys: string[] = [];
 
     if (Array.isArray(body.entries)) {
       for (const entry of body.entries) {
@@ -92,6 +95,7 @@ export async function PUT(request: NextRequest) {
           ? String(record.value ?? "").trim()
           : assertNonEmpty(record.value, "Nilai pengaturan");
         await saveOneSetting(key, val);
+        updatedKeys.push(key);
       }
     } else {
       const settingKey = assertNonEmpty(body.settingKey, "Kunci pengaturan");
@@ -99,7 +103,24 @@ export async function PUT(request: NextRequest) {
         ? String(body.value ?? "").trim()
         : assertNonEmpty(body.value, "Nilai pengaturan");
       await saveOneSetting(settingKey, rawValue);
+      updatedKeys.push(settingKey);
     }
+
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "settings",
+      action: "settings.updated",
+      entityType: "settings",
+      entityId: updatedKeys[0] ?? "system",
+      entityLabel:
+        updatedKeys.length === 1
+          ? updatedKeys[0]
+          : `${updatedKeys.length} pengaturan`,
+      entityHref: "/settings",
+      summary: `Memperbarui ${updatedKeys.length} pengaturan sistem (${updatedKeys.slice(0, 3).join(", ")})`,
+    });
 
     const items = await listSettingsWithCatalog();
     return NextResponse.json({ ok: true, items });

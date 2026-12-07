@@ -4,6 +4,7 @@ import {
   requireApiAnyPermission,
   requireApiPermission,
 } from "@/lib/api-auth";
+import { recordActivity } from "@/services/activity.service";
 import {
   createCrmStatus,
   createRentalPurpose,
@@ -42,7 +43,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("settings.write");
+  const { session, errorResponse } =
+    await requireApiPermission("settings.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -92,6 +94,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "settings",
+      action: `crm.${kind}_created`,
+      entityType: `crm_${kind}`,
+      entityId: String(body.code ?? body.levelNumber ?? kind),
+      entityLabel: String(body.label ?? body.name ?? kind),
+      entityHref: "/settings/crm",
+      summary: `Menambahkan konfigurasi CRM (${kind}): ${String(body.label ?? body.name ?? body.maxLevel ?? "")}`.trim(),
+    });
+
     return NextResponse.json({ ok: true, ...(await loadCrmConfigPayload()) });
   } catch (error) {
     return NextResponse.json(
@@ -102,7 +117,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("settings.write");
+  const { session, errorResponse } =
+    await requireApiPermission("settings.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -150,6 +166,19 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "settings",
+      action: `crm.${kind}_updated`,
+      entityType: `crm_${kind}`,
+      entityId: String(body.id ?? body.levelNumber ?? kind),
+      entityLabel: String(body.label ?? body.name ?? kind),
+      entityHref: "/settings/crm",
+      summary: `Memperbarui konfigurasi CRM (${kind}): ${String(body.label ?? body.name ?? "")}`.trim(),
+    });
+
     return NextResponse.json({ ok: true, ...(await loadCrmConfigPayload()) });
   } catch (error) {
     return NextResponse.json(
@@ -162,7 +191,8 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("settings.write");
+  const { session, errorResponse } =
+    await requireApiPermission("settings.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -182,6 +212,19 @@ export async function DELETE(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "settings",
+      action: `crm.${kind}_deleted`,
+      entityType: `crm_${kind}`,
+      entityId: String(id ?? ""),
+      entityLabel: `${kind} #${id ?? ""}`,
+      entityHref: "/settings/crm",
+      summary: `Menghapus konfigurasi CRM (${kind} #${id ?? ""})`,
+    });
 
     return NextResponse.json({ ok: true, ...(await loadCrmConfigPayload()) });
   } catch (error) {

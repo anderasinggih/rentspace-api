@@ -27,6 +27,10 @@ import {
 } from "@/lib/crm-level";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { RentalPurposeItem } from "@/lib/rental-purpose";
+import {
+  getChatThreadHref,
+  getCustomerProfileHref,
+} from "@/lib/route-slugs";
 import type { WaLabelView } from "@/services/whatsapp.service";
 
 export interface CustomerRowDto {
@@ -59,6 +63,8 @@ export interface CustomerRowDto {
   totalSpent: number;
   unpaidAmount: number;
   conversationId: number | null;
+  conversationWaJid?: string | null;
+  conversationPhone?: string | null;
   avatarUrl?: string | null;
   isPinned: boolean;
   chatNotes: string | null;
@@ -417,7 +423,9 @@ export function CustomersWorkspace({
           {filtered.map((customer) => (
             <div
               key={customer.id}
-              onClick={() => router.push(`/customers/${customer.id}`)}
+              onClick={() =>
+                router.push(getCustomerProfileHref(customer.phone))
+              }
               className="cursor-pointer space-y-2.5 px-4 py-3.5 text-xs transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
             >
               <div className="flex items-start justify-between gap-2">
@@ -467,7 +475,10 @@ export function CustomersWorkspace({
                 >
                   {customer.conversationId && (
                     <Link
-                      href={`/chat?conversationId=${customer.conversationId}`}
+                      href={getChatThreadHref({
+                        phone: customer.conversationPhone ?? customer.phone,
+                        waJid: customer.conversationWaJid ?? "",
+                      })}
                       aria-label={`Buka chat ${customer.fullNameKtp}`}
                       className="inline-flex items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-[#007aff] dark:border-zinc-700 dark:text-[#0a84ff]"
                     >
@@ -545,7 +556,9 @@ export function CustomersWorkspace({
               {filtered.map((customer) => (
                 <tr
                   key={customer.id}
-                  onClick={() => router.push(`/customers/${customer.id}`)}
+                  onClick={() =>
+                    router.push(getCustomerProfileHref(customer.phone))
+                  }
                   className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
                 >
                   <td className="px-4 py-3 align-top">
@@ -665,7 +678,10 @@ export function CustomersWorkspace({
                     <div className="inline-flex items-center justify-end gap-1.5">
                       {customer.conversationId && (
                         <Link
-                          href={`/chat?conversationId=${customer.conversationId}`}
+                          href={getChatThreadHref({
+                            phone: customer.conversationPhone ?? customer.phone,
+                            waJid: customer.conversationWaJid ?? "",
+                          })}
                           aria-label={`Buka chat ${customer.fullNameKtp}`}
                           className="inline-flex items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-[#007aff] hover:bg-zinc-100 dark:border-zinc-700 dark:text-[#0a84ff] dark:hover:bg-zinc-800"
                         >

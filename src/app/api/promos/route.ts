@@ -5,6 +5,7 @@ import { promoScopes, promoUsages, promos } from "@/db/schema";
 import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import { getPromosOverviewData } from "@/lib/crm";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import { recordActivity } from "@/services/activity.service";
 
 function parseNonNegativeInt(value: unknown, label: string): number {
   const parsed = Number.parseInt(String(value ?? "0"), 10);
@@ -58,7 +59,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("promos.write");
+  const { session, errorResponse } = await requireApiPermission("promos.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -146,6 +147,19 @@ export async function POST(request: NextRequest) {
       return inserted.id;
     });
 
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "promos",
+      action: "promo.created",
+      entityType: "promo",
+      entityId: code,
+      entityLabel: `${code} — ${name}`,
+      entityHref: "/promos",
+      summary: `Membuat promo baru ${code} (${name})`,
+    });
+
     return NextResponse.json({ ok: true, id: promoId }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -156,7 +170,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("promos.write");
+  const { session, errorResponse } = await requireApiPermission("promos.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -241,6 +255,19 @@ export async function PATCH(request: NextRequest) {
       }
     });
 
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "promos",
+      action: "promo.updated",
+      entityType: "promo",
+      entityId: code,
+      entityLabel: `${code} — ${name}`,
+      entityHref: "/promos",
+      summary: `Memperbarui promo ${code} (${name})`,
+    });
+
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
@@ -251,7 +278,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("promos.write");
+  const { session, errorResponse } = await requireApiPermission("promos.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -275,6 +302,18 @@ export async function DELETE(request: NextRequest) {
     }
 
     await db.delete(promos).where(eq(promos.id, id));
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "promos",
+      action: "promo.deleted",
+      entityType: "promo",
+      entityId: String(id),
+      entityLabel: `Promo #${id}`,
+      entityHref: "/promos",
+      summary: `Menghapus promo #${id}`,
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(

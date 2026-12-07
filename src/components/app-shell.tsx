@@ -4,6 +4,7 @@ import {
   Bot,
   CalendarRange,
   ClipboardList,
+  History,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
@@ -108,6 +109,12 @@ const SECONDARY_ITEMS: Array<{
     label: "AI & Rules .md",
     icon: Bot,
     permission: "ai.view",
+  },
+  {
+    href: "/activity",
+    label: "Activity",
+    icon: History,
+    permission: "activity.view",
   },
   {
     href: "/settings",

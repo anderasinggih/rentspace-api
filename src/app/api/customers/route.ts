@@ -2,17 +2,20 @@ import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { customers, waConversations } from "@/db/schema";
+import { computeFieldChanges } from "@/lib/activity";
 import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
 import {
   getCustomersOverviewData,
   summarizeCustomersOverview,
 } from "@/lib/crm";
+import { getCustomerProfileHref } from "@/lib/route-slugs";
 import {
   assertNonEmpty,
   assertPhone08,
   assertPositiveInt,
   assertValidEmail,
 } from "@/lib/validation";
+import { recordActivity } from "@/services/activity.service";
 import {
   assertValidCrmStatusCode,
   getDefaultCrmStatusCode,
@@ -36,7 +39,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("customers.write");
+  const { session, errorResponse } =
+    await requireApiPermission("customers.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -78,6 +82,19 @@ export async function POST(request: NextRequest) {
         .where(eq(waConversations.id, convId));
     }
 
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "customers",
+      action: "customer.created",
+      entityType: "customer",
+      entityId: phone,
+      entityLabel: fullNameKtp,
+      entityHref: getCustomerProfileHref(phone),
+      summary: `Menambahkan penyewa baru ${fullNameKtp} (${phone})`,
+    });
+
     return NextResponse.json({ ok: true, id: inserted.id }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -88,7 +105,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("customers.write");
+  const { session, errorResponse } =
+    await requireApiPermission("customers.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -96,6 +114,11 @@ export async function PATCH(request: NextRequest) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const id = assertPositiveInt(body.id, "ID penyewa");
+    const [previous] = await db
+      .select()
+      .from(customers)
+      .where(eq(customers.id, id))
+      .limit(1);
     const fullNameKtp = assertNonEmpty(
       body.fullNameKtp,
       "Nama lengkap sesuai KTP"
@@ -104,6 +127,7 @@ export async function PATCH(request: NextRequest) {
     const email = assertValidEmail(body.email, "Email");
     const phone = assertPhone08(body.phone, "Nomor telepon");
     const status = await assertValidCrmStatusCode(body.status);
+    const notes = parseOptionalText(body.notes);
 
     await db
       .update(customers)
@@ -112,11 +136,47 @@ export async function PATCH(request: NextRequest) {
         address,
         email,
         phone,
-        notes: parseOptionalText(body.notes),
+        notes,
         status,
         updatedAt: new Date(),
       })
       .where(eq(customers.id, id));
+
+    const changes = previous
+      ? computeFieldChanges(
+          {
+            fullNameKtp: previous.fullNameKtp,
+            phone: previous.phone,
+            email: previous.email,
+            address: previous.address,
+            status: previous.status,
+            notes: previous.notes,
+          },
+          { fullNameKtp, phone, email, address, status, notes },
+          {
+            fullNameKtp: "Nama KTP",
+            phone: "Nomor HP",
+            email: "Email",
+            address: "Alamat",
+            status: "Status CRM",
+            notes: "Catatan",
+          }
+        )
+      : [];
+
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "customers",
+      action: "customer.updated",
+      entityType: "customer",
+      entityId: phone,
+      entityLabel: fullNameKtp,
+      entityHref: getCustomerProfileHref(phone),
+      summary: `Memperbarui data penyewa ${fullNameKtp} (${phone})`,
+      changes,
+    });
 
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -128,7 +188,8 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("customers.write");
+  const { session, errorResponse } =
+    await requireApiPermission("customers.write");
   if (errorResponse) {
     return errorResponse;
   }
@@ -138,7 +199,26 @@ export async function DELETE(request: NextRequest) {
       request.nextUrl.searchParams.get("id"),
       "ID penyewa"
     );
+    const [previous] = await db
+      .select({
+        fullNameKtp: customers.fullNameKtp,
+        phone: customers.phone,
+      })
+      .from(customers)
+      .where(eq(customers.id, id))
+      .limit(1);
     await db.delete(customers).where(eq(customers.id, id));
+    await recordActivity({
+      actorType: "admin",
+      actorUserId: session.userId,
+      actorName: session.displayName,
+      module: "customers",
+      action: "customer.deleted",
+      entityType: "customer",
+      entityId: previous?.phone ?? String(id),
+      entityLabel: previous?.fullNameKtp ?? `Penyewa #${id}`,
+      summary: `Menghapus data penyewa ${previous?.fullNameKtp ?? `#${id}`}`,
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(

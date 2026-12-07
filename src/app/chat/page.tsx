@@ -1,8 +1,10 @@
+import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { ChatWorkspace } from "@/components/chat/chat-workspace";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
+import { getChatThreadHref } from "@/lib/route-slugs";
 import { resolveInitialTheme } from "@/lib/theme";
 import { getWaBotStatus } from "@/services/wa-gateway.service";
 import {
@@ -51,12 +53,16 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
   const requestedId = params.conversationId
     ? Number(params.conversationId)
     : null;
-  const matchedRequested =
-    requestedId && conversations.some((conv) => conv.id === requestedId)
-      ? requestedId
-      : null;
+  const matchedConversation = requestedId
+    ? conversations.find((conv) => conv.id === requestedId) ?? null
+    : null;
 
-  const targetConversationId = matchedRequested ?? conversations[0]?.id ?? null;
+  if (matchedConversation) {
+    const msgId = params.messageId ? Number(params.messageId) : null;
+    redirect(getChatThreadHref(matchedConversation, msgId));
+  }
+
+  const targetConversationId = conversations[0]?.id ?? null;
   const initialDetail = targetConversationId
     ? await getWaConversationDetail(targetConversationId, false)
     : null;
@@ -82,7 +88,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
         initialLabels={labels}
         initialQuickReplies={quickReplies}
         initialChatFontSize={user.preferences.chatFontSize}
-        initialOpenThread={Boolean(matchedRequested)}
+        initialOpenThread={false}
         initialHighlightMessageId={initialHighlightMessageId}
         canReply={hasPermission(user.permissions, "chat.reply")}
       />

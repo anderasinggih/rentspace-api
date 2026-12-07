@@ -1,21 +1,25 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { InvoiceView } from "@/components/orders/invoice-view";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
 import { resolveInitialTheme } from "@/lib/theme";
-import { getOrderInvoiceData } from "@/services/invoice.service";
+import {
+  getOrderInvoiceData,
+  resolveOrderInvoiceByRouteSegment,
+} from "@/services/invoice.service";
 
 export const dynamic = "force-dynamic";
 
 interface OrderInvoicePageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<{ code: string }>;
 }
 
 export default async function OrderInvoicePage({
   params,
 }: OrderInvoicePageProps) {
-  const [{ id }, { user, allowed }] = await Promise.all([
+  const [{ code }, { user, allowed }] = await Promise.all([
     params,
     requirePagePermission("orders.view"),
   ]);
@@ -27,7 +31,6 @@ export default async function OrderInvoicePage({
     return (
       <AppShell
         title="Invoice"
-        subtitle="Rincian tagihan & QRIS Dinamis."
         adminName={user.displayName}
         roleName={user.roleName}
         permissions={user.permissions}
@@ -38,19 +41,18 @@ export default async function OrderInvoicePage({
     );
   }
 
-  const orderId = Number.parseInt(id, 10);
-  if (!Number.isInteger(orderId) || orderId <= 0) {
+  const resolved = await resolveOrderInvoiceByRouteSegment(code);
+  if (!resolved) {
     return (
       <AppShell
-        title="Invoice Tidak Valid"
-        subtitle="ID transaksi tidak ditemukan."
+        title="Invoice Tidak Ditemukan"
         adminName={user.displayName}
         roleName={user.roleName}
         permissions={user.permissions}
         initialTheme={initialTheme}
       >
         <div className="rounded-2xl border border-zinc-200 bg-white p-6 text-xs dark:border-zinc-800 dark:bg-[#1c1c1e]">
-          <p>ID transaksi tidak valid.</p>
+          <p>Kode booking transaksi tidak ditemukan.</p>
           <Link
             href="/orders"
             className="mt-3 inline-block text-[#007aff] dark:text-[#0a84ff]"
@@ -62,11 +64,15 @@ export default async function OrderInvoicePage({
     );
   }
 
+  if (resolved.redirectTo) {
+    redirect(resolved.redirectTo);
+  }
+
   let data: Awaited<ReturnType<typeof getOrderInvoiceData>> | null = null;
   let loadError: string | null = null;
 
   try {
-    data = await getOrderInvoiceData(orderId);
+    data = await getOrderInvoiceData(resolved.orderId);
   } catch (error) {
     loadError =
       error instanceof Error ? error.message : "Gagal memuat invoice.";
@@ -75,7 +81,6 @@ export default async function OrderInvoicePage({
   return (
     <AppShell
       title={data ? `Invoice ${data.order.bookingCode}` : "Invoice"}
-      subtitle="Rincian tagihan & QRIS Dinamis."
       adminName={user.displayName}
       roleName={user.roleName}
       permissions={user.permissions}

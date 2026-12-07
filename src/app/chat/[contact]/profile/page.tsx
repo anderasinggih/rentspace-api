@@ -1,24 +1,28 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { CustomerProfilePage } from "@/components/shared/customer-profile-page";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
+import { getChatThreadHref } from "@/lib/route-slugs";
 import { resolveInitialTheme } from "@/lib/theme";
-import { getCustomerFullProfile } from "@/services/customer-profile.service";
+import {
+  getCustomerFullProfile,
+  resolveConversationByRouteSegment,
+} from "@/services/customer-profile.service";
 
 export const dynamic = "force-dynamic";
 
-interface CustomerDetailPageProps {
-  params: Promise<{ id: string }>;
+interface ChatProfilePageProps {
+  params: Promise<{ contact: string }>;
 }
 
-export default async function CustomerDetailPage({
+export default async function ChatProfilePage({
   params,
-}: CustomerDetailPageProps) {
-  const [{ id }, { user, allowed }] = await Promise.all([
+}: ChatProfilePageProps) {
+  const [{ contact }, { user, allowed }] = await Promise.all([
     params,
-    requirePagePermission("customers.view"),
+    requirePagePermission("chat.view"),
   ]);
   const initialTheme = await resolveInitialTheme(
     user.preferences.themePreference
@@ -27,8 +31,7 @@ export default async function CustomerDetailPage({
   if (!allowed) {
     return (
       <AppShell
-        title="Profil Penyewa"
-        subtitle="Data CRM, peringkat level, media WA, & riwayat transaksi."
+        title="Profil Kontak"
         adminName={user.displayName}
         roleName={user.roleName}
         permissions={user.permissions}
@@ -39,22 +42,32 @@ export default async function CustomerDetailPage({
     );
   }
 
-  const customerId = Number(id);
-  if (!Number.isInteger(customerId) || customerId <= 0) {
+  const resolved = await resolveConversationByRouteSegment(contact, "profile");
+  if (!resolved) {
     notFound();
+  }
+  if (resolved.redirectTo) {
+    redirect(resolved.redirectTo);
   }
 
   let profile;
   try {
-    profile = await getCustomerFullProfile({ customerId });
+    profile = await getCustomerFullProfile({
+      conversationId: resolved.conversationId,
+    });
   } catch {
     notFound();
   }
 
+  const title =
+    profile.customer?.fullNameKtp ??
+    profile.conversation?.displayName ??
+    profile.conversation?.phone ??
+    "Profil Kontak";
+
   return (
     <AppShell
-      title={profile.customer?.fullNameKtp ?? "Profil Penyewa"}
-      subtitle="Data CRM, peringkat level, media WA, & riwayat transaksi."
+      title={title}
       adminName={user.displayName}
       roleName={user.roleName}
       permissions={user.permissions}
@@ -64,8 +77,11 @@ export default async function CustomerDetailPage({
         initialProfile={profile}
         canEditCustomer={hasPermission(user.permissions, "customers.write")}
         canReplyChat={hasPermission(user.permissions, "chat.reply")}
-        backHref="/customers"
-        backLabel="Kembali ke CRM Penyewa"
+        backHref={getChatThreadHref({
+          phone: resolved.phone,
+          waJid: resolved.waJid,
+        })}
+        backLabel="Kembali ke Chat"
       />
     </AppShell>
   );
