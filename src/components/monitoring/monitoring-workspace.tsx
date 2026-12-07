@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 import { OrderProcessPanel } from "@/components/orders/order-process-panel";
 import {
@@ -13,6 +13,8 @@ import {
 import { FormSheet } from "@/components/ui/form-sheet";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import { formatDateTimeId } from "@/lib/format";
+import { groupAndSortMonitoringOrders } from "@/lib/monitoring-countdown";
+import { MonitoringOrderBar } from "./monitoring-order-bar";
 
 interface UnitTimelineRow {
   id: number;
@@ -33,12 +35,14 @@ interface MaintenanceTimelineRow {
 }
 
 export interface MonitoringWorkspaceData {
+  generatedAt: string;
   selectedBranchId: number | null;
   monthKey: string;
   anchorDate: string;
   branches: Array<{ id: number; name: string }>;
   units: UnitTimelineRow[];
   paymentMethods: PaymentMethodDto[];
+  runningOrders: OrderRowDto[];
   orders: OrderRowDto[];
   maintenances: MaintenanceTimelineRow[];
 }
@@ -142,12 +146,24 @@ export function MonitoringWorkspace({
   canProcess = true,
 }: MonitoringWorkspaceProps) {
   const [data, setData] = useState<MonitoringWorkspaceData>(initialData);
+  const [viewMode, setViewMode] = useState<"live" | "calendar">("live");
+  const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() =>
+    Date.parse(initialData.generatedAt)
+  );
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{
     type: "ok" | "error";
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   async function loadMonitoring(next: {
     branchId?: number | null;
@@ -172,6 +188,7 @@ export function MonitoringWorkspace({
       }
       const fresh = (await response.json()) as MonitoringWorkspaceData;
       setData(fresh);
+      setNowMs(Date.parse(fresh.generatedAt));
     } finally {
       setLoading(false);
     }
@@ -192,16 +209,20 @@ export function MonitoringWorkspace({
     void loadMonitoring({ anchorDate: nextDate, monthKey: nextMonth });
   }
 
+  const grouped = groupAndSortMonitoringOrders(data.runningOrders, nowMs);
+  const totalRunning = grouped.returns.length + grouped.pickups.length;
   const monthGrid = buildMonthGrid(data.monthKey);
   const timelineDays = buildSevenDays(data.anchorDate);
-  const activeOrders = data.orders.filter((o) => o.status.blocksSchedule);
+  const activeCalendarOrders = data.orders.filter(
+    (order) => order.status.blocksSchedule
+  );
   const selectedOrder =
-    data.orders.find((o) => o.id === selectedOrderId) ?? null;
+    data.runningOrders.find((order) => order.id === selectedOrderId) ?? null;
 
   function countOrdersOnDate(dateKey: string): number {
     const dayStart = new Date(`${dateKey}T00:00:00`).getTime();
     const dayEnd = new Date(`${dateKey}T23:59:59`).getTime();
-    return activeOrders.filter((order) => {
+    return activeCalendarOrders.filter((order) => {
       const s = new Date(order.startAt).getTime();
       const e = new Date(order.endAt).getTime();
       return s <= dayEnd && e >= dayStart;
@@ -231,7 +252,7 @@ export function MonitoringWorkspace({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {message && (
         <p
           className={
@@ -244,8 +265,33 @@ export function MonitoringWorkspace({
         </p>
       )}
 
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-[#f5f5f7] p-1 dark:bg-black">
+            <button
+              type="button"
+              onClick={() => setViewMode("live")}
+              className={
+                viewMode === "live"
+                  ? "cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                  : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              }
+            >
+              Pantauan ({totalRunning})
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("calendar")}
+              className={
+                viewMode === "calendar"
+                  ? "cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                  : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              }
+            >
+              Kalender & Jadwal
+            </button>
+          </div>
+
           <select
             aria-label="Filter cabang monitoring"
             value={data.selectedBranchId ? String(data.selectedBranchId) : "all"}
@@ -257,7 +303,7 @@ export function MonitoringWorkspace({
                     : Number(event.target.value),
               })
             }
-            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs font-medium dark:border-zinc-700 dark:bg-black sm:w-auto sm:px-2.5 sm:py-1.5"
+            className="rounded-xl border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-black"
           >
             <option value="all">Semua Cabang</option>
             {data.branches.map((branch) => (
@@ -267,320 +313,389 @@ export function MonitoringWorkspace({
             ))}
           </select>
 
-          <div className="flex w-full items-center justify-between gap-0.5 rounded-xl border border-zinc-300 px-1.5 py-1 dark:border-zinc-700 sm:inline-flex sm:w-auto">
-            <Button
-              type="button"
-              onPress={() => shiftWeek(-7)}
-              aria-label="Minggu sebelumnya"
-              className="shrink-0 cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            <span className="truncate px-1.5 text-[11px] font-medium tabular-nums sm:text-xs">
-              {timelineDays[0]?.shortLabel} — {timelineDays[6]?.shortLabel}
-            </span>
-            <Button
-              type="button"
-              onPress={() => shiftWeek(7)}
-              aria-label="Minggu berikutnya"
-              className="shrink-0 cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
           {loading && (
             <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
               <IosSpinner size="sm" label="Memuat jadwal" />
-              <span>Memuat...</span>
             </span>
           )}
         </div>
 
         <Link
           href="/orders"
-          className="w-full rounded-xl bg-[#007aff] px-3.5 py-2 text-center text-xs font-medium text-white dark:bg-[#0a84ff] sm:w-auto sm:py-1.5"
+          className="rounded-xl bg-[#007aff] px-3.5 py-2 text-center text-xs font-medium text-white dark:bg-[#0a84ff] sm:py-1.5"
         >
           Order Baru
         </Link>
       </div>
 
-      <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="truncate text-xs font-semibold capitalize sm:text-sm">
-            Kalender · {monthGrid.label}
-          </h2>
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              type="button"
-              onPress={() => shiftMonth(-1)}
-              className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 dark:border-zinc-700"
+      {viewMode === "live" ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Pengembalian
+              </p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums">
+                {grouped.returns.length}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Pengambilan
+              </p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums">
+                {grouped.pickups.length}
+              </p>
+            </div>
+            <div
+              className={
+                grouped.overdueCount > 0
+                  ? "rounded-2xl border border-red-500/40 bg-red-500/[0.06] px-3.5 py-3 dark:border-red-500/35 dark:bg-red-950/25"
+                  : "rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e]"
+              }
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              onPress={() => shiftMonth(1)}
-              className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 dark:border-zinc-700"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-zinc-500 dark:text-zinc-400 sm:gap-1.5 sm:text-[11px]">
-          <span>Sen</span>
-          <span>Sel</span>
-          <span>Rab</span>
-          <span>Kam</span>
-          <span>Jum</span>
-          <span>Sab</span>
-          <span>Min</span>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-          {monthGrid.cells.map((cell) => {
-            const count = countOrdersOnDate(cell.dateKey);
-            const isAnchor = cell.dateKey === data.anchorDate;
-            return (
-              <button
-                key={cell.dateKey}
-                type="button"
-                onClick={() => void loadMonitoring({ anchorDate: cell.dateKey })}
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Overdue
+              </p>
+              <p
                 className={
-                  isAnchor
-                    ? "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-lg border border-[#007aff] bg-[#007aff]/10 p-1.5 text-left dark:border-[#0a84ff] sm:min-h-14 sm:rounded-xl sm:p-2"
-                    : cell.inMonth
-                      ? "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-lg border border-zinc-200 p-1.5 text-left hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800/70 sm:min-h-14 sm:rounded-xl sm:p-2"
-                      : "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-lg border border-transparent p-1.5 text-left opacity-40 sm:min-h-14 sm:rounded-xl sm:p-2"
+                  grouped.overdueCount > 0
+                    ? "mt-0.5 text-lg font-semibold tabular-nums text-red-600 dark:text-red-400"
+                    : "mt-0.5 text-lg font-semibold tabular-nums"
                 }
               >
-                <span className="text-[11px] font-medium tabular-nums sm:text-xs">
-                  {cell.dayNumber}
-                </span>
-                {count > 0 && (
-                  <span className="max-w-full truncate rounded bg-zinc-900 px-1 py-0.5 text-[9px] font-medium leading-none tabular-nums text-white dark:bg-zinc-100 dark:text-zinc-950 sm:px-1.5 sm:text-[10px]">
-                    {count}
-                    <span className="hidden sm:inline"> sewa</span>
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                {grouped.overdueCount}
+              </p>
+            </div>
+          </div>
 
-      <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:space-y-4 sm:p-5">
-        <h2 className="text-xs font-semibold sm:text-sm">
-          Jadwal Armada (7 Hari Mulai {data.anchorDate})
-        </h2>
+          <section className="space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                Pengembalian · Sedang Disewa ({grouped.returns.length})
+              </h2>
+            </div>
 
-        <div className="divide-y divide-zinc-200 dark:divide-zinc-800 md:hidden">
-          {data.units.map((unit) => {
-            const unitOrders = activeOrders.filter(
-              (order) =>
-                order.items.some((item) => item.unitId === unit.id) &&
-                computeSpan(order.startAt, order.endAt) !== null
-            );
-            const unitMaint = data.maintenances.filter(
-              (m) =>
-                m.unitId === unit.id && computeSpan(m.startAt, m.endAt) !== null
-            );
-
-            return (
-              <div key={unit.id} className="space-y-2 py-3 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-mono font-semibold">{unit.unitCode}</p>
-                    <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {unit.unitModel.name} · {unit.branch.name}
-                    </p>
-                  </div>
-                  {unitOrders.length === 0 && unitMaint.length === 0 && (
-                    <span className="shrink-0 text-[11px] text-emerald-600 dark:text-emerald-400">
-                      Tersedia
-                    </span>
-                  )}
-                </div>
-
-                {unitOrders.map((order) => {
-                  const tone =
-                    ORDER_STATUS_TONE[order.status.code] ??
-                    "border-zinc-500/30 bg-zinc-500/10";
-                  return (
-                    <button
-                      key={order.id}
-                      type="button"
-                      onClick={() => setSelectedOrderId(order.id)}
-                      className={`w-full cursor-pointer rounded-xl border px-3 py-2 text-left transition-opacity hover:opacity-85 ${tone}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-semibold">
-                          {order.customer.fullNameKtp}
-                        </span>
-                        <span className="shrink-0 font-mono text-[10px]">
-                          {order.bookingCode}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] opacity-80">
-                        {formatDateTimeId(order.startAt)} —{" "}
-                        {formatDateTimeId(order.endAt)}
-                      </p>
-                    </button>
-                  );
-                })}
-
-                {unitMaint.map((maint) => (
-                  <div
-                    key={`mm-${maint.id}`}
-                    className="rounded-xl border border-zinc-400/40 bg-zinc-400/15 px-3 py-2 text-[11px] text-zinc-600 dark:text-zinc-300"
-                  >
-                    Perawatan: {maint.title}
-                  </div>
+            {grouped.returns.length === 0 ? (
+              <p className="rounded-2xl border border-zinc-200 bg-white px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-400">
+                Tidak ada unit yang sedang disewa saat ini.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {grouped.returns.map(({ order, countdown }) => (
+                  <MonitoringOrderBar
+                    key={order.id}
+                    order={order}
+                    countdown={countdown}
+                    expanded={expandedOrderId === order.id}
+                    canProcess={canProcess}
+                    onToggleExpand={() =>
+                      setExpandedOrderId((prev) =>
+                        prev === order.id ? null : order.id
+                      )
+                    }
+                    onOpenProcess={() => setSelectedOrderId(order.id)}
+                  />
                 ))}
               </div>
-            );
-          })}
-        </div>
+            )}
+          </section>
 
-        <div className="hidden overflow-x-auto pb-1 md:block">
-          <div className="min-w-[680px] space-y-2">
-          <div className="grid grid-cols-12 gap-2 border-b border-zinc-200 pb-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-            <div className="col-span-3">Unit</div>
-            <div className="col-span-9 grid grid-cols-7 gap-1 text-center">
-              {timelineDays.map((day) => (
-                <span key={day.dateKey}>{day.shortLabel}</span>
-              ))}
+          <section className="space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                Pengambilan · Menunggu Serah Terima ({grouped.pickups.length})
+              </h2>
             </div>
-          </div>
 
-          {data.units.map((unit) => {
-            const unitOrders = activeOrders.filter((order) =>
-              order.items.some((item) => item.unitId === unit.id)
-            );
-            const unitMaint = data.maintenances.filter(
-              (m) => m.unitId === unit.id
-            );
-
-            return (
-              <div
-                key={unit.id}
-                className="grid grid-cols-12 items-center gap-2 border-b border-zinc-200/70 py-2.5 dark:border-zinc-800/70"
-              >
-                <div className="col-span-3 pr-2">
-                  <p className="font-mono text-xs font-semibold">
-                    {unit.unitCode}
-                  </p>
-                  <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {unit.unitModel.name} · {unit.branch.name}
-                  </p>
-                </div>
-
-                <div className="col-span-9 grid grid-cols-7 gap-1">
-                  {unitOrders.map((order) => {
-                    const span = computeSpan(order.startAt, order.endAt);
-                    if (!span) {
-                      return null;
+            {grouped.pickups.length === 0 ? (
+              <p className="rounded-2xl border border-zinc-200 bg-white px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-400">
+                Tidak ada jadwal pengambilan unit yang aktif.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {grouped.pickups.map(({ order, countdown }) => (
+                  <MonitoringOrderBar
+                    key={order.id}
+                    order={order}
+                    countdown={countdown}
+                    expanded={expandedOrderId === order.id}
+                    canProcess={canProcess}
+                    onToggleExpand={() =>
+                      setExpandedOrderId((prev) =>
+                        prev === order.id ? null : order.id
+                      )
                     }
-                    const startCls = COL_START_CLASS[span.colStart];
-                    const spanCls = COL_SPAN_CLASS[span.colSpan];
-                    const tone =
-                      ORDER_STATUS_TONE[order.status.code] ??
-                      "border-zinc-500/30 bg-zinc-500/10";
-                    return (
-                      <button
-                        key={order.id}
-                        type="button"
-                        onClick={() => {
-                          if (canProcess) {
-                            setSelectedOrderId(order.id);
-                          }
-                        }}
-                        className={`${startCls} ${spanCls} cursor-pointer truncate rounded-lg border px-2 py-1.5 text-left text-[11px] font-medium transition-opacity hover:opacity-85 ${tone}`}
-                      >
-                        {order.bookingCode} · {order.customer.fullNameKtp}
-                      </button>
-                    );
-                  })}
-                  {unitMaint.map((maint) => {
-                    const span = computeSpan(maint.startAt, maint.endAt);
-                    if (!span) {
-                      return null;
-                    }
-                    const startCls = COL_START_CLASS[span.colStart];
-                    const spanCls = COL_SPAN_CLASS[span.colSpan];
-                    return (
-                      <div
-                        key={`m-${maint.id}`}
-                        className={`${startCls} ${spanCls} truncate rounded-lg border border-zinc-400/40 bg-zinc-400/15 px-2 py-1.5 text-[11px] text-zinc-600 dark:text-zinc-300`}
-                      >
-                        Maintenance: {maint.title}
-                      </div>
-                    );
-                  })}
-                  {unitOrders.length === 0 && unitMaint.length === 0 && (
-                    <div className="col-span-7 py-1 text-[11px] text-zinc-400 dark:text-zinc-600">
-                      Tersedia sepanjang rentang
-                    </div>
-                  )}
-                </div>
+                    onOpenProcess={() => setSelectedOrderId(order.id)}
+                  />
+                ))}
               </div>
-            );
-          })}
-          </div>
+            )}
+          </section>
         </div>
-      </section>
-
-      <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-5">
-        <h2 className="text-xs font-semibold sm:text-sm">
-          Antrian Proses Operasional ({data.orders.length})
-        </h2>
-        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
-          {data.orders.map((order) => (
-            <div
-              key={order.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-semibold">
-                    {order.bookingCode}
-                  </span>
-                  <span
-                    className={`rounded-md border px-2 py-0.5 text-[10px] font-medium ${ORDER_STATUS_TONE[order.status.code] ?? "border-zinc-500/30"}`}
-                  >
-                    {order.status.label}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-zinc-500 dark:text-zinc-400">
-                  {order.customer.fullNameKtp} · {formatDateTimeId(order.startAt)}{" "}
-                  s/d {formatDateTimeId(order.endAt)}
-                </p>
-              </div>
-              {canProcess ? (
+      ) : (
+        <div className="space-y-4">
+          <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="truncate text-xs font-semibold capitalize sm:text-sm">
+                Kalender · {monthGrid.label}
+              </h2>
+              <div className="flex shrink-0 items-center gap-1">
                 <Button
                   type="button"
-                  onPress={() => setSelectedOrderId(order.id)}
-                  className="cursor-pointer rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                  onPress={() => shiftMonth(-1)}
+                  aria-label="Bulan sebelumnya"
+                  className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 dark:border-zinc-700"
                 >
-                  Buka Proses
+                  <ChevronLeft className="h-3.5 w-3.5" />
                 </Button>
-              ) : (
-                <Link
-                  href={`/orders/${order.id}/invoice`}
-                  className="rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                <Button
+                  type="button"
+                  onPress={() => shiftMonth(1)}
+                  aria-label="Bulan berikutnya"
+                  className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 dark:border-zinc-700"
                 >
-                  Invoice
-                </Link>
-              )}
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
-          ))}
-          {data.orders.length === 0 && (
-            <p className="py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
-              Belum ada transaksi pada periode ini.
-            </p>
-          )}
+
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-zinc-500 dark:text-zinc-400 sm:gap-1.5 sm:text-[11px]">
+              <span>Sen</span>
+              <span>Sel</span>
+              <span>Rab</span>
+              <span>Kam</span>
+              <span>Jum</span>
+              <span>Sab</span>
+              <span>Min</span>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+              {monthGrid.cells.map((cell) => {
+                const count = countOrdersOnDate(cell.dateKey);
+                const isAnchor = cell.dateKey === data.anchorDate;
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() =>
+                      void loadMonitoring({ anchorDate: cell.dateKey })
+                    }
+                    className={
+                      isAnchor
+                        ? "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-lg border border-[#007aff] bg-[#007aff]/10 p-1.5 text-left dark:border-[#0a84ff] sm:min-h-14 sm:rounded-xl sm:p-2"
+                        : cell.inMonth
+                          ? "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-lg border border-zinc-200 p-1.5 text-left hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800/70 sm:min-h-14 sm:rounded-xl sm:p-2"
+                          : "flex min-h-11 min-w-0 cursor-pointer flex-col items-start justify-between overflow-hidden rounded-lg border border-transparent p-1.5 text-left opacity-40 sm:min-h-14 sm:rounded-xl sm:p-2"
+                    }
+                  >
+                    <span className="text-[11px] font-medium tabular-nums sm:text-xs">
+                      {cell.dayNumber}
+                    </span>
+                    {count > 0 && (
+                      <span className="max-w-full truncate rounded bg-zinc-900 px-1 py-0.5 text-[9px] font-medium leading-none tabular-nums text-white dark:bg-zinc-100 dark:text-zinc-950 sm:px-1.5 sm:text-[10px]">
+                        {count}
+                        <span className="hidden sm:inline"> sewa</span>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:space-y-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold sm:text-sm">
+                Jadwal Armada (7 Hari)
+              </h2>
+              <div className="inline-flex items-center gap-0.5 rounded-xl border border-zinc-300 px-1.5 py-1 dark:border-zinc-700">
+                <Button
+                  type="button"
+                  onPress={() => shiftWeek(-7)}
+                  aria-label="Minggu sebelumnya"
+                  className="shrink-0 cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </Button>
+                <span className="truncate px-1.5 text-[11px] font-medium tabular-nums sm:text-xs">
+                  {timelineDays[0]?.shortLabel} — {timelineDays[6]?.shortLabel}
+                </span>
+                <Button
+                  type="button"
+                  onPress={() => shiftWeek(7)}
+                  aria-label="Minggu berikutnya"
+                  className="shrink-0 cursor-pointer rounded-lg p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="divide-y divide-zinc-200 dark:divide-zinc-800 md:hidden">
+              {data.units.map((unit) => {
+                const unitOrders = activeCalendarOrders.filter(
+                  (order) =>
+                    order.items.some((item) => item.unitId === unit.id) &&
+                    computeSpan(order.startAt, order.endAt) !== null
+                );
+                const unitMaint = data.maintenances.filter(
+                  (m) =>
+                    m.unitId === unit.id &&
+                    computeSpan(m.startAt, m.endAt) !== null
+                );
+
+                return (
+                  <div key={unit.id} className="space-y-2 py-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono font-semibold">
+                          {unit.unitCode}
+                        </p>
+                        <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                          {unit.unitModel.name} · {unit.branch.name}
+                        </p>
+                      </div>
+                      {unitOrders.length === 0 && unitMaint.length === 0 && (
+                        <span className="shrink-0 text-[11px] text-emerald-600 dark:text-emerald-400">
+                          Tersedia
+                        </span>
+                      )}
+                    </div>
+
+                    {unitOrders.map((order) => {
+                      const tone =
+                        ORDER_STATUS_TONE[order.status.code] ??
+                        "border-zinc-500/30 bg-zinc-500/10";
+                      return (
+                        <button
+                          key={order.id}
+                          type="button"
+                          onClick={() => {
+                            if (canProcess) {
+                              setSelectedOrderId(order.id);
+                            }
+                          }}
+                          className={`w-full cursor-pointer rounded-xl border px-3 py-2 text-left transition-opacity hover:opacity-85 ${tone}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate font-semibold">
+                              {order.customer.fullNameKtp}
+                            </span>
+                            <span className="shrink-0 font-mono text-[10px]">
+                              {order.bookingCode}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] opacity-80">
+                            {formatDateTimeId(order.startAt)} —{" "}
+                            {formatDateTimeId(order.endAt)}
+                          </p>
+                        </button>
+                      );
+                    })}
+
+                    {unitMaint.map((maint) => (
+                      <div
+                        key={`mm-${maint.id}`}
+                        className="rounded-xl border border-zinc-400/40 bg-zinc-400/15 px-3 py-2 text-[11px] text-zinc-600 dark:text-zinc-300"
+                      >
+                        Perawatan: {maint.title}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-x-auto pb-1 md:block">
+              <div className="min-w-[680px] space-y-2">
+                <div className="grid grid-cols-12 gap-2 border-b border-zinc-200 pb-2 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                  <div className="col-span-3">Unit</div>
+                  <div className="col-span-9 grid grid-cols-7 gap-1 text-center">
+                    {timelineDays.map((day) => (
+                      <span key={day.dateKey}>{day.shortLabel}</span>
+                    ))}
+                  </div>
+                </div>
+
+                {data.units.map((unit) => {
+                  const unitOrders = activeCalendarOrders.filter((order) =>
+                    order.items.some((item) => item.unitId === unit.id)
+                  );
+                  const unitMaint = data.maintenances.filter(
+                    (m) => m.unitId === unit.id
+                  );
+
+                  return (
+                    <div
+                      key={unit.id}
+                      className="grid grid-cols-12 items-center gap-2 border-b border-zinc-200/70 py-2.5 dark:border-zinc-800/70"
+                    >
+                      <div className="col-span-3 pr-2">
+                        <p className="font-mono text-xs font-semibold">
+                          {unit.unitCode}
+                        </p>
+                        <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                          {unit.unitModel.name} · {unit.branch.name}
+                        </p>
+                      </div>
+
+                      <div className="col-span-9 grid grid-cols-7 gap-1">
+                        {unitOrders.map((order) => {
+                          const span = computeSpan(order.startAt, order.endAt);
+                          if (!span) {
+                            return null;
+                          }
+                          const startCls = COL_START_CLASS[span.colStart];
+                          const spanCls = COL_SPAN_CLASS[span.colSpan];
+                          const tone =
+                            ORDER_STATUS_TONE[order.status.code] ??
+                            "border-zinc-500/30 bg-zinc-500/10";
+                          return (
+                            <button
+                              key={order.id}
+                              type="button"
+                              onClick={() => {
+                                if (canProcess) {
+                                  setSelectedOrderId(order.id);
+                                }
+                              }}
+                              className={`${startCls} ${spanCls} cursor-pointer truncate rounded-lg border px-2 py-1.5 text-left text-[11px] font-medium transition-opacity hover:opacity-85 ${tone}`}
+                            >
+                              {order.bookingCode} · {order.customer.fullNameKtp}
+                            </button>
+                          );
+                        })}
+                        {unitMaint.map((maint) => {
+                          const span = computeSpan(maint.startAt, maint.endAt);
+                          if (!span) {
+                            return null;
+                          }
+                          const startCls = COL_START_CLASS[span.colStart];
+                          const spanCls = COL_SPAN_CLASS[span.colSpan];
+                          return (
+                            <div
+                              key={`m-${maint.id}`}
+                              className={`${startCls} ${spanCls} truncate rounded-lg border border-zinc-400/40 bg-zinc-400/15 px-2 py-1.5 text-[11px] text-zinc-600 dark:text-zinc-300`}
+                            >
+                              Maintenance: {maint.title}
+                            </div>
+                          );
+                        })}
+                        {unitOrders.length === 0 && unitMaint.length === 0 && (
+                          <div className="col-span-7 py-1 text-[11px] text-zinc-400 dark:text-zinc-600">
+                            Tersedia sepanjang rentang
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
+      )}
 
       <FormSheet
         isOpen={selectedOrder !== null}
