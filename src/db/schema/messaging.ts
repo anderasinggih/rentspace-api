@@ -83,6 +83,15 @@ export const waLabels = mysqlTable("wa_labels", {
   createdAt: datetime("created_at").notNull(),
 });
 
+export const waQuickReplies = mysqlTable("wa_quick_replies", {
+  id: int("id").primaryKey().autoincrement(),
+  shortcut: varchar("shortcut", { length: 48 }).notNull().unique(),
+  title: varchar("title", { length: 120 }).notNull(),
+  content: text("content").notNull(),
+  createdAt: datetime("created_at").notNull(),
+  updatedAt: datetime("updated_at").notNull(),
+});
+
 export const waConversationLabels = mysqlTable(
   "wa_conversation_labels",
   {

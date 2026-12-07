@@ -702,6 +702,39 @@ async function runSeed() {
       });
   }
 
+  const starterQuickReplies = [
+    {
+      shortcut: "lokasi",
+      title: "Alamat & Pengambilan",
+      content:
+        "Bisa langsung ambil unit di cabang sesuai jadwal ya kak. Kalau sudah dekat lokasi kabari aja biar unitnya kami siapkan.",
+    },
+    {
+      shortcut: "syarat",
+      title: "Syarat Sewa Singkat",
+      content:
+        "Syarat sewanya simpel kak: siapkan identitas asli (KTP/KTM) saat pengambilan unit, dan nomor WhatsApp aktif ya.",
+    },
+    {
+      shortcut: "siap",
+      title: "Unit Siap Diambil",
+      content:
+        "Unit pesanannya sudah dicek & siap diambil ya kak. Ditunggu kedatangannya di cabang.",
+    },
+  ];
+
+  for (const tpl of starterQuickReplies) {
+    await db
+      .insert(schema.waQuickReplies)
+      .values({ ...tpl, createdAt: now, updatedAt: now })
+      .onDuplicateKeyUpdate({
+        set: {
+          title: tpl.title,
+          updatedAt: now,
+        },
+      });
+  }
+
   await connection.end();
   console.log("Seed RentalPlus selesai.");
 }

@@ -63,6 +63,10 @@ import type {
 import { getLabelDotClass, getLabelToneClass } from "./chat-label-utils";
 import { ChatLabelsSheet } from "./chat-labels-sheet";
 import { ChatImageLightbox, ChatMediaContent } from "./chat-media-content";
+import {
+  QuickRepliesSheet,
+  type QuickReplyItem,
+} from "./quick-replies-sheet";
 import { WaConnectionSheet } from "./wa-connection-sheet";
 import { WaFormattedText } from "./wa-formatted-text";
 
@@ -71,6 +75,7 @@ interface ChatWorkspaceProps {
   initialConversations: WaConversationSummaryView[];
   initialDetail: WaConversationDetailView | null;
   initialLabels: WaLabelView[];
+  initialQuickReplies: QuickReplyItem[];
   initialChatFontSize: ChatFontSize;
   initialOpenThread?: boolean;
   initialHighlightMessageId?: number | null;
@@ -167,6 +172,7 @@ export function ChatWorkspace({
   initialConversations,
   initialDetail,
   initialLabels,
+  initialQuickReplies,
   initialChatFontSize,
   initialOpenThread = false,
   initialHighlightMessageId = null,
@@ -175,6 +181,8 @@ export function ChatWorkspace({
   const [botStatus, setBotStatus] = useState(initialBotStatus);
   const [conversations, setConversations] = useState(initialConversations);
   const [labels, setLabels] = useState(initialLabels);
+  const [quickReplies, setQuickReplies] = useState(initialQuickReplies);
+  const [quickRepliesSheetOpen, setQuickRepliesSheetOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(
     initialDetail?.conversation.id ?? initialConversations[0]?.id ?? null
   );
@@ -801,6 +809,30 @@ export function ChatWorkspace({
     CHAT_FONT_SIZE_OPTIONS[1];
 
   const canSendCurrent = Boolean(pendingFile || draftText.trim());
+  const slashQuery =
+    draftText.startsWith("/") && !draftText.includes(" ")
+      ? draftText.slice(1).toLowerCase()
+      : null;
+  const slashSuggestions =
+    slashQuery !== null
+      ? [
+          ...("validate".startsWith(slashQuery)
+            ? [
+                {
+                  id: -1,
+                  shortcut: "validate",
+                  title: "Validasi Pembayaran Order",
+                  content: "/validate ",
+                },
+              ]
+            : []),
+          ...quickReplies.filter(
+            (item) =>
+              item.shortcut.toLowerCase().includes(slashQuery) ||
+              item.title.toLowerCase().includes(slashQuery)
+          ),
+        ]
+      : [];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f5f5f7] dark:bg-black">
@@ -1504,6 +1536,36 @@ export function ChatWorkspace({
                   className="hidden"
                 />
 
+                {slashSuggestions.length > 0 && !isRecordingVn && (
+                  <div className="pointer-events-auto rp-chrome-glass mb-2 max-h-52 w-full divide-y divide-zinc-200/70 overflow-y-auto rounded-2xl border border-zinc-200/80 shadow-lg dark:divide-zinc-800 dark:border-zinc-700/70">
+                    {slashSuggestions.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setDraftText(item.content);
+                          composerInputRef.current?.focus();
+                        }}
+                        className="flex w-full cursor-pointer items-start justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-[#007aff] dark:text-[#0a84ff]">
+                              /{item.shortcut}
+                            </span>
+                            <span className="truncate text-xs font-medium">
+                              {item.title}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                            {item.content}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {replyTarget && (
                   <div className="pointer-events-auto rp-chrome-glass mb-2 flex w-full items-center justify-between gap-2 rounded-2xl border border-zinc-200/80 border-l-2 border-l-[#007aff] px-3.5 py-2 text-xs shadow-md dark:border-zinc-700/70 dark:border-l-[#0a84ff]">
                     <div className="min-w-0">
@@ -1625,6 +1687,8 @@ export function ChatWorkspace({
                               audioFileInputRef.current?.click();
                             } else if (action === "document") {
                               docFileInputRef.current?.click();
+                            } else if (action === "quick-replies") {
+                              setQuickRepliesSheetOpen(true);
                             } else if (action === "invoice") {
                               if (detail.customerOrders[0]) {
                                 setSelectedOrderId(
@@ -1656,6 +1720,13 @@ export function ChatWorkspace({
                           >
                             <FileText className="h-4 w-4 shrink-0 text-amber-500" />
                             <span>Dokumen / File</span>
+                          </MenuItem>
+                          <MenuItem
+                            id="quick-replies"
+                            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-800 outline-none data-[focused]:bg-zinc-100 dark:text-zinc-200 dark:data-[focused]:bg-zinc-800"
+                          >
+                            <FileText className="h-4 w-4 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
+                            <span>Kelola Balasan Cepat (/)</span>
                           </MenuItem>
                           {detail.customerOrders.length > 0 && (
                             <MenuItem
@@ -1764,6 +1835,13 @@ export function ChatWorkspace({
           }
         }}
         onNotify={(type, text) => setNotice({ type, text })}
+      />
+
+      <QuickRepliesSheet
+        isOpen={quickRepliesSheetOpen}
+        onOpenChange={setQuickRepliesSheetOpen}
+        items={quickReplies}
+        onUpdated={setQuickReplies}
       />
 
       <FormSheet

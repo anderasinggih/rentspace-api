@@ -1,5 +1,8 @@
+import { asc } from "drizzle-orm";
 import { AppShell } from "@/components/app-shell";
 import { ChatWorkspace } from "@/components/chat/chat-workspace";
+import { db } from "@/db";
+import { waQuickReplies } from "@/db/schema";
 import { requireAdminSession } from "@/lib/auth";
 import { resolveInitialTheme } from "@/lib/theme";
 import { getAdminChatFontSize } from "@/services/admin-preference.service";
@@ -17,15 +20,31 @@ interface ChatPageProps {
 }
 
 export default async function ChatPage({ searchParams }: ChatPageProps) {
-  const [params, session, initialTheme, botStatus, conversations, labels] =
-    await Promise.all([
-      searchParams,
-      requireAdminSession(),
-      resolveInitialTheme(),
-      getWaBotStatus(),
-      listWaConversations(),
-      listWaLabels(),
-    ]);
+  const [
+    params,
+    session,
+    initialTheme,
+    botStatus,
+    conversations,
+    labels,
+    quickReplies,
+  ] = await Promise.all([
+    searchParams,
+    requireAdminSession(),
+    resolveInitialTheme(),
+    getWaBotStatus(),
+    listWaConversations(),
+    listWaLabels(),
+    db
+      .select({
+        id: waQuickReplies.id,
+        shortcut: waQuickReplies.shortcut,
+        title: waQuickReplies.title,
+        content: waQuickReplies.content,
+      })
+      .from(waQuickReplies)
+      .orderBy(asc(waQuickReplies.shortcut), asc(waQuickReplies.id)),
+  ]);
 
   const initialChatFontSize = await getAdminChatFontSize(session.userId);
   const requestedId = params.conversationId
@@ -59,6 +78,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
         initialConversations={conversations}
         initialDetail={initialDetail}
         initialLabels={labels}
+        initialQuickReplies={quickReplies}
         initialChatFontSize={initialChatFontSize}
         initialOpenThread={Boolean(matchedRequested)}
         initialHighlightMessageId={initialHighlightMessageId}

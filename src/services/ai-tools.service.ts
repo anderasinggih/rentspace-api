@@ -259,6 +259,32 @@ export const RENTAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
     },
   },
   {
+    name: "extend_my_booking",
+    description:
+      "Memperpanjang durasi sewa pada pesanan aktif (status pending, paid, atau sedang disewa/rent) milik pelanggan ini dengan menambah jumlah jam sewa. Mengecek bentrok unit secara otomatis dan menghitung selisih biaya tambahan.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        bookingCode: {
+          type: "string",
+          description:
+            "Opsional kode booking. Jika kosong, otomatis memakai pesanan aktif terbaru milik nomor WA ini.",
+        },
+        extraHours: {
+          type: "number",
+          description:
+            "Jumlah jam tambahan perpanjangan sewa (bilangan bulat positif, misal 24 untuk tambah 1 hari).",
+        },
+        payOnPickup: {
+          type: "boolean",
+          description:
+            "Set true jika penyewa memilih bayar selisih tambahan saat pengembalian/di tempat, agar tidak perlu kirim QRIS.",
+        },
+      },
+      required: ["extraHours"],
+    },
+  },
+  {
     name: "assign_chat_groups",
     description:
       "Mengelompokkan percakapan WhatsApp ini ke satu atau beberapa grup/label chat yang tersedia di database (bagian Grup / Label Chat Tersedia) agar admin mudah memfilter dan memantau percakapan.",
@@ -1071,6 +1097,103 @@ export async function executeRentalAiTool(input: {
           : null,
         publicInvoiceUrl: invoice.publicUrl,
         waInvoiceText: invoice.waInvoiceText,
+      };
+    }
+
+    if (input.name === "extend_my_booking") {
+      const targetOrder = await resolveOwnedOrder({
+        bookingCode:
+          typeof input.args.bookingCode === "string"
+            ? input.args.bookingCode
+            : undefined,
+        conversationId: input.conversationId,
+      });
+
+      if (!targetOrder) {
+        return {
+          ok: false,
+          error:
+            "Tidak ditemukan pesanan aktif yang bisa diperpanjang untuk nomor WhatsApp ini.",
+        };
+      }
+
+      if (
+        targetOrder.status.code !== "pending" &&
+        targetOrder.status.code !== "paid" &&
+        targetOrder.status.code !== "rent"
+      ) {
+        return {
+          ok: false,
+          error: `Pesanan ${targetOrder.bookingCode} berstatus ${targetOrder.status.label} sehingga tidak dapat diperpanjang.`,
+        };
+      }
+
+      const extraHours = assertPositiveInt(
+        input.args.extraHours,
+        "Tambahan jam sewa"
+      );
+      const previousTotal = targetOrder.totalAmount;
+      const newEndAt = new Date(
+        targetOrder.endAt.getTime() + extraHours * 3_600_000
+      );
+
+      await updateOrder({
+        orderId: targetOrder.id,
+        customerId: targetOrder.customerId,
+        branchId: targetOrder.branchId,
+        unitIds: targetOrder.items.map((item) => item.unitId),
+        startAt: targetOrder.startAt,
+        endAt: newEndAt,
+        promoAction: "keep",
+        extraFeeAmount: targetOrder.extraFeeAmount,
+        penaltyAmount: targetOrder.penaltyAmount,
+        notes: targetOrder.notes,
+        actorName: "Gemini AI (Perpanjang Sewa)",
+      });
+
+      void notifyOrderLifecycleEvent({
+        orderId: targetOrder.id,
+        event: "order_rescheduled",
+        actorName: "Gemini AI (Perpanjang Sewa)",
+      });
+
+      const invoice = await getOrderInvoiceData(
+        targetOrder.id,
+        input.requestOrigin
+      );
+      const additionalCost = Math.max(
+        0,
+        invoice.order.totalAmount - previousTotal
+      );
+      const payOnPickup = input.args.payOnPickup === true;
+      const defaultQris =
+        !payOnPickup && invoice.order.remainingAmount > 0
+          ? invoice.qrisOptions[Math.max(0, invoice.qrisOptions.length - 1)] ??
+            null
+          : null;
+
+      if (defaultQris && input.onQrisAttachment) {
+        input.onQrisAttachment({
+          orderId: targetOrder.id,
+          imageDataUrl: defaultQris.dataUrl,
+          caption: `QRIS Dinamis ${invoice.order.bookingCode} (Perpanjang +${extraHours} jam) - ${formatRupiah(defaultQris.amount)} (${defaultQris.merchantName})`,
+        });
+      }
+
+      return {
+        ok: true,
+        bookingCode: invoice.order.bookingCode,
+        extraHours,
+        newEndAtIso: newEndAt.toISOString(),
+        previousTotalFormatted: formatRupiah(previousTotal),
+        newTotalFormatted: formatRupiah(invoice.order.totalAmount),
+        additionalCostFormatted: formatRupiah(additionalCost),
+        remainingFormatted: formatRupiah(invoice.order.remainingAmount),
+        hasDynamicQris: Boolean(defaultQris),
+        qrisStatusMessage: defaultQris
+          ? "QRIS Dinamis selisih perpanjangan sudah otomatis ikut terkirim. Jangan panggil send_order_qris lagi."
+          : "Tidak ada QRIS tambahan yang dikirim.",
+        publicInvoiceUrl: invoice.publicUrl,
       };
     }
 
