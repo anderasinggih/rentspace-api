@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq, gte, inArray, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
   branches,
@@ -46,6 +46,8 @@ export interface DashboardTopModelItem {
 
 export interface DashboardOverviewData {
   timeframe: DashboardTimeframe;
+  startDate: string;
+  endDate: string;
   branchId: number | null;
   timeZone: string;
   generatedAt: string;
@@ -74,6 +76,8 @@ function getLocalDateKey(date: Date, timeZone: string): string {
 
 export async function getDashboardOverviewData(input?: {
   timeframe?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
   branchId?: number | null;
 }): Promise<DashboardOverviewData> {
   const timeframe = parseDashboardTimeframe(input?.timeframe);
@@ -84,7 +88,11 @@ export async function getDashboardOverviewData(input?: {
 
   const now = new Date();
   const timeZone = await getRequiredSetting("timezone");
-  const span = getTimeframeDaySpan(timeframe, now, timeZone);
+  const customRange =
+    timeframe === "custom"
+      ? { startDate: input?.startDate, endDate: input?.endDate }
+      : undefined;
+  const span = getTimeframeDaySpan(timeframe, now, timeZone, customRange);
 
   const [
     branchRows,
@@ -106,13 +114,21 @@ export async function getDashboardOverviewData(input?: {
       .orderBy(asc(branches.id)),
     db.query.financialTransactions.findMany({
       where: or(
-        gte(financialTransactions.transactionDate, span.queryStartUtc),
+        and(
+          gte(financialTransactions.transactionDate, span.queryStartUtc),
+          lte(financialTransactions.transactionDate, span.queryEndUtc)
+        ),
         inArray(
           financialTransactions.paymentId,
           db
             .select({ id: payments.id })
             .from(payments)
-            .where(gte(payments.paidAt, span.queryStartUtc))
+            .where(
+              and(
+                gte(payments.paidAt, span.queryStartUtc),
+                lte(payments.paidAt, span.queryEndUtc)
+              )
+            )
         )
       ),
       with: {
@@ -186,6 +202,7 @@ export async function getDashboardOverviewData(input?: {
     timeZone,
     now,
     branchId,
+    customRange,
   });
 
   const filteredUnits = branchId
@@ -318,6 +335,8 @@ export async function getDashboardOverviewData(input?: {
 
   return {
     timeframe,
+    startDate: period.rangeStartDate,
+    endDate: period.rangeEndDate,
     branchId,
     timeZone,
     generatedAt: now.toISOString(),

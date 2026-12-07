@@ -11,6 +11,8 @@ export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const timeframe = searchParams.get("timeframe");
+    const startDate = searchParams.get("startDate");
+    const endDate = searchParams.get("endDate");
     const rawBranchId = searchParams.get("branchId");
     const branchId =
       rawBranchId && rawBranchId.trim().length > 0 ? Number(rawBranchId) : null;
@@ -22,7 +24,12 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const data = await getDashboardOverviewData({ timeframe, branchId });
+    const data = await getDashboardOverviewData({
+      timeframe,
+      startDate,
+      endDate,
+      branchId,
+    });
     return NextResponse.json(data);
   } catch (error) {
     const message =

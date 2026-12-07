@@ -1,19 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { FormEvent, useState } from "react";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import type { DashboardTimeframe } from "@/lib/dashboard-metrics";
 import { formatRupiah } from "@/lib/format";
 import type { DashboardOverviewData } from "@/services/dashboard.service";
-import { DashboardChart } from "./dashboard-chart";
+import {
+  DashboardLineChart,
+  type LinePointMeta,
+  type LineSeriesDef,
+} from "./dashboard-line-chart";
 
 interface DashboardWorkspaceProps {
   initialData: DashboardOverviewData;
 }
 
-const TIMEFRAME_OPTIONS: Array<{
-  id: DashboardTimeframe;
+const PRESET_OPTIONS: Array<{
+  id: Exclude<DashboardTimeframe, "custom">;
   shortLabel: string;
   fullLabel: string;
 }> = [
@@ -24,12 +28,32 @@ const TIMEFRAME_OPTIONS: Array<{
   { id: "1y", shortLabel: "1T", fullLabel: "12 Bulan Terakhir" },
 ];
 
+const GRANULARITY_LABEL: Record<string, string> = {
+  day: "Harian",
+  week: "Mingguan",
+  month: "Bulanan",
+};
+
 function formatDeltaText(delta: number | null): string {
   if (delta === null) {
     return "Baru";
   }
   const sign = delta > 0 ? "+" : "";
   return `${sign}${delta}%`;
+}
+
+function formatIsoRangeLabel(startIso: string, endIso: string): string {
+  const fmt = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  const start = new Date(`${startIso}T00:00:00Z`);
+  const end = new Date(`${endIso}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${startIso} — ${endIso}`;
+  }
+  return `${fmt.format(start)} — ${fmt.format(end)}`;
 }
 
 function ProportionBar({
@@ -75,24 +99,48 @@ function ProportionBar({
 
 export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
   const [data, setData] = useState<DashboardOverviewData>(initialData);
+  const [customOpen, setCustomOpen] = useState(
+    initialData.timeframe === "custom"
+  );
+  const [customStart, setCustomStart] = useState(initialData.startDate);
+  const [customEnd, setCustomEnd] = useState(initialData.endDate);
+  const [nominalMode, setNominalMode] = useState<"cashflow" | "profit">(
+    "cashflow"
+  );
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  const activeTimeframeMeta =
-    TIMEFRAME_OPTIONS.find((item) => item.id === data.timeframe) ??
-    TIMEFRAME_OPTIONS[1];
+  const activePreset = PRESET_OPTIONS.find(
+    (item) => item.id === data.timeframe
+  );
+  const periodTitle = activePreset
+    ? activePreset.fullLabel
+    : formatIsoRangeLabel(data.startDate, data.endDate);
+  const periodShort = activePreset ? activePreset.shortLabel : "Custom";
+  const granularityText =
+    GRANULARITY_LABEL[data.period.granularity] ?? "Harian";
 
-  async function loadDashboard(
-    nextTimeframe: DashboardTimeframe,
-    nextBranchId: number | null
-  ) {
+  async function loadDashboard(paramsInput: {
+    timeframe: DashboardTimeframe;
+    branchId: number | null;
+    startDate?: string;
+    endDate?: string;
+  }) {
     setLoading(true);
     setErrorText(null);
     try {
       const params = new URLSearchParams();
-      params.set("timeframe", nextTimeframe);
-      if (nextBranchId) {
-        params.set("branchId", String(nextBranchId));
+      params.set("timeframe", paramsInput.timeframe);
+      if (paramsInput.timeframe === "custom") {
+        if (paramsInput.startDate) {
+          params.set("startDate", paramsInput.startDate);
+        }
+        if (paramsInput.endDate) {
+          params.set("endDate", paramsInput.endDate);
+        }
+      }
+      if (paramsInput.branchId) {
+        params.set("branchId", String(paramsInput.branchId));
       }
       const response = await fetch(`/api/dashboard?${params.toString()}`, {
         cache: "no-store",
@@ -105,6 +153,8 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
         return;
       }
       setData(payload);
+      setCustomStart(payload.startDate);
+      setCustomEnd(payload.endDate);
     } catch {
       setErrorText("Koneksi terputus saat memuat dashboard.");
     } finally {
@@ -112,54 +162,221 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
     }
   }
 
+  function handleApplyCustomRange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!customStart || !customEnd) {
+      setErrorText("Tanggal mulai dan selesai wajib dipilih.");
+      return;
+    }
+    if (customStart > customEnd) {
+      setErrorText("Tanggal mulai tidak boleh melebihi tanggal selesai.");
+      return;
+    }
+    void loadDashboard({
+      timeframe: "custom",
+      branchId: data.branchId,
+      startDate: customStart,
+      endDate: customEnd,
+    });
+  }
+
   const { period, operations } = data;
+
+  const nominalPoints: LinePointMeta[] = period.series.map((pt) => ({
+    key: pt.key,
+    label: pt.label,
+    shortLabel: pt.shortLabel,
+    sublabel: `${pt.paymentCount} pembayaran`,
+  }));
+
+  const transactionPoints: LinePointMeta[] = period.series.map((pt) => ({
+    key: pt.key,
+    label: pt.label,
+    shortLabel: pt.shortLabel,
+    sublabel:
+      pt.averagePayment > 0
+        ? `Rata-rata ${formatRupiah(pt.averagePayment)}`
+        : undefined,
+  }));
+
+  const nominalLines: LineSeriesDef[] =
+    nominalMode === "cashflow"
+      ? [
+          {
+            id: "income",
+            label: "Pemasukan",
+            tone: "emerald",
+            values: period.series.map((pt) => pt.income),
+            summaryValue: period.income,
+            area: true,
+          },
+          {
+            id: "expense",
+            label: "Pengeluaran",
+            tone: "zinc",
+            values: period.series.map((pt) => pt.expense),
+            summaryValue: period.expense,
+            dashed: true,
+          },
+        ]
+      : [
+          {
+            id: "profit",
+            label: "Profit Bersih",
+            tone: "blue",
+            values: period.series.map((pt) => pt.profit),
+            summaryValue: period.profit,
+            area: true,
+          },
+        ];
+
+  const transactionLines: LineSeriesDef[] = [
+    {
+      id: "payments",
+      label: "Pembayaran Masuk",
+      tone: "blue",
+      values: period.series.map((pt) => pt.paymentCount),
+      summaryValue: period.paymentCount,
+      area: true,
+    },
+    {
+      id: "orders",
+      label: "Order Terbayar",
+      tone: "amber",
+      values: period.series.map((pt) => pt.paidOrderCount),
+      summaryValue: period.paidOrderCount,
+      dashed: true,
+    },
+  ];
+
+  const cumulativeLines: LineSeriesDef[] = [
+    {
+      id: "cumulative",
+      label: "Akumulasi Profit",
+      tone: "emerald",
+      values: period.series.map((pt) => pt.cumulativeProfit),
+      summaryValue: period.profit,
+      area: true,
+    },
+  ];
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-          {TIMEFRAME_OPTIONS.map((option) => {
-            const active = data.timeframe === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                disabled={loading}
-                onClick={() => void loadDashboard(option.id, data.branchId)}
-                className={
-                  active
-                    ? "cursor-pointer whitespace-nowrap rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
-                    : "cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                }
-              >
-                {option.shortLabel}
-              </button>
-            );
-          })}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+            {PRESET_OPTIONS.map((option) => {
+              const active = !customOpen && data.timeframe === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setCustomOpen(false);
+                    void loadDashboard({
+                      timeframe: option.id,
+                      branchId: data.branchId,
+                    });
+                  }}
+                  className={
+                    active
+                      ? "cursor-pointer whitespace-nowrap rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
+                      : "cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  }
+                >
+                  {option.shortLabel}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => setCustomOpen((prev) => !prev)}
+              className={
+                customOpen || data.timeframe === "custom"
+                  ? "cursor-pointer whitespace-nowrap rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
+                  : "cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+              }
+            >
+              Custom
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {loading && <IosSpinner size="sm" />}
+            <select
+              aria-label="Filter cabang"
+              disabled={loading}
+              value={data.branchId ? String(data.branchId) : ""}
+              onChange={(event) => {
+                const nextBranch = event.target.value
+                  ? Number(event.target.value)
+                  : null;
+                void loadDashboard({
+                  timeframe: data.timeframe,
+                  branchId: nextBranch,
+                  startDate: data.startDate,
+                  endDate: data.endDate,
+                });
+              }}
+              className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100"
+            >
+              <option value="">Semua Cabang</option>
+              {data.branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {loading && <IosSpinner size="sm" />}
-          <select
-            aria-label="Filter cabang"
-            disabled={loading}
-            value={data.branchId ? String(data.branchId) : ""}
-            onChange={(event) => {
-              const nextBranch = event.target.value
-                ? Number(event.target.value)
-                : null;
-              void loadDashboard(data.timeframe, nextBranch);
-            }}
-            className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-100"
+        {customOpen && (
+          <form
+            onSubmit={handleApplyCustomRange}
+            className="flex flex-wrap items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e]"
           >
-            <option value="">Semua Cabang</option>
-            {data.branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </select>
-        </div>
+            <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Dari Tanggal
+              </label>
+              <input
+                type="date"
+                required
+                value={customStart}
+                onChange={(event) => setCustomStart(event.target.value)}
+                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Sampai Tanggal
+              </label>
+              <input
+                type="date"
+                required
+                value={customEnd}
+                onChange={(event) => setCustomEnd(event.target.value)}
+                className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-1.5 text-xs dark:border-zinc-700 dark:bg-black sm:w-auto"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full cursor-pointer rounded-xl bg-[#007aff] px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#0a84ff] sm:w-auto"
+            >
+              Terapkan
+            </button>
+          </form>
+        )}
+
+        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          {formatIsoRangeLabel(data.startDate, data.endDate)} · Skala{" "}
+          {granularityText} · Berbasis waktu pembayaran
+        </p>
       </div>
 
       {errorText && (
@@ -247,7 +464,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
             {formatRupiah(period.expense)}
           </p>
           <p className="mt-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-            Biaya operasional & refund
+            Operasional & refund
           </p>
         </Link>
 
@@ -278,14 +495,70 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
         </Link>
       </section>
 
-      <DashboardChart
-        series={period.series}
-        totalIncome={period.income}
-        totalExpense={period.expense}
-        totalProfit={period.profit}
-        totalPaymentCount={period.paymentCount}
-        timeframeLabel={activeTimeframeMeta.fullLabel}
+      <DashboardLineChart
+        title={
+          nominalMode === "cashflow"
+            ? "Arus Kas Pembayaran (Nominal)"
+            : "Tren Profit Bersih (Nominal)"
+        }
+        subtitle={`${periodTitle} · ${granularityText}`}
+        points={nominalPoints}
+        lines={nominalLines}
+        valueFormat="currency"
+        height={232}
+        minPointSpacing={54}
+        emptyText="Belum ada pemasukan atau pengeluaran pada rentang ini."
+        headerRight={
+          <div className="inline-flex rounded-xl bg-[#f5f5f7] p-0.5 dark:bg-black">
+            <button
+              type="button"
+              onClick={() => setNominalMode("cashflow")}
+              className={
+                nominalMode === "cashflow"
+                  ? "cursor-pointer rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-950 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                  : "cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+              }
+            >
+              Arus Kas
+            </button>
+            <button
+              type="button"
+              onClick={() => setNominalMode("profit")}
+              className={
+                nominalMode === "profit"
+                  ? "cursor-pointer rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-950 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                  : "cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+              }
+            >
+              Profit
+            </button>
+          </div>
+        }
       />
+
+      <section className="grid gap-3 lg:grid-cols-2 sm:gap-4">
+        <DashboardLineChart
+          title="Volume Transaksi Pembayaran"
+          subtitle={`${periodTitle} · Delta ${formatDeltaText(period.paymentCountDeltaPercent)}`}
+          points={transactionPoints}
+          lines={transactionLines}
+          valueFormat="count"
+          height={208}
+          minPointSpacing={48}
+          emptyText="Belum ada transaksi pembayaran pada rentang ini."
+        />
+
+        <DashboardLineChart
+          title="Akumulasi Profit Bersih"
+          subtitle={`${periodTitle} · Pertumbuhan kumulatif`}
+          points={nominalPoints}
+          lines={cumulativeLines}
+          valueFormat="currency"
+          height={208}
+          minPointSpacing={48}
+          emptyText="Belum ada pergerakan kas pada rentang ini."
+        />
+      </section>
 
       <section className="grid gap-3 lg:grid-cols-12 sm:gap-4">
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e] lg:col-span-7">
@@ -309,7 +582,11 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
                 </span>
                 <span className="font-semibold tabular-nums">
                   {operations.utilizationPercent}% ({operations.rentedUnits}/
-                  {Math.max(0, operations.totalUnits - operations.maintenanceUnits)})
+                  {Math.max(
+                    0,
+                    operations.totalUnits - operations.maintenanceUnits
+                  )}
+                  )
                 </span>
               </div>
               <ProportionBar percent={operations.utilizationPercent} />
@@ -408,7 +685,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
               Metode Pembayaran
             </h2>
             <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              {activeTimeframeMeta.shortLabel}
+              {periodShort}
             </span>
           </div>
 
@@ -444,7 +721,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
           <div className="flex items-center justify-between border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
             <h2 className="text-xs font-semibold tracking-tight sm:text-sm">
-              Performa Cabang ({activeTimeframeMeta.shortLabel})
+              Performa Cabang ({periodShort})
             </h2>
             <Link
               href="/units"
@@ -488,7 +765,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
         <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
           <div className="flex items-center justify-between border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
             <h2 className="text-xs font-semibold tracking-tight sm:text-sm">
-              Model Terlaris ({activeTimeframeMeta.shortLabel})
+              Model Terlaris ({periodShort})
             </h2>
             <Link
               href="/promos"

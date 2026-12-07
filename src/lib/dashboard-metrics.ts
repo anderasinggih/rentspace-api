@@ -1,4 +1,12 @@
-export type DashboardTimeframe = "7d" | "30d" | "90d" | "mtd" | "1y";
+export type DashboardTimeframe =
+  | "7d"
+  | "30d"
+  | "90d"
+  | "mtd"
+  | "1y"
+  | "custom";
+
+export type DashboardGranularity = "day" | "week" | "month";
 
 export interface CashLedgerRecord {
   effectiveAt: Date;
@@ -20,7 +28,10 @@ export interface DashboardChartPoint {
   income: number;
   expense: number;
   profit: number;
+  cumulativeProfit: number;
   paymentCount: number;
+  paidOrderCount: number;
+  averagePayment: number;
 }
 
 export interface DashboardMethodBreakdown {
@@ -39,6 +50,9 @@ export interface DashboardBranchBreakdown {
 }
 
 export interface DashboardPeriodSummary {
+  granularity: DashboardGranularity;
+  rangeStartDate: string;
+  rangeEndDate: string;
   income: number;
   expense: number;
   profit: number;
@@ -49,6 +63,7 @@ export interface DashboardPeriodSummary {
   incomeDeltaPercent: number | null;
   expenseDeltaPercent: number | null;
   profitDeltaPercent: number | null;
+  paymentCountDeltaPercent: number | null;
   series: DashboardChartPoint[];
   paymentMethods: DashboardMethodBreakdown[];
   branchBreakdown: DashboardBranchBreakdown[];
@@ -60,6 +75,7 @@ const VALID_TIMEFRAMES = new Set<DashboardTimeframe>([
   "90d",
   "mtd",
   "1y",
+  "custom",
 ]);
 
 const SHORT_MONTHS_ID = [
@@ -77,6 +93,8 @@ const SHORT_MONTHS_ID = [
   "Des",
 ] as const;
 
+const MAX_CUSTOM_SPAN_DAYS = 731;
+
 export function parseDashboardTimeframe(
   raw: string | null | undefined
 ): DashboardTimeframe {
@@ -86,10 +104,33 @@ export function parseDashboardTimeframe(
   const normalized = raw.trim().toLowerCase() as DashboardTimeframe;
   if (!VALID_TIMEFRAMES.has(normalized)) {
     throw new Error(
-      "Timeframe dashboard tidak valid. Pilih 7d, 30d, 90d, mtd, atau 1y."
+      "Timeframe dashboard tidak valid. Pilih 7d, 30d, 90d, mtd, 1y, atau custom."
     );
   }
   return normalized;
+}
+
+function parseIsoDateParts(
+  raw: string,
+  fieldLabel: string
+): { year: number; month: number; day: number } {
+  const trimmed = raw.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) {
+    throw new Error(`Format ${fieldLabel} harus YYYY-MM-DD.`);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() + 1 !== month ||
+    check.getUTCDate() !== day
+  ) {
+    throw new Error(`${fieldLabel} tidak valid.`);
+  }
+  return { year, month, day };
 }
 
 function getDatePartsInTimeZone(
@@ -160,57 +201,124 @@ export function computeDeltaPercent(
   return Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
 }
 
-export function getTimeframeDaySpan(
-  timeframe: DashboardTimeframe,
-  now: Date,
-  timeZone: string
-): {
+export interface TimeframeDaySpan {
   currentStartDay: number;
   currentEndDay: number;
   previousStartDay: number;
   previousEndDay: number;
+  granularity: DashboardGranularity;
+  rangeStartDate: string;
+  rangeEndDate: string;
   queryStartUtc: Date;
-} {
+  queryEndUtc: Date;
+}
+
+export function getTimeframeDaySpan(
+  timeframe: DashboardTimeframe,
+  now: Date,
+  timeZone: string,
+  customRange?: { startDate?: string | null; endDate?: string | null }
+): TimeframeDaySpan {
   const today = getDatePartsInTimeZone(now, timeZone);
   const todayIndex = toDayIndex(today.year, today.month, today.day);
+
+  const finalize = (
+    currentStartDay: number,
+    currentEndDay: number,
+    previousStartDay: number,
+    previousEndDay: number,
+    granularity: DashboardGranularity
+  ): TimeframeDaySpan => {
+    const startP = fromDayIndex(currentStartDay);
+    const endP = fromDayIndex(currentEndDay);
+    return {
+      currentStartDay,
+      currentEndDay,
+      previousStartDay,
+      previousEndDay,
+      granularity,
+      rangeStartDate: formatDayKey(startP.year, startP.month, startP.day),
+      rangeEndDate: formatDayKey(endP.year, endP.month, endP.day),
+      queryStartUtc: new Date((previousStartDay - 1) * 86_400_000),
+      queryEndUtc: new Date((currentEndDay + 2) * 86_400_000),
+    };
+  };
+
+  if (timeframe === "custom") {
+    if (!customRange?.startDate || !customRange?.endDate) {
+      throw new Error("Tanggal mulai dan tanggal selesai wajib diisi.");
+    }
+    const startParts = parseIsoDateParts(
+      customRange.startDate,
+      "tanggal mulai"
+    );
+    const endParts = parseIsoDateParts(customRange.endDate, "tanggal selesai");
+    const currentStartDay = toDayIndex(
+      startParts.year,
+      startParts.month,
+      startParts.day
+    );
+    const currentEndDay = toDayIndex(
+      endParts.year,
+      endParts.month,
+      endParts.day
+    );
+    if (currentStartDay > currentEndDay) {
+      throw new Error(
+        "Tanggal mulai tidak boleh lebih besar dari tanggal selesai."
+      );
+    }
+    const totalDays = currentEndDay - currentStartDay + 1;
+    if (totalDays > MAX_CUSTOM_SPAN_DAYS) {
+      throw new Error("Rentang tanggal maksimal 2 tahun (731 hari).");
+    }
+    const previousEndDay = currentStartDay - 1;
+    const previousStartDay = previousEndDay - (totalDays - 1);
+    const granularity: DashboardGranularity =
+      totalDays <= 62 ? "day" : totalDays <= 185 ? "week" : "month";
+    return finalize(
+      currentStartDay,
+      currentEndDay,
+      previousStartDay,
+      previousEndDay,
+      granularity
+    );
+  }
 
   if (timeframe === "7d") {
     const currentStartDay = todayIndex - 6;
     const previousEndDay = currentStartDay - 1;
-    const previousStartDay = previousEndDay - 6;
-    return {
+    return finalize(
       currentStartDay,
-      currentEndDay: todayIndex,
-      previousStartDay,
+      todayIndex,
+      previousEndDay - 6,
       previousEndDay,
-      queryStartUtc: new Date((previousStartDay - 1) * 86_400_000),
-    };
+      "day"
+    );
   }
 
   if (timeframe === "30d") {
     const currentStartDay = todayIndex - 29;
     const previousEndDay = currentStartDay - 1;
-    const previousStartDay = previousEndDay - 29;
-    return {
+    return finalize(
       currentStartDay,
-      currentEndDay: todayIndex,
-      previousStartDay,
+      todayIndex,
+      previousEndDay - 29,
       previousEndDay,
-      queryStartUtc: new Date((previousStartDay - 1) * 86_400_000),
-    };
+      "day"
+    );
   }
 
   if (timeframe === "90d") {
     const currentStartDay = todayIndex - 90;
     const previousEndDay = currentStartDay - 1;
-    const previousStartDay = previousEndDay - 90;
-    return {
+    return finalize(
       currentStartDay,
-      currentEndDay: todayIndex,
-      previousStartDay,
+      todayIndex,
+      previousEndDay - 90,
       previousEndDay,
-      queryStartUtc: new Date((previousStartDay - 1) * 86_400_000),
-    };
+      "week"
+    );
   }
 
   if (timeframe === "mtd") {
@@ -224,13 +332,13 @@ export function getTimeframeDaySpan(
       previousStartDay + elapsedDays - 1,
       prevMonthLastDay
     );
-    return {
+    return finalize(
       currentStartDay,
-      currentEndDay: todayIndex,
+      todayIndex,
       previousStartDay,
       previousEndDay,
-      queryStartUtc: new Date((previousStartDay - 1) * 86_400_000),
-    };
+      "day"
+    );
   }
 
   const startMonthTotal = today.year * 12 + (today.month - 1) - 11;
@@ -244,13 +352,13 @@ export function getTimeframeDaySpan(
   const previousStartDay = toDayIndex(prevStartYear, prevStartMonth, 1);
   const previousEndDay = currentStartDay - 1;
 
-  return {
+  return finalize(
     currentStartDay,
-    currentEndDay: todayIndex,
+    todayIndex,
     previousStartDay,
     previousEndDay,
-    queryStartUtc: new Date((previousStartDay - 1) * 86_400_000),
-  };
+    "month"
+  );
 }
 
 export function aggregateCashflowMetrics(input: {
@@ -260,22 +368,36 @@ export function aggregateCashflowMetrics(input: {
   timeZone: string;
   now: Date;
   branchId?: number | null;
+  customRange?: { startDate?: string | null; endDate?: string | null };
 }): DashboardPeriodSummary {
-  const { records, branches, timeframe, timeZone, now, branchId } = input;
-  const span = getTimeframeDaySpan(timeframe, now, timeZone);
+  const {
+    records,
+    branches,
+    timeframe,
+    timeZone,
+    now,
+    branchId,
+    customRange,
+  } = input;
+  const span = getTimeframeDaySpan(timeframe, now, timeZone, customRange);
 
   const buckets: DashboardChartPoint[] = [];
+  const bucketOrderSets: Array<Set<number>> = [];
+  const bucketPaymentIncomeSums: number[] = [];
   const bucketIndexByKey = new Map<string, number>();
 
-  if (timeframe === "1y") {
-    const today = getDatePartsInTimeZone(now, timeZone);
-    const endMonthTotal = today.year * 12 + (today.month - 1);
-    for (let offset = 11; offset >= 0; offset -= 1) {
-      const mTotal = endMonthTotal - offset;
+  if (span.granularity === "month") {
+    const startP = fromDayIndex(span.currentStartDay);
+    const endP = fromDayIndex(span.currentEndDay);
+    const startMonthTotal = startP.year * 12 + (startP.month - 1);
+    const endMonthTotal = endP.year * 12 + (endP.month - 1);
+    for (let mTotal = startMonthTotal; mTotal <= endMonthTotal; mTotal += 1) {
       const y = Math.floor(mTotal / 12);
       const m = (mTotal % 12) + 1;
       const key = formatMonthKey(y, m);
       bucketIndexByKey.set(key, buckets.length);
+      bucketOrderSets.push(new Set<number>());
+      bucketPaymentIncomeSums.push(0);
       buckets.push({
         key,
         label: formatLongMonth(y, m),
@@ -283,17 +405,24 @@ export function aggregateCashflowMetrics(input: {
         income: 0,
         expense: 0,
         profit: 0,
+        cumulativeProfit: 0,
         paymentCount: 0,
+        paidOrderCount: 0,
+        averagePayment: 0,
       });
     }
-  } else if (timeframe === "90d") {
-    for (let i = 0; i < 13; i += 1) {
+  } else if (span.granularity === "week") {
+    const totalDays = span.currentEndDay - span.currentStartDay + 1;
+    const weekCount = Math.ceil(totalDays / 7);
+    for (let i = 0; i < weekCount; i += 1) {
       const startDay = span.currentStartDay + i * 7;
       const endDay = Math.min(startDay + 6, span.currentEndDay);
       const startParts = fromDayIndex(startDay);
       const endParts = fromDayIndex(endDay);
       const key = `w-${i}`;
       bucketIndexByKey.set(key, i);
+      bucketOrderSets.push(new Set<number>());
+      bucketPaymentIncomeSums.push(0);
       buckets.push({
         key,
         label: `${formatShortDay(startParts.month, startParts.day)} - ${formatLongDay(endParts.year, endParts.month, endParts.day)}`,
@@ -301,7 +430,10 @@ export function aggregateCashflowMetrics(input: {
         income: 0,
         expense: 0,
         profit: 0,
+        cumulativeProfit: 0,
         paymentCount: 0,
+        paidOrderCount: 0,
+        averagePayment: 0,
       });
     }
   } else {
@@ -313,6 +445,8 @@ export function aggregateCashflowMetrics(input: {
       const p = fromDayIndex(dayIdx);
       const key = formatDayKey(p.year, p.month, p.day);
       bucketIndexByKey.set(key, buckets.length);
+      bucketOrderSets.push(new Set<number>());
+      bucketPaymentIncomeSums.push(0);
       buckets.push({
         key,
         label: formatLongDay(p.year, p.month, p.day),
@@ -320,7 +454,10 @@ export function aggregateCashflowMetrics(input: {
         income: 0,
         expense: 0,
         profit: 0,
+        cumulativeProfit: 0,
         paymentCount: 0,
+        paidOrderCount: 0,
+        averagePayment: 0,
       });
     }
   }
@@ -330,6 +467,7 @@ export function aggregateCashflowMetrics(input: {
   let currentPaymentCount = 0;
   let previousIncome = 0;
   let previousExpense = 0;
+  let previousPaymentCount = 0;
 
   const paidOrderIds = new Set<number>();
   const methodTotals = new Map<string, { count: number; amount: number }>();
@@ -360,6 +498,9 @@ export function aggregateCashflowMetrics(input: {
     if (dayIdx >= span.previousStartDay && dayIdx <= span.previousEndDay) {
       if (record.direction === "income") {
         previousIncome += record.amount;
+        if (record.paymentId !== null) {
+          previousPaymentCount += 1;
+        }
       } else {
         previousExpense += record.amount;
       }
@@ -371,13 +512,10 @@ export function aggregateCashflowMetrics(input: {
     }
 
     let bucketIndex: number | undefined;
-    if (timeframe === "1y") {
+    if (span.granularity === "month") {
       bucketIndex = bucketIndexByKey.get(formatMonthKey(p.year, p.month));
-    } else if (timeframe === "90d") {
-      const weekSlot = Math.min(
-        12,
-        Math.floor((dayIdx - span.currentStartDay) / 7)
-      );
+    } else if (span.granularity === "week") {
+      const weekSlot = Math.floor((dayIdx - span.currentStartDay) / 7);
       bucketIndex = bucketIndexByKey.get(`w-${weekSlot}`);
     } else {
       bucketIndex = bucketIndexByKey.get(formatDayKey(p.year, p.month, p.day));
@@ -393,8 +531,12 @@ export function aggregateCashflowMetrics(input: {
       }
       if (record.paymentId !== null) {
         currentPaymentCount += 1;
-        if (bucket) {
+        if (bucket && bucketIndex !== undefined) {
           bucket.paymentCount += 1;
+          bucketPaymentIncomeSums[bucketIndex] += record.amount;
+          if (record.orderId !== null) {
+            bucketOrderSets[bucketIndex].add(record.orderId);
+          }
         }
         if (record.orderId !== null) {
           paidOrderIds.add(record.orderId);
@@ -430,6 +572,18 @@ export function aggregateCashflowMetrics(input: {
     branchTotals.set(record.branchId, branchEntry);
   }
 
+  let runningProfit = 0;
+  for (let i = 0; i < buckets.length; i += 1) {
+    const bucket = buckets[i];
+    runningProfit += bucket.profit;
+    bucket.cumulativeProfit = runningProfit;
+    bucket.paidOrderCount = bucketOrderSets[i].size;
+    bucket.averagePayment =
+      bucket.paymentCount > 0
+        ? Math.round(bucketPaymentIncomeSums[i] / bucket.paymentCount)
+        : 0;
+  }
+
   const currentProfit = currentIncome - currentExpense;
   const previousProfit = previousIncome - previousExpense;
 
@@ -463,12 +617,7 @@ export function aggregateCashflowMetrics(input: {
 
   const averagePaymentValue =
     currentPaymentCount > 0
-      ? Math.round(
-          Array.from(methodTotals.values()).reduce(
-            (sum, item) => sum + item.amount,
-            0
-          ) / currentPaymentCount
-        )
+      ? Math.round(totalMethodAmount / currentPaymentCount)
       : 0;
 
   const profitMarginPercent =
@@ -477,6 +626,9 @@ export function aggregateCashflowMetrics(input: {
       : null;
 
   return {
+    granularity: span.granularity,
+    rangeStartDate: span.rangeStartDate,
+    rangeEndDate: span.rangeEndDate,
     income: currentIncome,
     expense: currentExpense,
     profit: currentProfit,
@@ -487,6 +639,10 @@ export function aggregateCashflowMetrics(input: {
     incomeDeltaPercent: computeDeltaPercent(currentIncome, previousIncome),
     expenseDeltaPercent: computeDeltaPercent(currentExpense, previousExpense),
     profitDeltaPercent: computeDeltaPercent(currentProfit, previousProfit),
+    paymentCountDeltaPercent: computeDeltaPercent(
+      currentPaymentCount,
+      previousPaymentCount
+    ),
     series: buckets,
     paymentMethods,
     branchBreakdown,
