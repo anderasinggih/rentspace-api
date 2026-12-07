@@ -224,15 +224,17 @@ export async function generateRentalAiReply(input: {
       let totalPromptTokens = 0;
       let totalCompletionTokens = 0;
       let hasTokenMeta = false;
-      const maxToolRounds = toolsEnabledForTurn ? 4 : 1;
+      const maxToolRounds = toolsEnabledForTurn ? 6 : 1;
 
       for (let round = 0; round < maxToolRounds; round += 1) {
+        const allowToolsThisRound =
+          toolsEnabledForTurn && round < maxToolRounds - 1;
         const response = await client.models.generateContent({
           model: modelName,
           contents: turnContents,
           config: {
             systemInstruction,
-            tools: toolsEnabledForTurn
+            tools: allowToolsThisRound
               ? [{ functionDeclarations: activeFunctionDeclarations }]
               : undefined,
           },
@@ -246,11 +248,7 @@ export async function generateRentalAiReply(input: {
         }
 
         const calls = response.functionCalls ?? [];
-        if (
-          toolsEnabledForTurn &&
-          calls.length > 0 &&
-          round < maxToolRounds - 1
-        ) {
+        if (allowToolsThisRound && calls.length > 0) {
           const modelContent = response.candidates?.[0]?.content;
           if (modelContent) {
             turnContents.push(modelContent);
@@ -303,7 +301,33 @@ export async function generateRentalAiReply(input: {
           continue;
         }
 
-        const replyText = response.text?.trim() ?? "";
+        let replyText = response.text?.trim() ?? "";
+        if (!replyText && attemptToolsUsed.length > 0) {
+          turnContents.push({
+            role: "user",
+            parts: [
+              {
+                text: "Semua aksi tool sudah selesai. Sekarang tuliskan balasan WhatsApp singkat dan jelas ke pelanggan berisi hasil aksi tersebut (kode booking, rincian, dan link invoice jika baru dibuat).",
+              },
+            ],
+          });
+          const recoveryResponse = await client.models.generateContent({
+            model: modelName,
+            contents: turnContents,
+            config: {
+              systemInstruction,
+            },
+          });
+          if (recoveryResponse.usageMetadata) {
+            hasTokenMeta = true;
+            totalPromptTokens +=
+              recoveryResponse.usageMetadata.promptTokenCount ?? 0;
+            totalCompletionTokens +=
+              recoveryResponse.usageMetadata.candidatesTokenCount ?? 0;
+          }
+          replyText = recoveryResponse.text?.trim() ?? "";
+        }
+
         if (!replyText) {
           throw new Error("Gemini mengembalikan respons kosong.");
         }

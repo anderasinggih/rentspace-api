@@ -327,6 +327,13 @@ export async function buildCustomerLiveOrdersMarkdown(
     );
   }
 
+  const hasCompleteCrmProfile = Boolean(
+    customer.fullNameKtp.trim() &&
+      customer.phone.trim() &&
+      customer.email.trim() &&
+      customer.address.trim()
+  );
+
   const profileLines = [
     "### Profil Penyewa (CRM)",
     `- Panggilan (nama depan): kak ${firstName}`,
@@ -334,6 +341,7 @@ export async function buildCustomerLiveOrdersMarkdown(
     `- No HP Terdaftar: ${customer.phone}`,
     `- Email: ${customer.email}`,
     `- Alamat: ${customer.address}`,
+    `- Kelengkapan Data Booking: ${hasCompleteCrmProfile ? "SUDAH LENGKAP DI CRM (JANGAN tanya ulang nama/email/alamat satu per satu; cukup konfirmasi 1x apakah masih sama, lalu pakai data di atas)" : "Belum lengkap"}`,
     `- Status CRM: ${crmStatusRow?.label ?? customer.status}`,
     `- Peringkat Level: ${customerLevel.levelName} (Total bayar: ${formatRupiah(totalSpent)})`,
     `- Personalisasi: ${personalizationParts.length > 0 ? personalizationParts.join(" | ") : "Belum tercatat"}`,
@@ -347,8 +355,18 @@ export async function buildCustomerLiveOrdersMarkdown(
     return profileLines.join("\n");
   }
 
-  const configuredBaseUrl =
-    urlSetting?.value.trim().replace(/\/+$/, "") ?? "";
+  const rawConfiguredBaseUrl = urlSetting?.value.trim() ?? "";
+  let configuredBaseUrl = "";
+  if (rawConfiguredBaseUrl) {
+    try {
+      const parsed = new URL(rawConfiguredBaseUrl);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        configuredBaseUrl = parsed.origin;
+      }
+    } catch {
+      configuredBaseUrl = rawConfiguredBaseUrl.replace(/\/+$/, "");
+    }
+  }
   const dynamicOrigin =
     requestOrigin && /^https?:\/\//i.test(requestOrigin)
       ? requestOrigin.trim().replace(/\/+$/, "")
