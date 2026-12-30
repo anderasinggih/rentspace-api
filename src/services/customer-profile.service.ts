@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
 import { customers, orders, waConversations, waMessages } from "@/db/schema";
 import {
@@ -131,6 +131,7 @@ const URL_EXTRACT_REGEX = /https?:\/\/[^\s<>]+/gi;
 export async function getCustomerFullProfile(input: {
   customerId?: number | null;
   conversationId?: number | null;
+  allowedBranchIds?: number[] | null;
 }): Promise<CustomerFullProfileView> {
   const [availableLabels, availableStatuses, levelRules, availablePurposes] =
     await Promise.all([
@@ -209,22 +210,41 @@ export async function getCustomerFullProfile(input: {
     throw new Error("Parameter customerId atau conversationId wajib diisi.");
   }
 
-  const orderRows = customerRow
-    ? await db.query.orders.findMany({
-        where: eq(orders.customerId, customerRow.id),
-        with: {
-          status: true,
-          branch: true,
-          items: {
-            with: {
-              unit: { with: { unitModel: true } },
+  const scopedBranchIds = Array.isArray(input.allowedBranchIds)
+    ? input.allowedBranchIds
+    : null;
+
+  if (
+    scopedBranchIds !== null &&
+    conversationRow &&
+    conversationRow.branchId !== null &&
+    !scopedBranchIds.includes(conversationRow.branchId)
+  ) {
+    conversationRow = null;
+  }
+
+  const orderRows =
+    customerRow && (scopedBranchIds === null || scopedBranchIds.length > 0)
+      ? await db.query.orders.findMany({
+          where: scopedBranchIds
+            ? and(
+                eq(orders.customerId, customerRow.id),
+                inArray(orders.branchId, scopedBranchIds)
+              )
+            : eq(orders.customerId, customerRow.id),
+          with: {
+            status: true,
+            branch: true,
+            items: {
+              with: {
+                unit: { with: { unitModel: true } },
+              },
             },
           },
-        },
-        orderBy: [desc(orders.id)],
-        limit: 50,
-      })
-    : [];
+          orderBy: [desc(orders.id)],
+          limit: 50,
+        })
+      : [];
 
   let completedOrders = 0;
   let cancelledOrders = 0;

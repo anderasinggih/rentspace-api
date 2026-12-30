@@ -1,23 +1,10 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { isValidBotSecret } from "@/lib/bot-auth";
 import {
   ingestWaHistoryBatch,
   type WaHistoryChatInput,
   type WaHistoryMessageInput,
 } from "@/services/whatsapp.service";
-
-function isValidBotSecret(received: string | null): boolean {
-  const expected = process.env.WA_BOT_SECRET?.trim() ?? "";
-  if (!expected || !received) {
-    return false;
-  }
-  const a = Buffer.from(received.trim());
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(a, b);
-}
 
 const VALID_MESSAGE_TYPES = new Set([
   "text",

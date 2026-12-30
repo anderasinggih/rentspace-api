@@ -325,7 +325,7 @@ export function getPermissionDefinition(
   return found;
 }
 
-export const FULL_ADMIN_ROLE_CODES = new Set(["admin", "owner"]);
+const FULL_ADMIN_ROLE_CODES = new Set(["admin", "owner"]);
 
 export function isFullAdminRoleCode(roleCode: string): boolean {
   return FULL_ADMIN_ROLE_CODES.has(roleCode.trim().toLowerCase());

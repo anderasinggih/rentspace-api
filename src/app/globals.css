@@ -418,3 +418,20 @@ html.rp-lock-viewport body {
     animation: none;
   }
 }
+
+.rp-tl-bar {
+  left: var(--rp-bar-left, 0%);
+  width: var(--rp-bar-w, 0%);
+}
+
+.rp-tl-grid-7 {
+  min-width: 860px;
+}
+
+.rp-tl-grid-14 {
+  min-width: 1320px;
+}
+
+.rp-tl-grid-30 {
+  min-width: 1860px;
+}

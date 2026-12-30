@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserContext } from "@/lib/auth";
+import { isValidBotSecret } from "@/lib/bot-auth";
 import { hasPermission } from "@/lib/rbac";
 import { processDueReminders } from "@/services/reminder.service";
 
@@ -11,19 +12,6 @@ function isValidCronBearer(authHeader: string | null): boolean {
   }
   const token = authHeader.slice(7).trim();
   const a = Buffer.from(token);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(a, b);
-}
-
-function isValidBotSecret(secretHeader: string | null): boolean {
-  const expected = process.env.WA_BOT_SECRET?.trim() ?? "";
-  if (!expected || !secretHeader) {
-    return false;
-  }
-  const a = Buffer.from(secretHeader.trim());
   const b = Buffer.from(expected);
   if (a.length !== b.length) {
     return false;

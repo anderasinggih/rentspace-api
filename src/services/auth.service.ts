@@ -56,6 +56,7 @@ export async function loginAdmin(body: Record<string, unknown>): Promise<{
     id: user.id,
     username: user.username,
     displayName: user.displayName,
+    passwordHash: user.passwordHash,
   });
 
   await recordActivity({
@@ -136,6 +137,7 @@ export async function setupInitialAdmin(
     id: inserted.id,
     username,
     displayName,
+    passwordHash,
   });
 
   return { redirectTo: "/dashboard" };
@@ -229,6 +231,7 @@ export async function updateAdminAccount(
     id: existing.id,
     username: nextUsername,
     displayName: nextDisplayName,
+    passwordHash: nextHash,
   });
 
   return {

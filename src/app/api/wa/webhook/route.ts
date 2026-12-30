@@ -1,5 +1,5 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { isValidBotSecret } from "@/lib/bot-auth";
 import type { PaymentProofForensicsInput } from "@/lib/payment-fraud-scorer";
 import { handleInboundWaWebhook } from "@/services/whatsapp.service";
 
@@ -32,19 +32,6 @@ function parseForensicsObject(raw: unknown): PaymentProofForensicsInput | null {
         ? obj.nominalWordConfidence
         : null,
   };
-}
-
-function isValidBotSecret(received: string | null): boolean {
-  const expected = process.env.WA_BOT_SECRET?.trim() ?? "";
-  if (!expected || !received) {
-    return false;
-  }
-  const a = Buffer.from(received.trim());
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(a, b);
 }
 
 export async function POST(request: NextRequest) {

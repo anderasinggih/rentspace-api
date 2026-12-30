@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, inArray, lt, ne } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, ne } from "drizzle-orm";
 import { db } from "@/db";
 import {
   orderItems,
@@ -42,7 +42,9 @@ export async function assertUnitsAvailable(
   const unitRows = await executor
     .select()
     .from(units)
-    .where(inArray(units.id, input.unitIds));
+    .where(inArray(units.id, input.unitIds))
+    .orderBy(asc(units.id))
+    .for("update");
 
   if (unitRows.length !== input.unitIds.length) {
     throw new Error("Sebagian unit yang dipilih tidak ditemukan.");

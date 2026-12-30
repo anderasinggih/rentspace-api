@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAnyPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiAnyPermission } from "@/lib/api-auth";
+import { assertConversationBranchAccess } from "@/services/branch-guard.service";
 import { getCustomerFullProfile } from "@/services/customer-profile.service";
 
 export async function GET(request: NextRequest) {
-  const { errorResponse } = await requireApiAnyPermission([
+  const { session, errorResponse } = await requireApiAnyPermission([
     "customers.view",
     "chat.view",
   ]);
-  if (errorResponse) {
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
@@ -15,10 +16,16 @@ export async function GET(request: NextRequest) {
     const customerIdRaw = request.nextUrl.searchParams.get("customerId");
     const conversationIdRaw =
       request.nextUrl.searchParams.get("conversationId");
+    const conversationId = conversationIdRaw ? Number(conversationIdRaw) : null;
+
+    if (conversationId !== null) {
+      await assertConversationBranchAccess(session, conversationId);
+    }
 
     const profile = await getCustomerFullProfile({
       customerId: customerIdRaw ? Number(customerIdRaw) : null,
-      conversationId: conversationIdRaw ? Number(conversationIdRaw) : null,
+      conversationId,
+      allowedBranchIds: session.allowedBranchIds,
     });
 
     return NextResponse.json({ profile });
@@ -27,6 +34,9 @@ export async function GET(request: NextRequest) {
       error instanceof Error
         ? error.message
         : "Gagal memuat profil pelanggan.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }

@@ -3,13 +3,11 @@
 import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CRM_STATUS_TONE_BADGE } from "@/lib/crm-level";
 import { formatRupiah } from "@/lib/format";
 import { getCustomerProfileHref, getOrderInvoiceHref } from "@/lib/route-slugs";
 import type {
   DashboardActiveRentalItem,
   DashboardBreakdownOrderItem,
-  DashboardOverviewData,
   DashboardTodayTransactionItem,
   DashboardTopModelItem,
   DashboardTopTenantItem,
@@ -305,120 +303,6 @@ export function TodayRealizedTable({
             )}
           </tbody>
         </table>
-      </div>
-    </div>
-  );
-}
-
-export function FleetOperationalCard({
-  operations,
-  purposeAnalytics,
-}: {
-  operations: DashboardOverviewData["operations"];
-  purposeAnalytics: DashboardOverviewData["purposeAnalytics"];
-}) {
-  return (
-    <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800/90 dark:bg-[#121214]">
-      <div className="flex items-center justify-between border-b border-zinc-200/80 px-4 py-3 dark:border-zinc-800/80">
-        <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-          Status Armada & Operasional
-        </h3>
-        <span className="text-[11px] font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
-          Utilisasi {operations.utilizationPercent}%
-        </span>
-      </div>
-
-      <div className="grid grid-cols-3 divide-x divide-zinc-200/70 border-b border-zinc-200/70 dark:divide-zinc-800/70 dark:border-zinc-800/70">
-        <div className="px-4 py-3">
-          <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-            Tersedia
-          </p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums text-emerald-500">
-            {operations.availableUnits}
-          </p>
-        </div>
-        <div className="px-4 py-3">
-          <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-            Disewa
-          </p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#007aff] dark:text-[#0a84ff]">
-            {operations.rentedUnits}
-          </p>
-        </div>
-        <div className="px-4 py-3">
-          <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-            Servis / Off
-          </p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-            {operations.maintenanceUnits}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2 border-b border-zinc-200/70 px-4 py-3 text-xs dark:border-zinc-800/70">
-        <Link
-          href="/monitoring"
-          className="rounded-lg bg-zinc-50 px-2.5 py-2 transition-colors hover:bg-zinc-100 dark:bg-zinc-900/70 dark:hover:bg-zinc-800/80"
-        >
-          <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-            Ambil Hari Ini
-          </p>
-          <p className="mt-0.5 font-semibold tabular-nums">
-            {operations.pickupsToday}
-          </p>
-        </Link>
-        <Link
-          href="/monitoring"
-          className="rounded-lg bg-zinc-50 px-2.5 py-2 transition-colors hover:bg-zinc-100 dark:bg-zinc-900/70 dark:hover:bg-zinc-800/80"
-        >
-          <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-            Kembali / Telat
-          </p>
-          <p className="mt-0.5 font-semibold tabular-nums">
-            {operations.returnsToday}
-            {operations.overdueOrders > 0 && (
-              <span className="ml-1 text-red-500">
-                ({operations.overdueOrders})
-              </span>
-            )}
-          </p>
-        </Link>
-        <Link
-          href="/chat"
-          className="rounded-lg bg-zinc-50 px-2.5 py-2 transition-colors hover:bg-zinc-100 dark:bg-zinc-900/70 dark:hover:bg-zinc-800/80"
-        >
-          <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-            WA Unread
-          </p>
-          <p className="mt-0.5 font-semibold tabular-nums">
-            {operations.unreadWaMessages}
-          </p>
-        </Link>
-      </div>
-
-      <div className="px-4 py-3">
-        <p className="mb-2 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-          Kebutuhan Sewa Teratas
-        </p>
-        {purposeAnalytics.rows.length === 0 ? (
-          <p className="text-xs text-zinc-400 dark:text-zinc-500">
-            Belum ada tag kebutuhan pada periode ini.
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {purposeAnalytics.rows.slice(0, 5).map((row) => (
-              <span
-                key={row.code}
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${CRM_STATUS_TONE_BADGE[row.colorTone]}`}
-              >
-                <span>{row.label}</span>
-                <span className="tabular-nums opacity-75">
-                  {row.orderCount}
-                </span>
-              </span>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

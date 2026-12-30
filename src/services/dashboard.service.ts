@@ -1,9 +1,11 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   branches,
   customers,
+  financialTransactions,
+  orders,
   promos,
   rentalPurposes,
   units,
@@ -293,6 +295,14 @@ export async function getDashboardOverviewData(input?: {
       ? input.heatmapYear
       : todayYear;
 
+  const effectiveBranchIds = branchId
+    ? [branchId]
+    : Array.isArray(input?.allowedBranchIds)
+      ? input.allowedBranchIds
+      : null;
+  const emptyBranchScope =
+    effectiveBranchIds !== null && effectiveBranchIds.length === 0;
+
   const [
     branchRows,
     ledgerRows,
@@ -312,44 +322,65 @@ export async function getDashboardOverviewData(input?: {
       })
       .from(branches)
       .orderBy(asc(branches.id)),
-    db.query.financialTransactions.findMany({
-      with: {
-        branch: true,
-        financialCategory: true,
-        payment: {
+    emptyBranchScope
+      ? Promise.resolve([])
+      : db.query.financialTransactions.findMany({
+          where: effectiveBranchIds
+            ? inArray(financialTransactions.branchId, effectiveBranchIds)
+            : undefined,
           with: {
-            paymentMethod: true,
-          },
-        },
-      },
-    }),
-    db
-      .select({
-        id: units.id,
-        branchId: units.branchId,
-        operationalStatus: units.operationalStatus,
-      })
-      .from(units),
-    db.query.orders.findMany({
-      with: {
-        status: true,
-        customer: true,
-        payments: {
-          with: {
-            paymentMethod: true,
-          },
-        },
-        items: {
-          with: {
-            unit: {
+            branch: true,
+            financialCategory: true,
+            payment: {
               with: {
-                unitModel: true,
+                paymentMethod: true,
               },
             },
           },
-        },
-      },
-    }),
+        }),
+    emptyBranchScope
+      ? Promise.resolve([])
+      : effectiveBranchIds
+        ? db
+            .select({
+              id: units.id,
+              branchId: units.branchId,
+              operationalStatus: units.operationalStatus,
+            })
+            .from(units)
+            .where(inArray(units.branchId, effectiveBranchIds))
+        : db
+            .select({
+              id: units.id,
+              branchId: units.branchId,
+              operationalStatus: units.operationalStatus,
+            })
+            .from(units),
+    emptyBranchScope
+      ? Promise.resolve([])
+      : db.query.orders.findMany({
+          where: effectiveBranchIds
+            ? inArray(orders.branchId, effectiveBranchIds)
+            : undefined,
+          with: {
+            status: true,
+            customer: true,
+            payments: {
+              with: {
+                paymentMethod: true,
+              },
+            },
+            items: {
+              with: {
+                unit: {
+                  with: {
+                    unitModel: true,
+                  },
+                },
+              },
+            },
+          },
+        }),
     db.select({ id: customers.id }).from(customers),
     db
       .select({

@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileSpreadsheet, ShieldCheck } from "lucide-react";
+import { Download } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import type { DashboardTimeframe } from "@/lib/dashboard-metrics";
@@ -8,7 +8,6 @@ import type { DashboardOverviewData } from "@/services/dashboard.service";
 import { ActivityHeatmap } from "./activity-heatmap";
 import {
   BreakdownTransactionsCard,
-  FleetOperationalCard,
   LiveActivityTable,
   TodayRealizedTable,
   TopTenantsTable,
@@ -117,13 +116,18 @@ function buildFinanceExportUrl(params: {
 
 export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
   const [data, setData] = useState<DashboardOverviewData>(initialData);
+  const [chartTab, setChartTab] = useState<"net" | "orders">("net");
+  const [liveTab, setLiveTab] = useState<"active" | "today">("active");
+  const [detailTab, setDetailTab] = useState<
+    "breakdown" | "rankings" | "insights"
+  >("breakdown");
   const [customOpen, setCustomOpen] = useState(
     initialData.timeframe === "custom"
   );
   const [customStart, setCustomStart] = useState(initialData.startDate);
   const [customEnd, setCustomEnd] = useState(initialData.endDate);
-  const [reportMonth, setReportMonth] = useState(() =>
-    Number(initialData.endDate.slice(5, 7)) || 1
+  const [reportMonth, setReportMonth] = useState(
+    () => Number(initialData.endDate.slice(5, 7)) || 1
   );
   const [reportYear, setReportYear] = useState(initialData.heatmapYear);
   const [loading, setLoading] = useState(false);
@@ -349,170 +353,12 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
         </div>
       )}
 
-      {operations.isEndMonth && (
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-200/90 bg-white px-4 py-3 sm:flex-row sm:items-center dark:border-zinc-800/90 dark:bg-[#121214]">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#007aff]/10 text-[#007aff] dark:bg-[#0a84ff]/15 dark:text-[#0a84ff]">
-              <FileSpreadsheet className="h-4 w-4" />
-            </div>
-            <div>
-              <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                Pengingat Akhir Bulan
-              </h4>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Waktunya melakukan rekapan transaksi bulan ini. Pastikan semua
-                pembayaran sudah tervalidasi.
-              </p>
-            </div>
-          </div>
-          <a
-            href="#report-engine"
-            className="shrink-0 rounded-lg bg-[#007aff] px-3.5 py-1.5 text-center text-[11px] font-medium text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
-          >
-            Buat Rekap
-          </a>
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-zinc-200/90 pb-4 md:grid-cols-3 xl:grid-cols-6 dark:border-zinc-800/90">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-zinc-200/90 pb-4 lg:grid-cols-4 dark:border-zinc-800/90">
         <div>
-          <div className="mb-1 flex items-center justify-between gap-1">
-            <p className="truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Discount Spent
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Net Income
             </p>
-            {operations.periodDiscountsDeltaPercent !== null && (
-              <span
-                className={
-                  operations.periodDiscountsDeltaPercent >= 0
-                    ? "text-[10px] font-medium tabular-nums text-emerald-500"
-                    : "text-[10px] font-medium tabular-nums text-red-500"
-                }
-              >
-                {operations.periodDiscountsDeltaPercent >= 0 ? "▲" : "▼"}
-                {Math.abs(operations.periodDiscountsDeltaPercent)}%
-              </span>
-            )}
-          </div>
-          <div className="flex items-baseline gap-1 tabular-nums">
-            <span className="text-[11px] text-[#007aff]/80 dark:text-[#0a84ff]/80">
-              Rp
-            </span>
-            <span className="text-xl font-semibold leading-none tracking-tight text-zinc-900 dark:text-zinc-100">
-              {formatCompactRpNumber(operations.periodDiscountsAmount)}
-            </span>
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-1 flex items-center justify-between gap-1">
-            <p className="truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Order Queue
-            </p>
-          </div>
-          <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-xl font-semibold leading-none tracking-tight text-zinc-900 dark:text-zinc-100">
-              {operations.pendingOrders}
-            </span>
-            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              trx
-            </span>
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-1 flex items-center justify-between gap-1">
-            <p className="truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Pending Balance
-            </p>
-          </div>
-          <div className="flex items-baseline gap-1 tabular-nums">
-            <span className="text-[11px] text-amber-500/90">Rp</span>
-            <span className="text-xl font-semibold leading-none tracking-tight text-zinc-900 dark:text-zinc-100">
-              {formatCompactRpNumber(operations.activeReceivablesAmount)}
-            </span>
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-1 flex items-center justify-between gap-1">
-            <p className="truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Unrealized Income
-            </p>
-          </div>
-          <div className="flex items-baseline gap-1 tabular-nums">
-            <span className="text-[11px] text-[#007aff]/80 dark:text-[#0a84ff]/80">
-              Rp
-            </span>
-            <span className="text-xl font-semibold leading-none tracking-tight text-[#007aff] dark:text-[#0a84ff]">
-              {formatCompactRpNumber(operations.unrealizedRevenueAmount)}
-            </span>
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-1 flex items-center justify-between gap-1">
-            <p className="truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Realized Today
-            </p>
-            {operations.todayRevenueDeltaPercent !== null && (
-              <span
-                className={
-                  operations.todayRevenueDeltaPercent >= 0
-                    ? "text-[10px] font-medium tabular-nums text-emerald-500"
-                    : "text-[10px] font-medium tabular-nums text-red-500"
-                }
-              >
-                {operations.todayRevenueDeltaPercent >= 0 ? "▲" : "▼"}
-                {Math.abs(operations.todayRevenueDeltaPercent)}%
-              </span>
-            )}
-          </div>
-          <div className="flex items-baseline gap-1 tabular-nums">
-            <span className="text-[11px] text-emerald-500/90">Rp</span>
-            <span className="text-xl font-semibold leading-none tracking-tight text-zinc-900 dark:text-zinc-100">
-              {formatCompactRpNumber(operations.todayRevenueAmount)}
-            </span>
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-1 flex items-center justify-between gap-1">
-            <p className="truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Today&apos;s Rentals
-            </p>
-            {operations.todayOrdersDeltaPercent !== null && (
-              <span
-                className={
-                  operations.todayOrdersDeltaPercent >= 0
-                    ? "text-[10px] font-medium tabular-nums text-emerald-500"
-                    : "text-[10px] font-medium tabular-nums text-red-500"
-                }
-              >
-                {operations.todayOrdersDeltaPercent >= 0 ? "▲" : "▼"}
-                {Math.abs(operations.todayOrdersDeltaPercent)}%
-              </span>
-            )}
-          </div>
-          <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-xl font-semibold leading-none tracking-tight text-zinc-900 dark:text-zinc-100">
-              {operations.todayOrdersCount}
-            </span>
-            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              orders
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-zinc-200/90 pb-4 sm:grid-cols-5 dark:border-zinc-800/90">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Net Income
-          </span>
-          <div className="flex flex-wrap items-baseline gap-1.5">
-            <span className="text-base font-semibold tabular-nums tracking-tight text-zinc-900 dark:text-zinc-100">
-              Rp{formatCompactRpNumber(period.profit)}
-            </span>
             {period.profitDeltaPercent !== null && (
               <span
                 className={
@@ -521,218 +367,338 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
                     : "text-[10px] font-medium tabular-nums text-red-500"
                 }
               >
-                {period.profitDeltaPercent >= 0 ? "+" : ""}
-                {period.profitDeltaPercent}%
+                {period.profitDeltaPercent >= 0 ? "▲" : "▼"}
+                {Math.abs(period.profitDeltaPercent)}%
               </span>
             )}
           </div>
+          <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">Rp</span>
+            <span className="text-2xl font-semibold leading-none tracking-tight text-zinc-900 dark:text-zinc-100">
+              {formatCompactRpNumber(period.profit)}
+            </span>
+          </div>
+          <p className="mt-1.5 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+            Margin{" "}
+            <span className="font-medium text-emerald-500">
+              {period.profitMarginPercent ?? 0}%
+            </span>{" "}
+            · Hari ini Rp{formatCompactRpNumber(operations.todayRevenueAmount)}
+          </p>
         </div>
 
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Margin ROI
-          </span>
-          <span className="text-base font-semibold tabular-nums tracking-tight text-emerald-500">
-            {period.profitMarginPercent !== null
-              ? `${period.profitMarginPercent}%`
-              : "0%"}
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Total Orders
-          </span>
-          <span className="text-base font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-            {period.paidOrderCount}{" "}
-            <span className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Total Order
+            </p>
+            {period.paymentCountDeltaPercent !== null && (
+              <span
+                className={
+                  period.paymentCountDeltaPercent >= 0
+                    ? "text-[10px] font-medium tabular-nums text-emerald-500"
+                    : "text-[10px] font-medium tabular-nums text-red-500"
+                }
+              >
+                {period.paymentCountDeltaPercent >= 0 ? "▲" : "▼"}
+                {Math.abs(period.paymentCountDeltaPercent)}%
+              </span>
+            )}
+          </div>
+          <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+            <span className="text-2xl font-semibold leading-none tracking-tight text-zinc-900 dark:text-zinc-100">
+              {period.paidOrderCount}
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
               trx
             </span>
-          </span>
+          </div>
+          <p className="mt-1.5 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+            AOV Rp{formatCompactRpNumber(operations.avgOrderValue)} ·{" "}
+            {operations.avgDurationHours} jam
+          </p>
         </div>
 
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Avg. AOV
-          </span>
-          <span className="text-base font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-            Rp{formatCompactRpNumber(operations.avgOrderValue)}
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Avg. Duration
-          </span>
-          <span className="text-base font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-            {operations.avgDurationHours}{" "}
-            <span className="text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
-              jam
+        <div>
+          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Tagihan Pending
+          </p>
+          <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+            <span className="text-xs text-amber-500">Rp</span>
+            <span className="text-2xl font-semibold leading-none tracking-tight text-zinc-900 dark:text-zinc-100">
+              {formatCompactRpNumber(operations.activeReceivablesAmount)}
             </span>
-          </span>
+          </div>
+          <p className="mt-1.5 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+            {operations.pendingOrders} antrean · {operations.unpaidOrderCount}{" "}
+            belum lunas
+          </p>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <StockAreaChart
-          title="Net Income Analysis"
-          dateRangeLabel={dateRangeLabel}
-          categories={chartCategories}
-          values={netSeries}
-          prevValues={prevNetSeries}
-          overallDelta={period.profitDeltaPercent}
-          valuePrefix="Rp"
-          formatValue={(val) => val.toLocaleString("id-ID")}
-        />
-
-        <StockAreaChart
-          title="Order Traffic Pattern"
-          dateRangeLabel={dateRangeLabel}
-          categories={chartCategories}
-          values={orderSeries}
-          prevValues={prevOrderSeries}
-          overallDelta={period.paymentCountDeltaPercent}
-          valueSuffix="trx"
-          formatValue={(val) => val.toLocaleString("id-ID")}
-        />
-      </div>
-
-      <ActivityHeatmap
-        year={data.heatmapYear}
-        availableYears={data.availableYears}
-        weeks={data.heatmapWeeks}
-        totalOrders={data.heatmapTotalOrders}
-        onSelectYear={(nextYear) => {
-          setReportYear(nextYear);
-          void loadDashboard({
-            timeframe: data.timeframe,
-            branchId: data.branchId,
-            heatmapYear: nextYear,
-            startDate: customStart,
-            endDate: customEnd,
-          });
-        }}
-      />
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-1">
-          <PaymentDonutChart methods={period.paymentMethods} />
-        </div>
-        <div className="lg:col-span-2">
-          <TopUnitsTable items={data.topModels} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <LiveActivityTable items={data.activeRentals} />
-        <TopTenantsTable items={data.topTenants} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <TodayRealizedTable
-          items={data.todayRealizedTransactions}
-          todayRevenueAmount={operations.todayRevenueAmount}
-        />
-        <FleetOperationalCard
-          operations={operations}
-          purposeAnalytics={data.purposeAnalytics}
-        />
-      </div>
-
-      <div
-        id="report-engine"
-        className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800/90 dark:bg-[#121214]"
-      >
-        <div className="flex flex-col justify-between gap-3 border-b border-zinc-200/80 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5 dark:border-zinc-800/80">
-          <div>
-            <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-              Export Rekap Keuangan (.CSV)
-            </h3>
-            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Rekap arus kas bulanan & tahunan sesuai cakupan cabang akun Anda.
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Armada Aktif
             </p>
+            {operations.overdueOrders > 0 && (
+              <span className="rounded-full bg-red-500/12 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-red-500">
+                {operations.overdueOrders} telat
+              </span>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-[#f5f5f7] p-0.5 dark:border-zinc-800 dark:bg-black">
-              <select
-                aria-label="Bulan rekap"
-                value={reportMonth}
-                onChange={(e) => setReportMonth(Number(e.target.value))}
-                className="h-8 cursor-pointer bg-transparent px-2 text-xs font-medium text-zinc-900 outline-none dark:text-zinc-100"
-              >
-                {MONTHS_ID.map((label, idx) => (
-                  <option key={label} value={idx + 1}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
-              <select
-                aria-label="Tahun rekap"
-                value={reportYear}
-                onChange={(e) => setReportYear(Number(e.target.value))}
-                className="h-8 cursor-pointer bg-transparent px-2 text-xs font-medium text-zinc-900 outline-none dark:text-zinc-100"
-              >
-                {data.availableYears.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <a
-              href={monthlyExportUrl}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#007aff] px-4 text-xs font-medium text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
-            >
-              <span>Rekap Bulanan</span>
-              <Download className="h-3.5 w-3.5" />
-            </a>
+          <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+            <span className="text-2xl font-semibold leading-none tracking-tight text-[#007aff] dark:text-[#0a84ff]">
+              {operations.rentedUnits}
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+              / {operations.totalUnits} unit
+            </span>
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
-              <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                Rekap Tahunan {data.heatmapYear}
-              </h4>
-              <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                Seluruh transaksi pemasukan & pengeluaran selama tahun{" "}
-                {data.heatmapYear}.
-              </p>
-            </div>
-            <a
-              href={yearlyExportUrl}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 px-3.5 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-            >
-              <span>Download CSV</span>
-              <Download className="h-3 w-3" />
-            </a>
-          </div>
-
-          <div className="flex items-center gap-3 md:border-l md:border-zinc-200/80 md:pl-4 dark:md:border-zinc-800/80">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#007aff]/10 text-[#007aff] dark:bg-[#0a84ff]/15 dark:text-[#0a84ff]">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <div>
-              <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                Format Excel / Numbers
-              </h4>
-              <p className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
-                File CSV rapi dengan filter cabang otomatis siap dibuka langsung
-                di Excel, Apple Numbers, atau Google Sheets.
-              </p>
-            </div>
-          </div>
+          <p className="mt-1.5 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+            Utilisasi {operations.utilizationPercent}% ·{" "}
+            {operations.availableUnits} tersedia
+          </p>
         </div>
       </div>
 
-      <BreakdownTransactionsCard
-        items={data.breakdownOrders}
-        dateRangeLabel={dateRangeLabel}
-        exportUrl={periodExportUrl}
-      />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="space-y-2 lg:col-span-7">
+          <div className="flex items-center justify-between px-0.5">
+            <div className="inline-flex items-center gap-1 rounded-lg bg-zinc-200/70 p-0.5 dark:bg-zinc-900">
+              <button
+                type="button"
+                onClick={() => setChartTab("net")}
+                className={
+                  chartTab === "net"
+                    ? "cursor-pointer rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                    : "cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                }
+              >
+                Net Income
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartTab("orders")}
+                className={
+                  chartTab === "orders"
+                    ? "cursor-pointer rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                    : "cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                }
+              >
+                Trafik Order
+              </button>
+            </div>
+            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Geser grafik untuk rincian
+            </span>
+          </div>
+
+          {chartTab === "net" ? (
+            <StockAreaChart
+              title="Net Income Analysis"
+              dateRangeLabel={dateRangeLabel}
+              categories={chartCategories}
+              values={netSeries}
+              prevValues={prevNetSeries}
+              overallDelta={period.profitDeltaPercent}
+              valuePrefix="Rp"
+              formatValue={(val) => val.toLocaleString("id-ID")}
+            />
+          ) : (
+            <StockAreaChart
+              title="Order Traffic Pattern"
+              dateRangeLabel={dateRangeLabel}
+              categories={chartCategories}
+              values={orderSeries}
+              prevValues={prevOrderSeries}
+              overallDelta={period.paymentCountDeltaPercent}
+              valueSuffix="trx"
+              formatValue={(val) => val.toLocaleString("id-ID")}
+            />
+          )}
+        </div>
+
+        <div className="space-y-2 lg:col-span-5">
+          <div className="flex items-center justify-between px-0.5">
+            <div className="inline-flex items-center gap-1 rounded-lg bg-zinc-200/70 p-0.5 dark:bg-zinc-900">
+              <button
+                type="button"
+                onClick={() => setLiveTab("active")}
+                className={
+                  liveTab === "active"
+                    ? "cursor-pointer rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                    : "cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                }
+              >
+                Sedang Disewa ({data.activeRentals.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setLiveTab("today")}
+                className={
+                  liveTab === "today"
+                    ? "cursor-pointer rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
+                    : "cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                }
+              >
+                Masuk Hari Ini ({data.todayRealizedTransactions.length})
+              </button>
+            </div>
+          </div>
+
+          {liveTab === "active" ? (
+            <LiveActivityTable items={data.activeRentals} />
+          ) : (
+            <TodayRealizedTable
+              items={data.todayRealizedTransactions}
+              todayRevenueAmount={operations.todayRevenueAmount}
+            />
+          )}
+        </div>
+      </div>
+
+      <section className="space-y-3 pt-1">
+        <div className="rp-no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-zinc-200/90 pb-2 dark:border-zinc-800/90">
+          <button
+            type="button"
+            onClick={() => setDetailTab("breakdown")}
+            className={
+              detailTab === "breakdown"
+                ? "shrink-0 cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                : "shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            }
+          >
+            Breakdown Transaksi ({data.breakdownOrders.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setDetailTab("rankings")}
+            className={
+              detailTab === "rankings"
+                ? "shrink-0 cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                : "shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            }
+          >
+            Unit & Penyewa Teratas
+          </button>
+          <button
+            type="button"
+            onClick={() => setDetailTab("insights")}
+            className={
+              detailTab === "insights"
+                ? "shrink-0 cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                : "shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            }
+          >
+            Heatmap & Rekap CSV
+          </button>
+        </div>
+
+        {detailTab === "breakdown" && (
+          <BreakdownTransactionsCard
+            items={data.breakdownOrders}
+            dateRangeLabel={dateRangeLabel}
+            exportUrl={periodExportUrl}
+          />
+        )}
+
+        {detailTab === "rankings" && (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <TopUnitsTable items={data.topModels} />
+            <TopTenantsTable items={data.topTenants} />
+          </div>
+        )}
+
+        {detailTab === "insights" && (
+          <div className="space-y-4">
+            <ActivityHeatmap
+              year={data.heatmapYear}
+              availableYears={data.availableYears}
+              weeks={data.heatmapWeeks}
+              totalOrders={data.heatmapTotalOrders}
+              onSelectYear={(nextYear) => {
+                setReportYear(nextYear);
+                void loadDashboard({
+                  timeframe: data.timeframe,
+                  branchId: data.branchId,
+                  heatmapYear: nextYear,
+                  startDate: customStart,
+                  endDate: customEnd,
+                });
+              }}
+            />
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="lg:col-span-1">
+                <PaymentDonutChart methods={period.paymentMethods} />
+              </div>
+
+              <div
+                id="report-engine"
+                className="flex flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 sm:p-5 lg:col-span-2 dark:border-zinc-800/90 dark:bg-[#121214]"
+              >
+                <div>
+                  <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    Export Rekap Keuangan (.CSV)
+                  </h3>
+                  <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Unduh laporan arus kas bulanan atau tahunan sesuai filter
+                    cabang untuk Excel, Apple Numbers, atau Google Sheets.
+                  </p>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/80 pt-4 dark:border-zinc-800/80">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-[#f5f5f7] p-0.5 dark:border-zinc-800 dark:bg-black">
+                      <select
+                        aria-label="Bulan rekap"
+                        value={reportMonth}
+                        onChange={(e) => setReportMonth(Number(e.target.value))}
+                        className="h-8 cursor-pointer bg-transparent px-2 text-xs font-medium text-zinc-900 outline-none dark:text-zinc-100"
+                      >
+                        {MONTHS_ID.map((label, idx) => (
+                          <option key={label} value={idx + 1}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
+                      <select
+                        aria-label="Tahun rekap"
+                        value={reportYear}
+                        onChange={(e) => setReportYear(Number(e.target.value))}
+                        className="h-8 cursor-pointer bg-transparent px-2 text-xs font-medium text-zinc-900 outline-none dark:text-zinc-100"
+                      >
+                        {data.availableYears.map((y) => (
+                          <option key={y} value={y}>
+                            {y}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <a
+                      href={monthlyExportUrl}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#007aff] px-3.5 text-xs font-medium text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+                    >
+                      <span>Rekap Bulanan</span>
+                      <Download className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+
+                  <a
+                    href={yearlyExportUrl}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 px-3.5 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <span>Rekap Tahunan {data.heatmapYear}</span>
+                    <Download className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

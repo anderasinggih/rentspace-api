@@ -1,24 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAnyPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiAnyPermission } from "@/lib/api-auth";
 import { readChatMediaFile } from "@/lib/media-storage";
+import { assertMediaFileBranchAccess } from "@/services/branch-guard.service";
 
 interface MediaRouteContext {
   params: Promise<{ filename: string }>;
 }
 
 export async function GET(request: NextRequest, context: MediaRouteContext) {
-  const { errorResponse } = await requireApiAnyPermission([
+  const { session, errorResponse } = await requireApiAnyPermission([
     "chat.view",
     "orders.view",
     "customers.view",
   ]);
-  if (errorResponse) {
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   try {
     const { filename } = await context.params;
     const { buffer, mimeType, fileName } = await readChatMediaFile(filename);
+    await assertMediaFileBranchAccess(session, fileName);
     const totalLength = buffer.length;
     const rangeHeader = request.headers.get("range");
 
@@ -62,10 +64,12 @@ export async function GET(request: NextRequest, context: MediaRouteContext) {
         "Cache-Control": "private, max-age=31536000, immutable",
       },
     });
-  } catch {
-    return NextResponse.json(
-      { error: "File media tidak ditemukan." },
-      { status: 404 }
-    );
+  } catch (error) {
+    const status = getApiErrorStatus(error, 404);
+    const message =
+      status === 403 && error instanceof Error
+        ? error.message
+        : "File media tidak ditemukan.";
+    return NextResponse.json({ error: message }, { status });
   }
 }

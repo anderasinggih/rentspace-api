@@ -29,7 +29,7 @@ export function snapSpring(s: SpringState, v: number): void {
   s.velocity = 0;
 }
 
-export function stepSpring(s: SpringState, dt: number): boolean {
+function stepSpring(s: SpringState, dt: number): boolean {
   const disp = s.value - s.target;
   const accel = -s.stiffness * disp - s.damping * s.velocity;
   s.velocity += accel * dt;

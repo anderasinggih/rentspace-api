@@ -7,7 +7,7 @@ export function isPayOnPickupOrder(notes: string | null | undefined): boolean {
   );
 }
 
-export function getLocalDateAndHour(
+function getLocalDateAndHour(
   date: Date,
   timeZone = "Asia/Jakarta"
 ): { dateKey: string; hour: number } {

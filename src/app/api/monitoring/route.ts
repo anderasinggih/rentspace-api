@@ -21,12 +21,20 @@ export async function GET(request: NextRequest) {
         ? parsedBranch
         : null;
 
+    const daysRaw = request.nextUrl.searchParams.get("days");
+    const parsedDays = daysRaw ? Number.parseInt(daysRaw, 10) : null;
+    const daysCount =
+      parsedDays === 7 || parsedDays === 14 || parsedDays === 30
+        ? parsedDays
+        : 14;
+
     const scoped = resolveScopedBranchFilter(session, requestedBranchId);
     const data = await getMonitoringWorkspaceData({
       branchId: scoped.selectedBranchId,
       allowedBranchIds: scoped.allowedBranchIds,
       monthKey: request.nextUrl.searchParams.get("month"),
       anchorDate: request.nextUrl.searchParams.get("date"),
+      daysCount,
     });
 
     return NextResponse.json(data);

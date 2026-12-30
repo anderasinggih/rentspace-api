@@ -55,7 +55,7 @@ export interface UserAccountSummaryView {
   updatedAt: string;
 }
 
-export async function ensureDefaultRolesExist(): Promise<void> {
+async function ensureDefaultRolesExist(): Promise<void> {
   const existingRows = await db
     .select({ code: roles.code })
     .from(roles);

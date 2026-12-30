@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   financialTransactions,
@@ -132,4 +132,27 @@ export async function assertMessageBranchAccess(
     msg.conversationId
   );
   return { conversationId: msg.conversationId, branchId };
+}
+
+export async function assertMediaFileBranchAccess(
+  actor: BranchScopeActor,
+  fileName: string
+): Promise<void> {
+  if (isAllBranchesActor(actor)) {
+    return;
+  }
+  const mediaPath = `/api/whatsapp/media/${fileName}`;
+  const [row] = await db
+    .select({ branchId: waConversations.branchId })
+    .from(waMessages)
+    .innerJoin(
+      waConversations,
+      eq(waMessages.conversationId, waConversations.id)
+    )
+    .where(and(eq(waMessages.mediaUrl, mediaPath)))
+    .limit(1);
+
+  if (row && row.branchId !== null) {
+    assertBranchAccess(actor, row.branchId, `Media ${fileName}`);
+  }
 }

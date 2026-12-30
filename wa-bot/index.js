@@ -108,6 +108,20 @@ function unwrapMessageContent(message) {
   return current;
 }
 
+function setBoundedMap(map, key, value, maxSize = 2000) {
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  map.set(key, value);
+  while (map.size > maxSize) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) {
+      break;
+    }
+    map.delete(oldest);
+  }
+}
+
 function recordContactMeta(contact) {
   if (!contact || !contact.id) {
     return;
@@ -119,16 +133,16 @@ function recordContactMeta(contact) {
     ""
   ).trim();
   if (name) {
-    contactNameMap.set(contact.id, name);
+    setBoundedMap(contactNameMap, contact.id, name, 2000);
   }
   if (contact.lid && contact.id.endsWith("@s.whatsapp.net")) {
-    lidToPhoneMap.set(contact.lid, contact.id);
+    setBoundedMap(lidToPhoneMap, contact.lid, contact.id, 2000);
     if (name && !contactNameMap.has(contact.lid)) {
-      contactNameMap.set(contact.lid, name);
+      setBoundedMap(contactNameMap, contact.lid, name, 2000);
     }
   }
   if (contact.id.endsWith("@lid") && contact.phoneNumber) {
-    lidToPhoneMap.set(contact.id, String(contact.phoneNumber));
+    setBoundedMap(lidToPhoneMap, contact.id, String(contact.phoneNumber), 2000);
   }
 }
 
@@ -145,8 +159,8 @@ async function resolveGroupSubject(jid) {
   try {
     const meta = await sock.groupMetadata(jid);
     if (meta?.subject) {
-      groupSubjectCache.set(jid, meta.subject);
-      contactNameMap.set(jid, meta.subject);
+      setBoundedMap(groupSubjectCache, jid, meta.subject, 500);
+      setBoundedMap(contactNameMap, jid, meta.subject, 2000);
       return meta.subject;
     }
   } catch {
@@ -334,28 +348,28 @@ async function fetchProfilePictureBase64(jid) {
   try {
     const picUrl = await sock.profilePictureUrl(jid, "image");
     if (!picUrl) {
-      avatarFetchCache.set(jid, { at: now, value: null });
+      setBoundedMap(avatarFetchCache, jid, { at: now, value: null }, 400);
       return null;
     }
     const resp = await fetch(picUrl);
     if (!resp.ok) {
-      avatarFetchCache.set(jid, { at: now, value: null });
+      setBoundedMap(avatarFetchCache, jid, { at: now, value: null }, 400);
       return null;
     }
     const arrayBuf = await resp.arrayBuffer();
     const buffer = Buffer.from(arrayBuf);
     if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
-      avatarFetchCache.set(jid, { at: now, value: null });
+      setBoundedMap(avatarFetchCache, jid, { at: now, value: null }, 400);
       return null;
     }
     const result = {
       base64: buffer.toString("base64"),
       mimeType: resp.headers.get("content-type") || "image/jpeg",
     };
-    avatarFetchCache.set(jid, { at: now, value: result });
+    setBoundedMap(avatarFetchCache, jid, { at: now, value: result }, 400);
     return result;
   } catch {
-    avatarFetchCache.set(jid, { at: now, value: null });
+    setBoundedMap(avatarFetchCache, jid, { at: now, value: null }, 400);
     return null;
   }
 }

@@ -79,6 +79,12 @@ export async function validatePaymentProcess(input: {
   }
 
   const result = await db.transaction(async (tx) => {
+    await tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.id, input.orderId))
+      .for("update");
+
     const order = await tx.query.orders.findFirst({
       where: eq(orders.id, input.orderId),
       with: { status: true },
@@ -246,6 +252,12 @@ export async function completeReturnProcess(input: {
   actorName: string;
 }): Promise<{ penaltyAmount: number; totalAmount: number }> {
   const result = await db.transaction(async (tx) => {
+    await tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.id, input.orderId))
+      .for("update");
+
     const order = await tx.query.orders.findFirst({
       where: eq(orders.id, input.orderId),
       with: { status: true },

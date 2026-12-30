@@ -76,6 +76,11 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
     return null;
   }
 
+  const currentPv = user.passwordHash.slice(0, 16);
+  if (session.pv && session.pv !== currentPv) {
+    return null;
+  }
+
   const branchScope: BranchScopeMode = user.branchScope;
   const allowedBranchIds =
     branchScope === "all"
@@ -161,11 +166,13 @@ export async function setAdminSessionCookie(user: {
   id: number;
   username: string;
   displayName: string;
+  passwordHash?: string;
 }): Promise<void> {
   const token = await signSessionToken({
     userId: user.id,
     username: user.username,
     displayName: user.displayName,
+    pv: user.passwordHash ? user.passwordHash.slice(0, 16) : undefined,
   });
   const [cookieStore, secure] = await Promise.all([
     cookies(),

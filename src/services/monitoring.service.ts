@@ -17,12 +17,17 @@ export async function getMonitoringWorkspaceData(params: {
   allowedBranchIds?: number[] | null;
   monthKey?: string | null;
   anchorDate?: string | null;
+  daysCount?: number | null;
 }) {
   const now = new Date();
   const baseDate = params.anchorDate
     ? new Date(`${params.anchorDate}T00:00:00`)
     : now;
   const safeAnchor = Number.isNaN(baseDate.getTime()) ? now : baseDate;
+  const daysCount =
+    params.daysCount === 7 || params.daysCount === 14 || params.daysCount === 30
+      ? params.daysCount
+      : 14;
 
   const monthMatch = params.monthKey?.match(/^(\d{4})-(\d{2})$/);
   const monthYear = monthMatch
@@ -32,16 +37,13 @@ export async function getMonitoringWorkspaceData(params: {
     ? Number(monthMatch[2]) - 1
     : safeAnchor.getMonth();
 
-  const monthStart = new Date(monthYear, monthIndex, 1, 0, 0, 0, 0);
-  const monthEnd = new Date(monthYear, monthIndex + 1, 0, 23, 59, 59, 999);
-
   const timelineStart = new Date(safeAnchor);
   timelineStart.setHours(0, 0, 0, 0);
   const timelineEnd = new Date(timelineStart);
-  timelineEnd.setDate(timelineEnd.getDate() + 7);
+  timelineEnd.setDate(timelineEnd.getDate() + daysCount);
 
-  const windowStart = monthStart < timelineStart ? monthStart : timelineStart;
-  const windowEnd = monthEnd > timelineEnd ? monthEnd : timelineEnd;
+  const windowStart = timelineStart;
+  const windowEnd = timelineEnd;
 
   const allowedSet = Array.isArray(params.allowedBranchIds)
     ? new Set(params.allowedBranchIds)
@@ -142,6 +144,7 @@ export async function getMonitoringWorkspaceData(params: {
     selectedBranchId: params.branchId ?? null,
     monthKey: `${monthYear}-${String(monthIndex + 1).padStart(2, "0")}`,
     anchorDate: `${timelineStart.getFullYear()}-${String(timelineStart.getMonth() + 1).padStart(2, "0")}-${String(timelineStart.getDate()).padStart(2, "0")}`,
+    daysCount,
     branches: scopedBranches,
     units: unitRows,
     statuses: statusRows,

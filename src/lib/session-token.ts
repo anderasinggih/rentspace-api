@@ -2,6 +2,7 @@ export interface SessionPayload {
   userId: number;
   username: string;
   displayName: string;
+  pv?: string;
   exp: number;
 }
 

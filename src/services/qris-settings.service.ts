@@ -5,7 +5,7 @@ import { appSettings, paymentMethods } from "@/db/schema";
 import { parseQRIS, validateQRIS } from "@/lib/qris";
 import { upsertSetting } from "@/lib/settings";
 
-export const QRIS_STATIC_SETTING_KEY = "qris_static_payload";
+const QRIS_STATIC_SETTING_KEY = "qris_static_payload";
 
 export interface StaticQrisInfo {
   payload: string;
