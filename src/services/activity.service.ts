@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gte, like, lte, or } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, like, lte, or } from "drizzle-orm";
 import { db } from "@/db";
 import { activityLogs } from "@/db/schema";
 import {
@@ -15,6 +15,7 @@ export interface RecordActivityInput {
   actorType: ActivityActorType;
   actorUserId?: number | null;
   actorName: string;
+  branchId?: number | null;
   module: ActivityModule;
   action: string;
   entityType?: string | null;
@@ -32,6 +33,8 @@ export interface ActivityFeedFilters {
   search?: string | null;
   startDate?: string | null;
   endDate?: string | null;
+  allowedBranchIds?: number[] | null;
+  actorUserId?: number | null;
   page?: number;
   limit?: number;
 }
@@ -69,6 +72,7 @@ export async function recordActivity(
     actorType: input.actorType,
     actorUserId: input.actorUserId ?? null,
     actorName: input.actorName.trim().slice(0, 120) || "Sistem",
+    branchId: input.branchId ?? null,
     module: input.module,
     action: input.action.trim().slice(0, 80),
     entityType: input.entityType ? input.entityType.slice(0, 60) : null,
@@ -144,9 +148,33 @@ export async function listActivityFeed(
     );
   }
 
+  const scopedBranchIds = Array.isArray(filters?.allowedBranchIds)
+    ? filters.allowedBranchIds
+    : null;
+  if (scopedBranchIds !== null) {
+    if (scopedBranchIds.length > 0 && filters?.actorUserId) {
+      conditions.push(
+        or(
+          inArray(activityLogs.branchId, scopedBranchIds),
+          eq(activityLogs.actorUserId, filters.actorUserId)
+        )
+      );
+    } else if (scopedBranchIds.length > 0) {
+      conditions.push(inArray(activityLogs.branchId, scopedBranchIds));
+    } else if (filters?.actorUserId) {
+      conditions.push(eq(activityLogs.actorUserId, filters.actorUserId));
+    } else {
+      conditions.push(eq(activityLogs.id, -1));
+    }
+  }
+
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
+
+  const todayCondition = whereClause
+    ? and(whereClause, gte(activityLogs.createdAt, startOfToday))
+    : gte(activityLogs.createdAt, startOfToday);
 
   const [rows, [totalRow], [todayRow], [adminRow]] = await Promise.all([
     db
@@ -160,7 +188,7 @@ export async function listActivityFeed(
     db
       .select({ total: count() })
       .from(activityLogs)
-      .where(gte(activityLogs.createdAt, startOfToday)),
+      .where(todayCondition),
     db
       .select({ total: count() })
       .from(activityLogs)

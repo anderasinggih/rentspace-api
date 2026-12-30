@@ -31,6 +31,7 @@ export default async function DashboardPage() {
   const initialData = await getDashboardOverviewData({
     timeframe: user.preferences.defaultDashboardTimeframe,
     branchId: user.preferences.defaultBranchId,
+    allowedBranchIds: user.allowedBranchIds,
   });
 
   return (

@@ -31,6 +31,7 @@ export default async function FinancePage() {
 
   const initialData = await getFinanceOverviewData({
     branchId: user.preferences.defaultBranchId ?? undefined,
+    allowedBranchIds: user.allowedBranchIds,
   });
 
   return (

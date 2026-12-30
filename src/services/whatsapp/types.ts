@@ -22,6 +22,8 @@ export interface WaConversationSummaryView {
   avatarUrl: string | null;
   customerId: number | null;
   customerName: string | null;
+  branchId: number | null;
+  branchName: string | null;
   mode: "ai_auto" | "human_takeover";
   humanTakeoverUntil: string | null;
   isPinned: boolean;

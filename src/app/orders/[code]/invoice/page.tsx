@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { InvoiceView } from "@/components/orders/invoice-view";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
+import { canAccessBranch } from "@/lib/branch-scope";
 import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
 import {
@@ -77,6 +78,20 @@ export default async function OrderInvoicePage({
   } catch (error) {
     loadError =
       error instanceof Error ? error.message : "Gagal memuat invoice.";
+  }
+
+  if (data && !canAccessBranch(user, data.order.branch.id)) {
+    return (
+      <AppShell
+        title="Invoice"
+        adminName={user.displayName}
+        roleName={user.roleName}
+        permissions={user.permissions}
+        initialTheme={initialTheme}
+      >
+        <AccessDeniedView />
+      </AppShell>
+    );
   }
 
   return (

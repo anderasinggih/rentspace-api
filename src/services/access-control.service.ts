@@ -1,11 +1,23 @@
 import "server-only";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { adminUsers, rolePermissions, roles } from "@/db/schema";
+import {
+  adminUserBranches,
+  adminUsers,
+  branches,
+  rolePermissions,
+  roles,
+} from "@/db/schema";
+import {
+  normalizeBranchScopeAssignment,
+  type BranchScopeMode,
+} from "@/lib/branch-scope";
 import { hashPassword } from "@/lib/crypto";
 import {
   assertRoleCode,
   assertSystemRolePermissionSafety,
+  DEFAULT_ROLE_TEMPLATES,
+  isFullAdminRoleCode,
   validatePermissionKeys,
   type PermissionKey,
 } from "@/lib/rbac";
@@ -21,6 +33,13 @@ export interface RoleSummaryView {
   userCount: number;
 }
 
+export interface AccessBranchOptionView {
+  id: number;
+  code: string;
+  name: string;
+  isActive: boolean;
+}
+
 export interface UserAccountSummaryView {
   id: number;
   username: string;
@@ -28,12 +47,69 @@ export interface UserAccountSummaryView {
   roleId: number;
   roleCode: string;
   roleName: string;
+  branchScope: BranchScopeMode;
+  branchIds: number[];
+  branchNames: string[];
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
+export async function ensureDefaultRolesExist(): Promise<void> {
+  const existingRows = await db
+    .select({ code: roles.code })
+    .from(roles);
+  const existingSet = new Set(existingRows.map((row) => row.code));
+  const missing = DEFAULT_ROLE_TEMPLATES.filter(
+    (tpl) => !existingSet.has(tpl.code)
+  );
+  if (missing.length === 0) {
+    return;
+  }
+
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    for (const tpl of missing) {
+      const [inserted] = await tx
+        .insert(roles)
+        .values({
+          code: tpl.code,
+          name: tpl.name,
+          description: tpl.description,
+          isSystem: tpl.isSystem,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .$returningId();
+
+      if (tpl.permissions.length > 0) {
+        await tx.insert(rolePermissions).values(
+          tpl.permissions.map((perm) => ({
+            roleId: inserted.id,
+            permissionKey: perm,
+          }))
+        );
+      }
+    }
+  });
+}
+
+export async function listBranchesForAccessControl(): Promise<
+  AccessBranchOptionView[]
+> {
+  return db
+    .select({
+      id: branches.id,
+      code: branches.code,
+      name: branches.name,
+      isActive: branches.isActive,
+    })
+    .from(branches)
+    .orderBy(asc(branches.id));
+}
+
 export async function listRolesWithPermissions(): Promise<RoleSummaryView[]> {
+  await ensureDefaultRolesExist();
   const rows = await db.query.roles.findMany({
     with: {
       permissions: true,
@@ -157,8 +233,8 @@ export async function deleteCustomRole(rawId: unknown): Promise<void> {
   if (!existing) {
     throw new Error("Role tidak ditemukan.");
   }
-  if (existing.isSystem || existing.code === "admin") {
-    throw new Error("Role sistem admin tidak dapat dihapus.");
+  if (existing.isSystem || isFullAdminRoleCode(existing.code)) {
+    throw new Error("Role sistem Owner/Admin tidak dapat dihapus.");
   }
 
   const [assignedUser] = await db
@@ -180,21 +256,32 @@ export async function listUsersWithRoles(): Promise<UserAccountSummaryView[]> {
   const rows = await db.query.adminUsers.findMany({
     with: {
       role: true,
+      assignedBranches: {
+        with: { branch: true },
+      },
     },
     orderBy: [asc(adminUsers.id)],
   });
 
-  return rows.map((row) => ({
-    id: row.id,
-    username: row.username,
-    displayName: row.displayName,
-    roleId: row.roleId,
-    roleCode: row.role.code,
-    roleName: row.role.name,
-    isActive: row.isActive,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  }));
+  return rows.map((row) => {
+    const sortedAssigned = [...row.assignedBranches].sort(
+      (a, b) => a.branchId - b.branchId
+    );
+    return {
+      id: row.id,
+      username: row.username,
+      displayName: row.displayName,
+      roleId: row.roleId,
+      roleCode: row.role.code,
+      roleName: row.role.name,
+      branchScope: row.branchScope,
+      branchIds: sortedAssigned.map((item) => item.branchId),
+      branchNames: sortedAssigned.map((item) => item.branch.name),
+      isActive: row.isActive,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  });
 }
 
 function assertValidUsername(raw: unknown): string {
@@ -215,32 +302,49 @@ function assertStrongPassword(raw: unknown): string {
   return password;
 }
 
-async function ensureAnotherActiveAdminExists(excludeUserId: number): Promise<void> {
-  const [adminRole] = await db
+async function assertBranchesExist(branchIds: number[]): Promise<void> {
+  if (branchIds.length === 0) {
+    return;
+  }
+  const found = await db
+    .select({ id: branches.id })
+    .from(branches)
+    .where(inArray(branches.id, branchIds));
+
+  if (found.length !== branchIds.length) {
+    throw new Error("Salah satu cabang tugas yang dipilih tidak ditemukan.");
+  }
+}
+
+async function ensureAnotherActiveFullOwnerExists(
+  excludeUserId: number
+): Promise<void> {
+  const fullRoles = await db
     .select({ id: roles.id })
     .from(roles)
-    .where(eq(roles.code, "admin"))
-    .limit(1);
+    .where(inArray(roles.code, ["admin", "owner"]));
 
-  if (!adminRole) {
-    throw new Error("Role sistem admin tidak ditemukan.");
+  const fullRoleIds = fullRoles.map((r) => r.id);
+  if (fullRoleIds.length === 0) {
+    throw new Error("Role sistem Owner/Admin tidak ditemukan.");
   }
 
-  const [otherActiveAdmin] = await db
+  const [otherActiveOwner] = await db
     .select({ id: adminUsers.id })
     .from(adminUsers)
     .where(
       and(
-        eq(adminUsers.roleId, adminRole.id),
+        inArray(adminUsers.roleId, fullRoleIds),
+        eq(adminUsers.branchScope, "all"),
         eq(adminUsers.isActive, true),
         ne(adminUsers.id, excludeUserId)
       )
     )
     .limit(1);
 
-  if (!otherActiveAdmin) {
+  if (!otherActiveOwner) {
     throw new Error(
-      "Minimal harus ada 1 akun Admin aktif agar sistem tidak terkunci."
+      "Minimal harus ada 1 akun Owner/Admin aktif dengan cakupan Semua Cabang agar sistem tidak terkunci."
     );
   }
 }
@@ -250,6 +354,8 @@ export async function createUserAccount(input: {
   displayName: unknown;
   password: unknown;
   roleId: unknown;
+  branchScope?: unknown;
+  branchIds?: unknown;
 }): Promise<number> {
   const username = assertValidUsername(input.username);
   const displayName = assertNonEmpty(input.displayName, "Nama tampilan");
@@ -257,7 +363,7 @@ export async function createUserAccount(input: {
   const roleId = assertPositiveInt(input.roleId, "Role pengguna");
 
   const [role] = await db
-    .select({ id: roles.id })
+    .select({ id: roles.id, code: roles.code })
     .from(roles)
     .where(eq(roles.id, roleId))
     .limit(1);
@@ -266,22 +372,50 @@ export async function createUserAccount(input: {
     throw new Error("Role yang dipilih tidak ditemukan.");
   }
 
+  const scopeAssignment = normalizeBranchScopeAssignment({
+    branchScope: input.branchScope ?? "all",
+    branchIds: input.branchIds ?? [],
+  });
+  await assertBranchesExist(scopeAssignment.branchIds);
+
   const passwordHash = await hashPassword(password);
   const now = new Date();
-  const [inserted] = await db
-    .insert(adminUsers)
-    .values({
-      username,
-      displayName,
-      passwordHash,
-      roleId,
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-    })
-    .$returningId();
+  const defaultBranchId =
+    scopeAssignment.branchScope === "assigned"
+      ? (scopeAssignment.branchIds[0] ?? null)
+      : null;
 
-  return inserted.id;
+  return db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(adminUsers)
+      .values({
+        username,
+        displayName,
+        passwordHash,
+        roleId,
+        branchScope: scopeAssignment.branchScope,
+        defaultBranchId,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .$returningId();
+
+    if (
+      scopeAssignment.branchScope === "assigned" &&
+      scopeAssignment.branchIds.length > 0
+    ) {
+      await tx.insert(adminUserBranches).values(
+        scopeAssignment.branchIds.map((branchId) => ({
+          userId: inserted.id,
+          branchId,
+          createdAt: now,
+        }))
+      );
+    }
+
+    return inserted.id;
+  });
 }
 
 export async function updateUserAccount(
@@ -290,6 +424,8 @@ export async function updateUserAccount(
     displayName: unknown;
     roleId: unknown;
     isActive: boolean;
+    branchScope?: unknown;
+    branchIds?: unknown;
     newPassword?: unknown;
   },
   actorUserId: number
@@ -301,7 +437,7 @@ export async function updateUserAccount(
 
   const [existing] = await db.query.adminUsers.findMany({
     where: eq(adminUsers.id, id),
-    with: { role: true },
+    with: { role: true, assignedBranches: true },
     limit: 1,
   });
 
@@ -319,23 +455,52 @@ export async function updateUserAccount(
     throw new Error("Role tujuan tidak ditemukan.");
   }
 
-  const losingAdminStatus =
-    existing.role.code === "admin" &&
-    (nextRole.code !== "admin" || !isActive);
+  const hasExplicitBranchUpdate = input.branchScope !== undefined;
+  const scopeAssignment = hasExplicitBranchUpdate
+    ? normalizeBranchScopeAssignment({
+        branchScope: input.branchScope,
+        branchIds: input.branchIds ?? [],
+      })
+    : {
+        branchScope: existing.branchScope,
+        branchIds: existing.assignedBranches.map((item) => item.branchId),
+      };
 
-  if (losingAdminStatus) {
-    await ensureAnotherActiveAdminExists(id);
+  if (hasExplicitBranchUpdate) {
+    await assertBranchesExist(scopeAssignment.branchIds);
+  }
+
+  const wasFullOwner =
+    isFullAdminRoleCode(existing.role.code) &&
+    existing.branchScope === "all" &&
+    existing.isActive;
+  const willRemainFullOwner =
+    isFullAdminRoleCode(nextRole.code) &&
+    scopeAssignment.branchScope === "all" &&
+    isActive;
+
+  if (wasFullOwner && !willRemainFullOwner) {
+    await ensureAnotherActiveFullOwnerExists(id);
   }
   if (id === actorUserId && !isActive) {
     throw new Error("Anda tidak dapat menonaktifkan akun yang sedang dipakai.");
   }
 
+  const now = new Date();
   const patch: Partial<typeof adminUsers.$inferInsert> = {
     displayName,
     roleId,
+    branchScope: scopeAssignment.branchScope,
     isActive,
-    updatedAt: new Date(),
+    updatedAt: now,
   };
+
+  if (scopeAssignment.branchScope === "assigned") {
+    const allowedSet = new Set(scopeAssignment.branchIds);
+    if (!existing.defaultBranchId || !allowedSet.has(existing.defaultBranchId)) {
+      patch.defaultBranchId = scopeAssignment.branchIds[0] ?? null;
+    }
+  }
 
   if (
     typeof input.newPassword === "string" &&
@@ -346,7 +511,28 @@ export async function updateUserAccount(
     );
   }
 
-  await db.update(adminUsers).set(patch).where(eq(adminUsers.id, id));
+  await db.transaction(async (tx) => {
+    await tx.update(adminUsers).set(patch).where(eq(adminUsers.id, id));
+
+    if (hasExplicitBranchUpdate) {
+      await tx
+        .delete(adminUserBranches)
+        .where(eq(adminUserBranches.userId, id));
+
+      if (
+        scopeAssignment.branchScope === "assigned" &&
+        scopeAssignment.branchIds.length > 0
+      ) {
+        await tx.insert(adminUserBranches).values(
+          scopeAssignment.branchIds.map((branchId) => ({
+            userId: id,
+            branchId,
+            createdAt: now,
+          }))
+        );
+      }
+    }
+  });
 }
 
 export async function deleteUserAccount(
@@ -368,8 +554,12 @@ export async function deleteUserAccount(
     throw new Error("Akun pengguna tidak ditemukan.");
   }
 
-  if (existing.role.code === "admin" && existing.isActive) {
-    await ensureAnotherActiveAdminExists(id);
+  if (
+    isFullAdminRoleCode(existing.role.code) &&
+    existing.branchScope === "all" &&
+    existing.isActive
+  ) {
+    await ensureAnotherActiveFullOwnerExists(id);
   }
 
   await db.delete(adminUsers).where(eq(adminUsers.id, id));

@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
+import {
+  getApiErrorStatus,
+  getMysqlErrorMessage,
+  requireApiPermission,
+} from "@/lib/api-auth";
 import { formatRupiah } from "@/lib/format";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import { recordActivity } from "@/services/activity.service";
+import { assertOrderBranchAccess } from "@/services/branch-guard.service";
 import {
   cancelOrderProcess,
   completeReturnProcess,
@@ -16,13 +21,14 @@ export async function POST(
 ) {
   const { session, errorResponse } =
     await requireApiPermission("orders.process");
-  if (errorResponse) {
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   try {
     const { id } = await context.params;
     const orderId = assertPositiveInt(id, "ID transaksi");
+    const orderBranchId = await assertOrderBranchAccess(session, orderId);
     const body = (await request.json()) as Record<string, unknown>;
     const action = assertNonEmpty(body.action, "Aksi proses");
 
@@ -65,6 +71,7 @@ export async function POST(
         actorType: "admin",
         actorUserId: session.userId,
         actorName: session.displayName,
+        branchId: orderBranchId,
         module: "orders",
         action: "order.payment_validated",
         entityType: "order",
@@ -90,6 +97,7 @@ export async function POST(
         actorType: "admin",
         actorUserId: session.userId,
         actorName: session.displayName,
+        branchId: orderBranchId,
         module: "orders",
         action: "order.handover",
         entityType: "order",
@@ -133,6 +141,7 @@ export async function POST(
         actorType: "admin",
         actorUserId: session.userId,
         actorName: session.displayName,
+        branchId: orderBranchId,
         module: "orders",
         action: "order.returned",
         entityType: "order",
@@ -155,6 +164,7 @@ export async function POST(
         actorType: "admin",
         actorUserId: session.userId,
         actorName: session.displayName,
+        branchId: orderBranchId,
         module: "orders",
         action: "order.cancelled",
         entityType: "order",
@@ -173,7 +183,7 @@ export async function POST(
   } catch (error) {
     return NextResponse.json(
       { error: getMysqlErrorMessage(error, "Gagal menjalankan proses transaksi.") },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }

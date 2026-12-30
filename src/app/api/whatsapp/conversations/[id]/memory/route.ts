@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiPermission } from "@/lib/api-auth";
 import { getChatThreadHref } from "@/lib/route-slugs";
 import { recordActivity } from "@/services/activity.service";
+import { assertConversationBranchAccess } from "@/services/branch-guard.service";
 import { refreshConversationMemory } from "@/services/conversation-memory.service";
 import {
   getWaConversationDetail,
@@ -24,12 +25,16 @@ export async function POST(
   try {
     const { id } = await context.params;
     const conversationId = Number(id);
+    const branchId = await assertConversationBranchAccess(
+      session,
+      conversationId
+    );
     const result = await refreshConversationMemory(conversationId, {
       force: true,
     });
     const [detail, conversations] = await Promise.all([
       getWaConversationDetail(conversationId, false),
-      listWaConversations(),
+      listWaConversations(session.allowedBranchIds),
     ]);
 
     const label =
@@ -41,6 +46,7 @@ export async function POST(
       actorType: "admin",
       actorUserId: session.userId,
       actorName: session.displayName,
+      branchId,
       module: "chat",
       action: "chat.memory_refreshed",
       entityType: "conversation",
@@ -61,6 +67,9 @@ export async function POST(
       error instanceof Error
         ? error.message
         : "Gagal meringkas ulang memori percakapan.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }

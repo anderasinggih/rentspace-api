@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiPermission } from "@/lib/api-auth";
+import { assertConversationBranchAccess } from "@/services/branch-guard.service";
 import { syncConversationAvatar } from "@/services/whatsapp.service";
 
 interface AvatarRouteContext {
@@ -10,20 +11,25 @@ export async function POST(
   _request: NextRequest,
   context: AvatarRouteContext
 ) {
-  const { errorResponse } = await requireApiPermission("chat.reply");
+  const { session, errorResponse } = await requireApiPermission("chat.reply");
   if (errorResponse) {
     return errorResponse;
   }
 
   try {
     const { id } = await context.params;
-    const avatarUrl = await syncConversationAvatar(Number(id), true);
+    const conversationId = Number(id);
+    await assertConversationBranchAccess(session, conversationId);
+    const avatarUrl = await syncConversationAvatar(conversationId, true);
     return NextResponse.json({ ok: true, avatarUrl });
   } catch (error) {
     const message =
       error instanceof Error
         ? error.message
         : "Gagal menyinkronkan foto profil WhatsApp.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }

@@ -4,6 +4,7 @@ import {
   getAuthenticatedUserContext,
   type AuthenticatedUserContext,
 } from "./auth";
+import { isBranchAccessDeniedError } from "./branch-scope";
 import {
   hasAnyPermission,
   hasPermission,
@@ -69,6 +70,13 @@ export async function requireApiAnyPermission(
     };
   }
   return auth;
+}
+
+export function getApiErrorStatus(error: unknown, fallback = 400): number {
+  if (isBranchAccessDeniedError(error)) {
+    return 403;
+  }
+  return fallback;
 }
 
 export { getMysqlErrorMessage } from "./mysql-error";

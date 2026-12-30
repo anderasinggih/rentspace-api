@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiPermission } from "@/lib/api-auth";
+import {
+  assertConversationBranchAccess,
+  assertOrderBranchAccess,
+} from "@/services/branch-guard.service";
 import {
   getWaConversationDetail,
   listWaConversations,
@@ -9,8 +13,8 @@ import {
 } from "@/services/whatsapp.service";
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("chat.reply");
-  if (errorResponse) {
+  const { session, errorResponse } = await requireApiPermission("chat.reply");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
@@ -19,6 +23,7 @@ export async function POST(request: NextRequest) {
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
       const conversationId = Number(formData.get("conversationId"));
+      await assertConversationBranchAccess(session, conversationId);
       const file = formData.get("file");
       const caption = String(formData.get("caption") ?? "");
       const ptt = formData.get("ptt") === "1" || formData.get("ptt") === "true";
@@ -48,7 +53,7 @@ export async function POST(request: NextRequest) {
 
       const [detail, conversations] = await Promise.all([
         getWaConversationDetail(conversationId, true),
-        listWaConversations(),
+        listWaConversations(session.allowedBranchIds),
       ]);
       return NextResponse.json({ ok: true, detail, conversations });
     }
@@ -62,6 +67,7 @@ export async function POST(request: NextRequest) {
     };
 
     const conversationId = Number(body.conversationId);
+    await assertConversationBranchAccess(session, conversationId);
     const forwardedProto = request.headers.get("x-forwarded-proto");
     const forwardedHost = request.headers.get("x-forwarded-host");
     const requestOrigin =
@@ -70,6 +76,7 @@ export async function POST(request: NextRequest) {
         : request.nextUrl.origin;
 
     if (body.type === "invoice") {
+      await assertOrderBranchAccess(session, body.orderId);
       const result = await sendOrderInvoiceToChat({
         conversationId,
         orderId: Number(body.orderId),
@@ -77,7 +84,7 @@ export async function POST(request: NextRequest) {
       });
       const [detail, conversations] = await Promise.all([
         getWaConversationDetail(conversationId, true),
-        listWaConversations(),
+        listWaConversations(session.allowedBranchIds),
       ]);
       return NextResponse.json({ ok: true, ...result, detail, conversations });
     }
@@ -95,12 +102,15 @@ export async function POST(request: NextRequest) {
     });
     const [detail, conversations] = await Promise.all([
       getWaConversationDetail(conversationId, true),
-      listWaConversations(),
+      listWaConversations(session.allowedBranchIds),
     ]);
     return NextResponse.json({ ok: true, detail, conversations });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Gagal mengirim pesan WhatsApp.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }

@@ -28,7 +28,7 @@ export default async function OrdersPage() {
     );
   }
 
-  const data = await getOrdersWorkspaceData();
+  const data = await getOrdersWorkspaceData(user.allowedBranchIds);
 
   return (
     <AppShell

@@ -27,7 +27,12 @@ export default async function ActivityPage() {
     );
   }
 
-  const initialData = await listActivityFeed({ page: 1, limit: 40 });
+  const initialData = await listActivityFeed({
+    page: 1,
+    limit: 40,
+    allowedBranchIds: user.allowedBranchIds,
+    actorUserId: user.userId,
+  });
 
   return (
     <AppShell

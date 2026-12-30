@@ -547,32 +547,39 @@ export async function updateOrder(input: {
   }
 }
 
-export async function listOrdersWithRelations() {
+export async function listOrdersWithRelations(
+  allowedBranchIds?: number[] | null
+) {
+  const scopedIds = Array.isArray(allowedBranchIds) ? allowedBranchIds : null;
+
   const [orderRows, statusRows, paymentMethodRows, purposeRows] =
     await Promise.all([
-      db.query.orders.findMany({
-        with: {
-          customer: true,
-          branch: true,
-          status: true,
-          promo: true,
-          rentalPurpose: true,
-          agreement: true,
-          promoUsages: true,
-          items: {
+      scopedIds && scopedIds.length === 0
+        ? Promise.resolve([])
+        : db.query.orders.findMany({
+            where: scopedIds ? inArray(orders.branchId, scopedIds) : undefined,
             with: {
-              unit: { with: { unitModel: true } },
+              customer: true,
+              branch: true,
+              status: true,
+              promo: true,
+              rentalPurpose: true,
+              agreement: true,
+              promoUsages: true,
+              items: {
+                with: {
+                  unit: { with: { unitModel: true } },
+                },
+              },
+              payments: {
+                with: { paymentMethod: true },
+              },
+              histories: {
+                orderBy: [desc(orderHistories.createdAt)],
+              },
             },
-          },
-          payments: {
-            with: { paymentMethod: true },
-          },
-          histories: {
-            orderBy: [desc(orderHistories.createdAt)],
-          },
-        },
-        orderBy: [desc(orders.id)],
-      }),
+            orderBy: [desc(orders.id)],
+          }),
       db.select().from(orderStatuses).orderBy(asc(orderStatuses.sortOrder)),
       db.query.paymentMethods.findMany({
         where: (pm, { eq: eqOp }) => eqOp(pm.isActive, true),
@@ -589,16 +596,30 @@ export async function listOrdersWithRelations() {
   };
 }
 
-export async function getOrdersWorkspaceData() {
+export async function getOrdersWorkspaceData(
+  allowedBranchIds?: number[] | null
+) {
+  const scopedIds = Array.isArray(allowedBranchIds) ? allowedBranchIds : null;
+  const emptyScope = scopedIds !== null && scopedIds.length === 0;
+
   const [orderData, customerList, branchList, unitList, promoList] =
     await Promise.all([
-      listOrdersWithRelations(),
+      listOrdersWithRelations(scopedIds),
       db.select().from(customers).orderBy(asc(customers.fullNameKtp)),
-      db.select().from(branches).orderBy(asc(branches.id)),
-      db.query.units.findMany({
-        with: { unitModel: true },
-        orderBy: [asc(units.unitCode)],
-      }),
+      emptyScope
+        ? Promise.resolve([])
+        : db
+            .select()
+            .from(branches)
+            .where(scopedIds ? inArray(branches.id, scopedIds) : undefined)
+            .orderBy(asc(branches.id)),
+      emptyScope
+        ? Promise.resolve([])
+        : db.query.units.findMany({
+            where: scopedIds ? inArray(units.branchId, scopedIds) : undefined,
+            with: { unitModel: true },
+            orderBy: [asc(units.unitCode)],
+          }),
       db.select().from(promos).where(eq(promos.isActive, true)),
     ]);
 

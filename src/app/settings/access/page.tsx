@@ -6,6 +6,7 @@ import { requireAnyPagePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
 import {
+  listBranchesForAccessControl,
   listRolesWithPermissions,
   listUsersWithRoles,
 } from "@/services/access-control.service";
@@ -40,9 +41,10 @@ export default async function SettingsAccessPage() {
   const canManageRoles = hasPermission(user.permissions, "roles.manage");
   const canManageUsers = hasPermission(user.permissions, "users.manage");
 
-  const [roles, users] = await Promise.all([
+  const [roles, users, branches] = await Promise.all([
     listRolesWithPermissions(),
     canManageUsers ? listUsersWithRoles() : Promise.resolve([]),
+    canManageUsers ? listBranchesForAccessControl() : Promise.resolve([]),
   ]);
 
   return (
@@ -58,6 +60,7 @@ export default async function SettingsAccessPage() {
       <AccessControlPanel
         initialRoles={roles}
         initialUsers={users}
+        branches={branches}
         currentUserId={user.userId}
         canManageRoles={canManageRoles}
         canManageUsers={canManageUsers}

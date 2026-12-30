@@ -46,15 +46,18 @@ describe("RBAC pure domain helpers", () => {
     expect(() => assertRoleCode(123)).toThrow();
   });
 
-  it("prevents stripping locked privileges from admin system role", () => {
+  it("prevents stripping locked privileges from admin and owner system roles", () => {
     expect(() =>
       assertSystemRolePermissionSafety("admin", ALL_PERMISSION_KEYS)
+    ).not.toThrow();
+    expect(() =>
+      assertSystemRolePermissionSafety("owner", ALL_PERMISSION_KEYS)
     ).not.toThrow();
     expect(() =>
       assertSystemRolePermissionSafety("admin", ["dashboard.view", "roles.manage"])
     ).toThrow();
     expect(() =>
-      assertSystemRolePermissionSafety("admin", ["dashboard.view", "users.manage"])
+      assertSystemRolePermissionSafety("owner", ["dashboard.view", "users.manage"])
     ).toThrow();
     expect(() =>
       assertSystemRolePermissionSafety("staff", ["dashboard.view"])
@@ -71,11 +74,21 @@ describe("RBAC pure domain helpers", () => {
     );
   });
 
-  it("defines admin, staff, and readonly default templates with valid permissions", () => {
+  it("defines default multi-branch role templates with valid permissions", () => {
     const codes = DEFAULT_ROLE_TEMPLATES.map((t) => t.code);
-    expect(codes).toEqual(["admin", "staff", "readonly"]);
+    expect(codes).toEqual([
+      "owner",
+      "admin",
+      "branch_manager",
+      "staff",
+      "cs_wa",
+      "finance",
+      "readonly",
+    ]);
+    const owner = DEFAULT_ROLE_TEMPLATES.find((t) => t.code === "owner");
     const admin = DEFAULT_ROLE_TEMPLATES.find((t) => t.code === "admin");
     const readonly = DEFAULT_ROLE_TEMPLATES.find((t) => t.code === "readonly");
+    expect(owner?.permissions.length).toBe(ALL_PERMISSION_KEYS.length);
     expect(admin?.permissions.length).toBe(ALL_PERMISSION_KEYS.length);
     expect(
       readonly?.permissions.every((key) => key.endsWith(".view"))

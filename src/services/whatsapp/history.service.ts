@@ -145,6 +145,7 @@ export async function ingestWaHistoryBatch(input: {
       convByJid.set(jid, {
         id: inserted.id,
         customerId: matchedCustomerId,
+        branchId: null,
         waJid: jid,
         phone: fallbackPhone,
         displayName: resolvedDisplayName,

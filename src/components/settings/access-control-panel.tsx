@@ -3,6 +3,7 @@
 import { Shield, Users } from "lucide-react";
 import { useState } from "react";
 import type {
+  AccessBranchOptionView,
   RoleSummaryView,
   UserAccountSummaryView,
 } from "@/services/access-control.service";
@@ -12,6 +13,7 @@ import { AccessUsersTab } from "./access-users-tab";
 interface AccessControlPanelProps {
   initialRoles: RoleSummaryView[];
   initialUsers: UserAccountSummaryView[];
+  branches: AccessBranchOptionView[];
   currentUserId: number;
   canManageRoles: boolean;
   canManageUsers: boolean;
@@ -20,6 +22,7 @@ interface AccessControlPanelProps {
 export function AccessControlPanel({
   initialRoles,
   initialUsers,
+  branches,
   currentUserId,
   canManageRoles,
   canManageUsers,
@@ -87,6 +90,7 @@ export function AccessControlPanel({
         <AccessUsersTab
           users={users}
           roles={roles}
+          branches={branches}
           currentUserId={currentUserId}
           onUpdated={setUsers}
           onNotify={notify}

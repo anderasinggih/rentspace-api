@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
+import {
+  getApiErrorStatus,
+  getMysqlErrorMessage,
+  requireApiPermission,
+} from "@/lib/api-auth";
+import {
+  assertBranchAccess,
+  resolveScopedBranchFilter,
+} from "@/lib/branch-scope";
 import { formatRupiah } from "@/lib/format";
 import { recordActivity } from "@/services/activity.service";
+import { assertFinanceEntryBranchAccess } from "@/services/branch-guard.service";
 import {
   createManualFinanceEntry,
   deleteManualFinanceEntry,
@@ -26,21 +35,26 @@ function parseFilter(searchParams: URLSearchParams) {
 }
 
 export async function GET(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("finance.view");
-  if (errorResponse) {
+  const { session, errorResponse } = await requireApiPermission("finance.view");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   try {
     const filter = parseFilter(request.nextUrl.searchParams);
-    const data = await getFinanceOverviewData(filter);
+    const scoped = resolveScopedBranchFilter(session, filter.branchId ?? null);
+    const data = await getFinanceOverviewData({
+      ...filter,
+      branchId: scoped.selectedBranchId ?? undefined,
+      allowedBranchIds: scoped.allowedBranchIds,
+    });
     return NextResponse.json(data);
   } catch (error) {
     return NextResponse.json(
       {
         error: getMysqlErrorMessage(error, "Gagal memuat laporan keuangan."),
       },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }
@@ -48,7 +62,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const { session, errorResponse } =
     await requireApiPermission("finance.write");
-  if (errorResponse) {
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
@@ -61,10 +75,13 @@ export async function POST(request: NextRequest) {
       transactionDate?: unknown;
     };
 
+    const branchId = Number(body.branchId);
+    assertBranchAccess(session, branchId, "Catat mutasi kas");
+
     const amount = Number(body.amount);
     const description = String(body.description ?? "");
     const id = await createManualFinanceEntry({
-      branchId: Number(body.branchId),
+      branchId,
       categoryId: Number(body.categoryId),
       amount,
       description,
@@ -75,6 +92,7 @@ export async function POST(request: NextRequest) {
       actorType: "admin",
       actorUserId: session.userId,
       actorName: session.displayName,
+      branchId,
       module: "finance",
       action: "finance.entry_created",
       entityType: "finance",
@@ -85,7 +103,12 @@ export async function POST(request: NextRequest) {
     });
 
     const filter = parseFilter(request.nextUrl.searchParams);
-    const data = await getFinanceOverviewData(filter);
+    const scoped = resolveScopedBranchFilter(session, filter.branchId ?? null);
+    const data = await getFinanceOverviewData({
+      ...filter,
+      branchId: scoped.selectedBranchId ?? undefined,
+      allowedBranchIds: scoped.allowedBranchIds,
+    });
     return NextResponse.json({ id, ...data }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -95,7 +118,7 @@ export async function POST(request: NextRequest) {
           "Gagal mencatat transaksi keuangan."
         ),
       },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }
@@ -103,18 +126,20 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const { session, errorResponse } =
     await requireApiPermission("finance.write");
-  if (errorResponse) {
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   try {
     const body = (await request.json()) as { id?: unknown };
     const id = Number(body.id);
+    const entryBranchId = await assertFinanceEntryBranchAccess(session, id);
     await deleteManualFinanceEntry(id);
     await recordActivity({
       actorType: "admin",
       actorUserId: session.userId,
       actorName: session.displayName,
+      branchId: entryBranchId,
       module: "finance",
       action: "finance.entry_deleted",
       entityType: "finance",
@@ -124,7 +149,12 @@ export async function DELETE(request: NextRequest) {
       summary: `Menghapus catatan kas manual #${id}`,
     });
     const filter = parseFilter(request.nextUrl.searchParams);
-    const data = await getFinanceOverviewData(filter);
+    const scoped = resolveScopedBranchFilter(session, filter.branchId ?? null);
+    const data = await getFinanceOverviewData({
+      ...filter,
+      branchId: scoped.selectedBranchId ?? undefined,
+      allowedBranchIds: scoped.allowedBranchIds,
+    });
     return NextResponse.json(data);
   } catch (error) {
     return NextResponse.json(
@@ -134,7 +164,7 @@ export async function DELETE(request: NextRequest) {
           "Gagal menghapus catatan keuangan."
         ),
       },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }

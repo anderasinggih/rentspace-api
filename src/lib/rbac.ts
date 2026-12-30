@@ -325,6 +325,12 @@ export function getPermissionDefinition(
   return found;
 }
 
+export const FULL_ADMIN_ROLE_CODES = new Set(["admin", "owner"]);
+
+export function isFullAdminRoleCode(roleCode: string): boolean {
+  return FULL_ADMIN_ROLE_CODES.has(roleCode.trim().toLowerCase());
+}
+
 export function applyMenuAccessToggle(
   current: readonly PermissionKey[],
   moduleItem: MenuAccessModule,
@@ -337,7 +343,7 @@ export function applyMenuAccessToggle(
   } else {
     next.delete(moduleItem.viewPermission);
     for (const dep of moduleItem.dependentActionPermissions) {
-      if (roleCode === "admin" && ADMIN_LOCKED_PERMISSIONS.includes(dep)) {
+      if (isFullAdminRoleCode(roleCode) && ADMIN_LOCKED_PERMISSIONS.includes(dep)) {
         continue;
       }
       next.delete(dep);
@@ -352,7 +358,10 @@ export function applyActionPermissionToggle(
   permissionKey: PermissionKey,
   roleCode: string
 ): PermissionKey[] {
-  if (roleCode === "admin" && ADMIN_LOCKED_PERMISSIONS.includes(permissionKey)) {
+  if (
+    isFullAdminRoleCode(roleCode) &&
+    ADMIN_LOCKED_PERMISSIONS.includes(permissionKey)
+  ) {
     return Array.from(current);
   }
   const next = new Set<PermissionKey>(current);
@@ -388,6 +397,14 @@ export interface DefaultRoleTemplate {
 
 export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
   {
+    code: "owner",
+    name: "Owner",
+    description:
+      "Pemilik usaha dengan akses penuh seluruh cabang, laporan konsolidasi, AI, dan manajemen akses.",
+    isSystem: true,
+    permissions: [...ALL_PERMISSION_KEYS],
+  },
+  {
     code: "admin",
     name: "Admin",
     description: "Akses penuh seluruh modul, pengaturan sistem, dan manajemen role.",
@@ -395,10 +412,35 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
     permissions: [...ALL_PERMISSION_KEYS],
   },
   {
-    code: "staff",
-    name: "Staff Operasional",
+    code: "branch_manager",
+    name: "Kepala Cabang",
     description:
-      "Operasional harian: transaksi, validasi bayar, serah terima, chat WA, dan CRM.",
+      "Mengelola penuh operasional cabang tugas: order, unit, tarif, promo, keuangan cabang, dan chat WA.",
+    isSystem: false,
+    permissions: [
+      "dashboard.view",
+      "monitoring.view",
+      "activity.view",
+      "orders.view",
+      "orders.write",
+      "orders.process",
+      "chat.view",
+      "chat.reply",
+      "units.view",
+      "units.write",
+      "customers.view",
+      "customers.write",
+      "promos.view",
+      "promos.write",
+      "finance.view",
+      "finance.write",
+    ],
+  },
+  {
+    code: "staff",
+    name: "Staff / Kasir",
+    description:
+      "Operasional harian cabang: transaksi, validasi bayar, serah terima, chat WA, dan CRM.",
     isSystem: false,
     permissions: [
       "dashboard.view",
@@ -414,6 +456,39 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
       "customers.write",
       "promos.view",
       "finance.view",
+    ],
+  },
+  {
+    code: "cs_wa",
+    name: "CS WhatsApp",
+    description:
+      "Fokus layanan pelanggan: Live Chat WA, cek stok, buat booking, dan kelola CRM tanpa akses keuangan.",
+    isSystem: false,
+    permissions: [
+      "monitoring.view",
+      "orders.view",
+      "orders.write",
+      "chat.view",
+      "chat.reply",
+      "units.view",
+      "customers.view",
+      "customers.write",
+      "promos.view",
+    ],
+  },
+  {
+    code: "finance",
+    name: "Finance",
+    description:
+      "Mengelola buku kas, audit pembayaran, laporan keuangan, dan ekspor CSV tanpa akses stok/AI.",
+    isSystem: false,
+    permissions: [
+      "dashboard.view",
+      "activity.view",
+      "orders.view",
+      "finance.view",
+      "finance.write",
+      "promos.view",
     ],
   },
   {
@@ -502,13 +577,13 @@ export function assertSystemRolePermissionSafety(
   roleCode: string,
   permissions: readonly PermissionKey[]
 ): void {
-  if (roleCode !== "admin") {
+  if (!isFullAdminRoleCode(roleCode)) {
     return;
   }
   for (const locked of ADMIN_LOCKED_PERMISSIONS) {
     if (!permissions.includes(locked)) {
       throw new Error(
-        `Role admin wajib mempertahankan privilege "${locked}" agar sistem tidak terkunci.`
+        `Role ${roleCode} wajib mempertahankan privilege "${locked}" agar sistem tidak terkunci.`
       );
     }
   }

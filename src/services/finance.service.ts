@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   branches,
@@ -14,6 +14,7 @@ import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 
 export interface FinanceFilterInput {
   branchId?: number;
+  allowedBranchIds?: number[] | null;
   startDate?: string;
   endDate?: string;
 }
@@ -63,9 +64,18 @@ function parseDateBoundary(value: string, boundary: "start" | "end"): Date {
 export async function getFinanceOverviewData(
   filter: FinanceFilterInput = {}
 ): Promise<FinanceOverviewData> {
+  const allowedSet = Array.isArray(filter.allowedBranchIds)
+    ? new Set(filter.allowedBranchIds)
+    : null;
+  const effectiveBranchIds = filter.branchId
+    ? [filter.branchId]
+    : filter.allowedBranchIds ?? null;
+
   const conditions: SQL[] = [];
-  if (filter.branchId) {
-    conditions.push(eq(financialTransactions.branchId, filter.branchId));
+  if (effectiveBranchIds && effectiveBranchIds.length > 0) {
+    conditions.push(
+      inArray(financialTransactions.branchId, effectiveBranchIds)
+    );
   }
   const startBoundary = filter.startDate
     ? parseDateBoundary(filter.startDate, "start")
@@ -75,19 +85,21 @@ export async function getFinanceOverviewData(
     : null;
 
   const [ledgerRows, branchRows, categoryRows] = await Promise.all([
-    db.query.financialTransactions.findMany({
-      where: conditions.length > 0 ? and(...conditions) : undefined,
-      with: {
-        branch: true,
-        financialCategory: true,
-        order: true,
-        payment: true,
-      },
-      orderBy: [
-        desc(financialTransactions.transactionDate),
-        desc(financialTransactions.id),
-      ],
-    }),
+    effectiveBranchIds && effectiveBranchIds.length === 0
+      ? Promise.resolve([])
+      : db.query.financialTransactions.findMany({
+          where: conditions.length > 0 ? and(...conditions) : undefined,
+          with: {
+            branch: true,
+            financialCategory: true,
+            order: true,
+            payment: true,
+          },
+          orderBy: [
+            desc(financialTransactions.transactionDate),
+            desc(financialTransactions.id),
+          ],
+        }),
     db
       .select({ id: branches.id, name: branches.name, code: branches.code })
       .from(branches)
@@ -106,6 +118,10 @@ export async function getFinanceOverviewData(
       .orderBy(asc(financialCategories.id)),
   ]);
 
+  const scopedBranches = allowedSet
+    ? branchRows.filter((b) => allowedSet.has(b.id))
+    : branchRows;
+
   let totalIncome = 0;
   let totalExpense = 0;
   const branchSummaryMap = new Map<
@@ -113,7 +129,7 @@ export async function getFinanceOverviewData(
     { branchId: number; branchName: string; income: number; expense: number }
   >();
 
-  for (const branch of branchRows) {
+  for (const branch of scopedBranches) {
     branchSummaryMap.set(branch.id, {
       branchId: branch.id,
       branchName: branch.name,
@@ -194,7 +210,7 @@ export async function getFinanceOverviewData(
     },
     branchSummary,
     entries,
-    branches: branchRows,
+    branches: scopedBranches,
     categories: categoryRows,
   };
 }

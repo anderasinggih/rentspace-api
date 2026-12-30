@@ -5,6 +5,10 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { adminUsers } from "@/db/schema";
 import {
+  resolvePreferredBranchIdForActor,
+  type BranchScopeMode,
+} from "./branch-scope";
+import {
   hasAnyPermission,
   hasPermission,
   type PermissionKey,
@@ -33,6 +37,8 @@ export interface AuthenticatedUserContext {
   roleId: number;
   roleCode: string;
   roleName: string;
+  branchScope: BranchScopeMode;
+  allowedBranchIds: number[] | null;
   permissions: PermissionKey[];
   preferences: UserPreferencesState;
 }
@@ -62,12 +68,23 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
           permissions: true,
         },
       },
+      assignedBranches: true,
     },
   });
 
   if (!user || !user.isActive || !user.role) {
     return null;
   }
+
+  const branchScope: BranchScopeMode = user.branchScope;
+  const allowedBranchIds =
+    branchScope === "all"
+      ? null
+      : Array.from(
+          new Set(user.assignedBranches.map((item) => item.branchId))
+        ).sort((a, b) => a - b);
+
+  const actor = { branchScope, allowedBranchIds };
 
   return {
     userId: user.id,
@@ -76,6 +93,8 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
     roleId: user.role.id,
     roleCode: user.role.code,
     roleName: user.role.name,
+    branchScope,
+    allowedBranchIds,
     permissions: user.role.permissions.map(
       (item) => item.permissionKey as PermissionKey
     ),
@@ -83,7 +102,10 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
       chatFontSize: user.chatFontSize,
       themePreference: user.themePreference,
       defaultDashboardTimeframe: user.defaultDashboardTimeframe,
-      defaultBranchId: user.defaultBranchId,
+      defaultBranchId: resolvePreferredBranchIdForActor(
+        actor,
+        user.defaultBranchId
+      ),
       defaultLandingPath: user.defaultLandingPath,
       tableDensity: user.tableDensity,
     },

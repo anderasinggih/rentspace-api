@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, count, desc, eq } from "drizzle-orm";
+import { asc, count, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   branchLocations,
@@ -68,7 +68,12 @@ function parseDateTime(value: unknown, label: string): Date {
   return date;
 }
 
-export async function getUnitsOverviewData() {
+export async function getUnitsOverviewData(
+  allowedBranchIds?: number[] | null
+) {
+  const scopedIds = Array.isArray(allowedBranchIds) ? allowedBranchIds : null;
+  const emptyScope = scopedIds !== null && scopedIds.length === 0;
+
   const [
     branchRows,
     categoryRows,
@@ -80,10 +85,13 @@ export async function getUnitsOverviewData() {
     orderCounts,
     financeCounts,
   ] = await Promise.all([
-    db.query.branches.findMany({
-      with: { location: true },
-      orderBy: [asc(branches.id)],
-    }),
+    emptyScope
+      ? Promise.resolve([])
+      : db.query.branches.findMany({
+          where: scopedIds ? inArray(branches.id, scopedIds) : undefined,
+          with: { location: true },
+          orderBy: [asc(branches.id)],
+        }),
     db.select().from(unitCategories).orderBy(asc(unitCategories.sortOrder)),
     db.query.unitModels.findMany({
       with: { category: true, pricingTiers: true },
@@ -93,13 +101,16 @@ export async function getUnitsOverviewData() {
       .select()
       .from(unitPricingTiers)
       .orderBy(asc(unitPricingTiers.unitModelId), asc(unitPricingTiers.durationHours)),
-    db.query.units.findMany({
-      with: {
-        branch: true,
-        unitModel: { with: { category: true } },
-      },
-      orderBy: [asc(units.unitCode)],
-    }),
+    emptyScope
+      ? Promise.resolve([])
+      : db.query.units.findMany({
+          where: scopedIds ? inArray(units.branchId, scopedIds) : undefined,
+          with: {
+            branch: true,
+            unitModel: { with: { category: true } },
+          },
+          orderBy: [asc(units.unitCode)],
+        }),
     db.query.unitMaintenances.findMany({
       with: {
         unit: { with: { branch: true, unitModel: true } },
@@ -120,6 +131,16 @@ export async function getUnitsOverviewData() {
       .groupBy(financialTransactions.branchId),
   ]);
 
+  const scopedSet = scopedIds ? new Set(scopedIds) : null;
+  const scopedTiers = scopedSet
+    ? tierRows.filter(
+        (tier) => tier.branchId === null || scopedSet.has(tier.branchId)
+      )
+    : tierRows;
+  const scopedMaintenances = scopedSet
+    ? maintenanceRows.filter((item) => scopedSet.has(item.unit.branchId))
+    : maintenanceRows;
+
   const unitCountMap = new Map(unitCounts.map((r) => [r.branchId, Number(r.total)]));
   const orderCountMap = new Map(orderCounts.map((r) => [r.branchId, Number(r.total)]));
   const financeCountMap = new Map(
@@ -137,9 +158,9 @@ export async function getUnitsOverviewData() {
     })),
     categories: categoryRows,
     models: modelRows,
-    tiers: tierRows,
+    tiers: scopedTiers,
     units: unitRows,
-    maintenances: maintenanceRows,
+    maintenances: scopedMaintenances,
   };
 }
 

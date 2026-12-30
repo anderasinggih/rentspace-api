@@ -3,6 +3,7 @@ import { AppShell } from "@/components/app-shell";
 import { ChatWorkspace } from "@/components/chat/chat-workspace";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
+import { canAccessBranch } from "@/lib/branch-scope";
 import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
 import { resolveConversationByRouteSegment } from "@/services/customer-profile.service";
@@ -62,11 +63,28 @@ export default async function ChatContactPage({
   const [botStatus, conversations, labels, quickReplies, initialDetail] =
     await Promise.all([
       getWaBotStatus(),
-      listWaConversations(),
+      listWaConversations(user.allowedBranchIds),
       listWaLabels(),
       listWaQuickReplies(),
       getWaConversationDetail(resolved.conversationId, false),
     ]);
+
+  if (
+    initialDetail.conversation.branchId !== null &&
+    !canAccessBranch(user, initialDetail.conversation.branchId)
+  ) {
+    return (
+      <AppShell
+        title="Live Chat"
+        adminName={user.displayName}
+        roleName={user.roleName}
+        permissions={user.permissions}
+        initialTheme={initialTheme}
+      >
+        <AccessDeniedView />
+      </AppShell>
+    );
+  }
 
   const requestedMessageId = query.messageId ? Number(query.messageId) : null;
   const initialHighlightMessageId =

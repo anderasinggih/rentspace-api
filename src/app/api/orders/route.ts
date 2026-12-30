@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
+import {
+  getApiErrorStatus,
+  getMysqlErrorMessage,
+  requireApiPermission,
+} from "@/lib/api-auth";
+import {
+  assertBranchAccess,
+  resolveScopedBranchFilter,
+} from "@/lib/branch-scope";
 import { getOrderInvoiceHref } from "@/lib/route-slugs";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import { recordActivity } from "@/services/activity.service";
+import { assertOrderBranchAccess } from "@/services/branch-guard.service";
 import {
   createOrder,
   listOrdersWithRelations,
@@ -36,19 +45,38 @@ function parseNonNegativeInt(value: unknown, label: string): number {
   return parsed;
 }
 
-export async function GET() {
-  const { errorResponse } = await requireApiPermission("orders.view");
-  if (errorResponse) {
+export async function GET(request: NextRequest) {
+  const { session, errorResponse } = await requireApiPermission("orders.view");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
-  const data = await listOrdersWithRelations();
-  return NextResponse.json(data);
+  try {
+    const branchIdParam = request.nextUrl.searchParams.get("branchId");
+    const parsedBranchId = branchIdParam ? Number(branchIdParam) : null;
+    const scoped = resolveScopedBranchFilter(session, parsedBranchId);
+    const effectiveBranchIds =
+      scoped.selectedBranchId !== null
+        ? [scoped.selectedBranchId]
+        : scoped.allowedBranchIds;
+    const data = await listOrdersWithRelations(effectiveBranchIds);
+    return NextResponse.json(data);
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Gagal memuat daftar transaksi.",
+      },
+      { status: getApiErrorStatus(error) }
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
   const { session, errorResponse } = await requireApiPermission("orders.write");
-  if (errorResponse) {
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
@@ -56,6 +84,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as Record<string, unknown>;
     const customerId = assertPositiveInt(body.customerId, "Penyewa");
     const branchId = assertPositiveInt(body.branchId, "Cabang");
+    assertBranchAccess(session, branchId, "Buat transaksi");
     const unitIds = parseUnitIds(body.unitIds);
     const startAt = parseDate(body.startAt, "Waktu mulai");
     const endAt = parseDate(body.endAt, "Waktu selesai");
@@ -102,6 +131,7 @@ export async function POST(request: NextRequest) {
       actorType: "admin",
       actorUserId: session.userId,
       actorName: session.displayName,
+      branchId,
       module: "orders",
       action: "order.created",
       entityType: "order",
@@ -125,14 +155,14 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       { error: getMysqlErrorMessage(error, "Gagal membuat transaksi.") },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }
 
 export async function PATCH(request: NextRequest) {
   const { session, errorResponse } = await requireApiPermission("orders.write");
-  if (errorResponse) {
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
@@ -141,6 +171,8 @@ export async function PATCH(request: NextRequest) {
     const orderId = assertPositiveInt(body.id, "ID transaksi");
     const customerId = assertPositiveInt(body.customerId, "Penyewa");
     const branchId = assertPositiveInt(body.branchId, "Cabang");
+    await assertOrderBranchAccess(session, orderId);
+    assertBranchAccess(session, branchId, "Edit transaksi");
     const unitIds = parseUnitIds(body.unitIds);
     const startAt = parseDate(body.startAt, "Waktu mulai");
     const endAt = parseDate(body.endAt, "Waktu selesai");
@@ -205,6 +237,7 @@ export async function PATCH(request: NextRequest) {
       actorType: "admin",
       actorUserId: session.userId,
       actorName: session.displayName,
+      branchId,
       module: "orders",
       action: "order.updated",
       entityType: "order",
@@ -218,7 +251,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       { error: getMysqlErrorMessage(error, "Gagal mengedit transaksi.") },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }

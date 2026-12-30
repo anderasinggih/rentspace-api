@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiPermission } from "@/lib/api-auth";
+import { resolveScopedBranchFilter } from "@/lib/branch-scope";
 import { getDashboardOverviewData } from "@/services/dashboard.service";
 
 export async function GET(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("dashboard.view");
-  if (errorResponse) {
+  const { session, errorResponse } =
+    await requireApiPermission("dashboard.view");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
@@ -24,11 +26,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const scoped = resolveScopedBranchFilter(session, branchId);
     const data = await getDashboardOverviewData({
       timeframe,
       startDate,
       endDate,
-      branchId,
+      branchId: scoped.selectedBranchId,
+      allowedBranchIds: scoped.allowedBranchIds,
     });
     return NextResponse.json(data);
   } catch (error) {
@@ -36,6 +40,9 @@ export async function GET(request: NextRequest) {
       error instanceof Error
         ? error.message
         : "Gagal memuat analitik dashboard.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }

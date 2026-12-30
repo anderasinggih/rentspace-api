@@ -45,6 +45,9 @@ export const adminUsers = mysqlTable("admin_users", {
   roleId: int("role_id")
     .notNull()
     .references(() => roles.id, { onDelete: "restrict" }),
+  branchScope: mysqlEnum("branch_scope", ["all", "assigned"])
+    .notNull()
+    .default("all"),
   isActive: boolean("is_active").notNull().default(true),
   chatFontSize: mysqlEnum("chat_font_size", ["xs", "sm", "md", "lg"])
     .notNull()
@@ -74,6 +77,24 @@ export const adminUsers = mysqlTable("admin_users", {
   updatedAt: datetime("updated_at").notNull(),
 });
 
+export const adminUserBranches = mysqlTable(
+  "admin_user_branches",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    userId: int("user_id")
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: "cascade" }),
+    branchId: int("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    createdAt: datetime("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("admin_user_branch_unique").on(table.userId, table.branchId),
+    index("admin_user_branch_branch_idx").on(table.branchId),
+  ]
+);
+
 export const appSettings = mysqlTable("app_settings", {
   id: int("id").primaryKey().autoincrement(),
   settingKey: varchar("setting_key", { length: 120 }).notNull().unique(),
@@ -100,6 +121,9 @@ export const activityLogs = mysqlTable(
       onDelete: "set null",
     }),
     actorName: varchar("actor_name", { length: 120 }).notNull(),
+    branchId: int("branch_id").references(() => branches.id, {
+      onDelete: "set null",
+    }),
     module: varchar("module", { length: 48 }).notNull(),
     action: varchar("action", { length: 80 }).notNull(),
     entityType: varchar("entity_type", { length: 60 }),
@@ -115,6 +139,10 @@ export const activityLogs = mysqlTable(
     index("activity_logs_module_created_idx").on(table.module, table.createdAt),
     index("activity_logs_actor_created_idx").on(
       table.actorType,
+      table.createdAt
+    ),
+    index("activity_logs_branch_created_idx").on(
+      table.branchId,
       table.createdAt
     ),
   ]
@@ -144,12 +172,31 @@ export const adminUsersRelations = relations(adminUsers, ({ one, many }) => ({
     fields: [adminUsers.defaultBranchId],
     references: [branches.id],
   }),
+  assignedBranches: many(adminUserBranches),
   activityLogs: many(activityLogs),
 }));
+
+export const adminUserBranchesRelations = relations(
+  adminUserBranches,
+  ({ one }) => ({
+    user: one(adminUsers, {
+      fields: [adminUserBranches.userId],
+      references: [adminUsers.id],
+    }),
+    branch: one(branches, {
+      fields: [adminUserBranches.branchId],
+      references: [branches.id],
+    }),
+  })
+);
 
 export const activityLogsRelations = relations(activityLogs, ({ one }) => ({
   actorUser: one(adminUsers, {
     fields: [activityLogs.actorUserId],
     references: [adminUsers.id],
+  }),
+  branch: one(branches, {
+    fields: [activityLogs.branchId],
+    references: [branches.id],
   }),
 }));

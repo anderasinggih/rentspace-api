@@ -135,6 +135,7 @@ export async function handleCreateRentalBooking(
       .update(waConversations)
       .set({
         customerId: customer.id,
+        branchId: branch.id,
         updatedAt: now,
       })
       .where(eq(waConversations.id, input.conversationId));

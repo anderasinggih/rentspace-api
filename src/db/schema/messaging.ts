@@ -13,6 +13,7 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import { customers } from "./crm";
+import { branches } from "./inventory";
 import { orders } from "./orders";
 
 export const waConversations = mysqlTable(
@@ -20,6 +21,9 @@ export const waConversations = mysqlTable(
   {
     id: int("id").primaryKey().autoincrement(),
     customerId: int("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    branchId: int("branch_id").references(() => branches.id, {
       onDelete: "set null",
     }),
     waJid: varchar("wa_jid", { length: 120 }).notNull().unique(),
@@ -41,7 +45,10 @@ export const waConversations = mysqlTable(
     createdAt: datetime("created_at").notNull(),
     updatedAt: datetime("updated_at").notNull(),
   },
-  (table) => [index("wa_conversations_phone_idx").on(table.phone)]
+  (table) => [
+    index("wa_conversations_phone_idx").on(table.phone),
+    index("wa_conversations_branch_idx").on(table.branchId),
+  ]
 );
 
 export const waMessages = mysqlTable(
@@ -216,6 +223,10 @@ export const waConversationsRelations = relations(
     customer: one(customers, {
       fields: [waConversations.customerId],
       references: [customers.id],
+    }),
+    branch: one(branches, {
+      fields: [waConversations.branchId],
+      references: [branches.id],
     }),
     messages: many(waMessages),
     labels: many(waConversationLabels),

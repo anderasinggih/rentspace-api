@@ -11,6 +11,7 @@ import {
   applyMenuAccessToggle,
   DEFAULT_ROLE_TEMPLATES,
   getPermissionDefinition,
+  isFullAdminRoleCode,
   MENU_ACCESS_MODULES,
   type MenuAccessModule,
   type PermissionKey,
@@ -344,7 +345,7 @@ export function AccessRolesTab({
                   type="button"
                   onClick={() =>
                     setRolePermsDraft(
-                      selectedRole.code === "admin"
+                      isFullAdminRoleCode(selectedRole.code)
                         ? Array.from(
                             new Set([
                               ...STAFF_DEFAULT_KEYS,
@@ -362,7 +363,7 @@ export function AccessRolesTab({
                   type="button"
                   onClick={() =>
                     setRolePermsDraft(
-                      selectedRole.code === "admin"
+                      isFullAdminRoleCode(selectedRole.code)
                         ? Array.from(
                             new Set([
                               ...READ_ONLY_KEYS,
@@ -376,7 +377,7 @@ export function AccessRolesTab({
                 >
                   Hanya Baca
                 </button>
-                {selectedRole.code !== "admin" && (
+                {!isFullAdminRoleCode(selectedRole.code) && (
                   <button
                     type="button"
                     onClick={() => setRolePermsDraft([])}
@@ -442,7 +443,7 @@ export function AccessRolesTab({
                           const perm = getPermissionDefinition(permKey);
                           const checked = rolePermsDraft.includes(permKey);
                           const locked =
-                            selectedRole.code === "admin" &&
+                            isFullAdminRoleCode(selectedRole.code) &&
                             ADMIN_LOCKED_PERMISSIONS.includes(permKey);
                           return (
                             <label

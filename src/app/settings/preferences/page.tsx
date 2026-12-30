@@ -12,7 +12,7 @@ export default async function SettingsPreferencesPage() {
   const user = await requireAdminSession();
   const [initialTheme, branchList] = await Promise.all([
     resolveInitialTheme(user.preferences.themePreference),
-    listActivePreferenceBranches(),
+    listActivePreferenceBranches(user.allowedBranchIds),
   ]);
 
   return (

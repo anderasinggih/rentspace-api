@@ -45,7 +45,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
 
   const [botStatus, conversations, labels, quickReplies] = await Promise.all([
     getWaBotStatus(),
-    listWaConversations(),
+    listWaConversations(user.allowedBranchIds),
     listWaLabels(),
     listWaQuickReplies(),
   ]);

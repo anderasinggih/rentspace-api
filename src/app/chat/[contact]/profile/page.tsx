@@ -6,6 +6,7 @@ import { requirePagePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { getChatThreadHref } from "@/lib/route-slugs";
 import { resolveInitialTheme } from "@/lib/theme";
+import { assertConversationBranchAccess } from "@/services/branch-guard.service";
 import {
   getCustomerFullProfile,
   resolveConversationByRouteSegment,
@@ -52,6 +53,7 @@ export default async function ChatProfilePage({
 
   let profile;
   try {
+    await assertConversationBranchAccess(user, resolved.conversationId);
     profile = await getCustomerFullProfile({
       conversationId: resolved.conversationId,
     });

@@ -31,6 +31,8 @@ export async function POST(request: NextRequest) {
       displayName: body.displayName,
       password: body.password,
       roleId: body.roleId,
+      branchScope: body.branchScope,
+      branchIds: body.branchIds,
     });
     await recordActivity({
       actorType: "admin",
@@ -68,6 +70,8 @@ export async function PATCH(request: NextRequest) {
         displayName: body.displayName,
         roleId: body.roleId,
         isActive: body.isActive !== false,
+        branchScope: body.branchScope,
+        branchIds: body.branchIds,
         newPassword: body.newPassword,
       },
       session.userId

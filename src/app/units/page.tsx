@@ -28,7 +28,7 @@ export default async function UnitsPage() {
     );
   }
 
-  const initialData = await getUnitsOverviewData();
+  const initialData = await getUnitsOverviewData(user.allowedBranchIds);
 
   return (
     <AppShell

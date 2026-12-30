@@ -1,24 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiPermission } from "@/lib/api-auth";
+import { resolveScopedBranchFilter } from "@/lib/branch-scope";
 import { getMonitoringWorkspaceData } from "@/services/monitoring.service";
 
 export async function GET(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("monitoring.view");
-  if (errorResponse) {
+  const { session, errorResponse } =
+    await requireApiPermission("monitoring.view");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
-  const branchParam = request.nextUrl.searchParams.get("branchId");
-  const branchId =
-    branchParam && branchParam !== "all"
-      ? Number.parseInt(branchParam, 10)
-      : null;
+  try {
+    const branchParam = request.nextUrl.searchParams.get("branchId");
+    const parsedBranch =
+      branchParam && branchParam !== "all"
+        ? Number.parseInt(branchParam, 10)
+        : null;
+    const requestedBranchId =
+      parsedBranch && Number.isInteger(parsedBranch) && parsedBranch > 0
+        ? parsedBranch
+        : null;
 
-  const data = await getMonitoringWorkspaceData({
-    branchId: branchId && Number.isInteger(branchId) ? branchId : null,
-    monthKey: request.nextUrl.searchParams.get("month"),
-    anchorDate: request.nextUrl.searchParams.get("date"),
-  });
+    const scoped = resolveScopedBranchFilter(session, requestedBranchId);
+    const data = await getMonitoringWorkspaceData({
+      branchId: scoped.selectedBranchId,
+      allowedBranchIds: scoped.allowedBranchIds,
+      monthKey: request.nextUrl.searchParams.get("month"),
+      anchorDate: request.nextUrl.searchParams.get("date"),
+    });
 
-  return NextResponse.json(data);
+    return NextResponse.json(data);
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Gagal memuat monitoring.";
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
+  }
 }

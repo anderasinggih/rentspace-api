@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMysqlErrorMessage, requireApiPermission } from "@/lib/api-auth";
+import {
+  getApiErrorStatus,
+  getMysqlErrorMessage,
+  requireApiPermission,
+} from "@/lib/api-auth";
+import {
+  assertMaintenanceBranchAccess,
+  assertUnitBranchAccess,
+} from "@/services/branch-guard.service";
 import {
   createUnitMaintenance,
   deleteUnitMaintenance,
@@ -7,54 +15,61 @@ import {
 } from "@/services/inventory.service";
 
 export async function POST(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("units.write");
-  if (errorResponse) {
+  const { session, errorResponse } = await requireApiPermission("units.write");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
+    await assertUnitBranchAccess(session, body.unitId);
     const id = await createUnitMaintenance(body);
     return NextResponse.json({ ok: true, id }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
       { error: getMysqlErrorMessage(error, "Gagal menjadwalkan maintenance.") },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }
 
 export async function PATCH(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("units.write");
-  if (errorResponse) {
+  const { session, errorResponse } = await requireApiPermission("units.write");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
+    await assertMaintenanceBranchAccess(session, body.id);
+    if (body.unitId !== undefined) {
+      await assertUnitBranchAccess(session, body.unitId);
+    }
     await updateUnitMaintenance(body);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
       { error: getMysqlErrorMessage(error, "Gagal memperbarui maintenance.") },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("units.write");
-  if (errorResponse) {
+  const { session, errorResponse } = await requireApiPermission("units.write");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   try {
-    await deleteUnitMaintenance(request.nextUrl.searchParams.get("id"));
+    const rawId = request.nextUrl.searchParams.get("id");
+    await assertMaintenanceBranchAccess(session, rawId);
+    await deleteUnitMaintenance(rawId);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
       { error: getMysqlErrorMessage(error, "Gagal menghapus maintenance.") },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }

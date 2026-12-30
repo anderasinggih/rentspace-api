@@ -49,6 +49,7 @@ export interface OrderInvoiceData {
       address: string;
     };
     branch: {
+      id: number;
       name: string;
       code: string;
       phone: string;
@@ -336,6 +337,7 @@ export async function getOrderInvoiceData(
         address: order.customer.address,
       },
       branch: {
+        id: order.branch.id,
         name: order.branch.name,
         code: order.branch.code,
         phone: order.branch.phone,

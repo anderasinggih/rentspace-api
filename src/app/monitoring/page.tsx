@@ -31,6 +31,7 @@ export default async function MonitoringPage() {
 
   const initialData = await getMonitoringWorkspaceData({
     branchId: user.preferences.defaultBranchId,
+    allowedBranchIds: user.allowedBranchIds,
   });
 
   return (

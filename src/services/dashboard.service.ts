@@ -91,8 +91,13 @@ export async function getDashboardOverviewData(input?: {
   startDate?: string | null;
   endDate?: string | null;
   branchId?: number | null;
+  allowedBranchIds?: number[] | null;
 }): Promise<DashboardOverviewData> {
   const timeframe = parseDashboardTimeframe(input?.timeframe);
+  const allowedSet =
+    Array.isArray(input?.allowedBranchIds)
+      ? new Set(input.allowedBranchIds)
+      : null;
   const branchId =
     input?.branchId && Number.isInteger(input.branchId) && input.branchId > 0
       ? input.branchId
@@ -180,6 +185,7 @@ export async function getDashboardOverviewData(input?: {
       .select({
         unreadCount: waConversations.unreadCount,
         mode: waConversations.mode,
+        branchId: waConversations.branchId,
       })
       .from(waConversations),
     db
@@ -199,22 +205,38 @@ export async function getDashboardOverviewData(input?: {
       .orderBy(asc(rentalPurposes.sortOrder), asc(rentalPurposes.id)),
   ]);
 
-  const records: CashLedgerRecord[] = ledgerRows.map((row) => ({
-    effectiveAt: row.payment?.paidAt ?? row.transactionDate,
-    direction: row.direction,
-    amount: row.amount,
-    branchId: row.branchId,
-    branchName: row.branch.name,
-    paymentId: row.paymentId,
-    orderId: row.orderId,
-    paymentMethodName: row.payment?.paymentMethod?.name ?? null,
-    paymentType: row.payment?.paymentType ?? null,
-    categoryCode: row.financialCategory.code,
-  }));
+  const scopedBranchRows = allowedSet
+    ? branchRows.filter((b) => allowedSet.has(b.id))
+    : branchRows;
+
+  const isAllowedBranch = (id: number): boolean => {
+    if (allowedSet && !allowedSet.has(id)) {
+      return false;
+    }
+    if (branchId && id !== branchId) {
+      return false;
+    }
+    return true;
+  };
+
+  const records: CashLedgerRecord[] = ledgerRows
+    .filter((row) => isAllowedBranch(row.branchId))
+    .map((row) => ({
+      effectiveAt: row.payment?.paidAt ?? row.transactionDate,
+      direction: row.direction,
+      amount: row.amount,
+      branchId: row.branchId,
+      branchName: row.branch.name,
+      paymentId: row.paymentId,
+      orderId: row.orderId,
+      paymentMethodName: row.payment?.paymentMethod?.name ?? null,
+      paymentType: row.payment?.paymentType ?? null,
+      categoryCode: row.financialCategory.code,
+    }));
 
   const period = aggregateCashflowMetrics({
     records,
-    branches: branchRows.map((b) => ({ id: b.id, name: b.name })),
+    branches: scopedBranchRows.map((b) => ({ id: b.id, name: b.name })),
     timeframe,
     timeZone,
     now,
@@ -222,12 +244,8 @@ export async function getDashboardOverviewData(input?: {
     customRange,
   });
 
-  const filteredUnits = branchId
-    ? unitRows.filter((u) => u.branchId === branchId)
-    : unitRows;
-  const filteredOrders = branchId
-    ? allOrders.filter((o) => o.branchId === branchId)
-    : allOrders;
+  const filteredUnits = unitRows.filter((u) => isAllowedBranch(u.branchId));
+  const filteredOrders = allOrders.filter((o) => isAllowedBranch(o.branchId));
 
   const todayKey = getLocalDateKey(now, timeZone);
 
@@ -348,11 +366,17 @@ export async function getDashboardOverviewData(input?: {
     .sort((a, b) => b.revenueAmount - a.revenueAmount)
     .slice(0, 5);
 
-  const unreadWaMessages = conversationRows.reduce(
+  const scopedConversations = allowedSet
+    ? conversationRows.filter(
+        (row) => row.branchId === null || allowedSet.has(row.branchId)
+      )
+    : conversationRows;
+
+  const unreadWaMessages = scopedConversations.reduce(
     (sum, row) => sum + row.unreadCount,
     0
   );
-  const humanTakeoverChats = conversationRows.filter(
+  const humanTakeoverChats = scopedConversations.filter(
     (row) => row.mode === "human_takeover"
   ).length;
 
@@ -403,7 +427,7 @@ export async function getDashboardOverviewData(input?: {
     },
     topModels,
     purposeAnalytics,
-    branches: branchRows
+    branches: scopedBranchRows
       .filter((b) => b.isActive)
       .map((b) => ({ id: b.id, name: b.name, code: b.code })),
     activePromos: activePromoRows,

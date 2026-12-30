@@ -6,13 +6,13 @@ import {
 } from "@/services/whatsapp.service";
 
 export async function GET() {
-  const { errorResponse } = await requireApiPermission("chat.view");
-  if (errorResponse) {
+  const { session, errorResponse } = await requireApiPermission("chat.view");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   const [conversations, labels] = await Promise.all([
-    listWaConversations(),
+    listWaConversations(session.allowedBranchIds),
     listWaLabels(),
   ]);
   return NextResponse.json({ conversations, labels });

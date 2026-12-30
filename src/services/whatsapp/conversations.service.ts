@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
   orders,
@@ -132,13 +132,26 @@ export async function expireStaleHumanTakeovers(
     );
 }
 
-export async function listWaConversations(): Promise<
-  WaConversationSummaryView[]
-> {
+export async function listWaConversations(
+  allowedBranchIds?: number[] | null
+): Promise<WaConversationSummaryView[]> {
   await expireStaleHumanTakeovers();
+  const scopedIds = Array.isArray(allowedBranchIds) ? allowedBranchIds : null;
+  const whereClause =
+    scopedIds === null
+      ? undefined
+      : scopedIds.length > 0
+        ? or(
+            isNull(waConversations.branchId),
+            inArray(waConversations.branchId, scopedIds)
+          )
+        : isNull(waConversations.branchId);
+
   const rows = await db.query.waConversations.findMany({
+    where: whereClause,
     with: {
       customer: true,
+      branch: true,
       labels: {
         with: { label: true },
       },
@@ -163,6 +176,8 @@ export async function listWaConversations(): Promise<
     avatarUrl: row.avatarUrl ?? null,
     customerId: row.customerId,
     customerName: row.customer?.fullNameKtp ?? null,
+    branchId: row.branchId ?? null,
+    branchName: row.branch?.name ?? null,
     mode: row.mode,
     humanTakeoverUntil: row.humanTakeoverUntil
       ? row.humanTakeoverUntil.toISOString()
@@ -197,6 +212,7 @@ export async function getWaConversationDetail(
     where: eq(waConversations.id, id),
     with: {
       customer: true,
+      branch: true,
       labels: {
         with: { label: true },
       },
@@ -238,6 +254,8 @@ export async function getWaConversationDetail(
       avatarUrl: row.avatarUrl ?? null,
       customerId: row.customerId,
       customerName: row.customer?.fullNameKtp ?? null,
+      branchId: row.branchId ?? null,
+      branchName: row.branch?.name ?? null,
       mode: row.mode,
       humanTakeoverUntil: row.humanTakeoverUntil
         ? row.humanTakeoverUntil.toISOString()
@@ -317,6 +335,7 @@ export async function updateConversationMeta(input: {
   isMarkedUnread?: boolean;
   adminNotes?: string | null;
   aiMemoryNotes?: string | null;
+  branchId?: number | null;
   labelIds?: number[];
 }): Promise<void> {
   const id = assertPositiveInt(input.conversationId, "ID percakapan");
@@ -354,6 +373,12 @@ export async function updateConversationMeta(input: {
   if (input.adminNotes !== undefined) {
     const trimmed = input.adminNotes?.trim() ?? "";
     patch.adminNotes = trimmed.length > 0 ? trimmed : null;
+  }
+  if (input.branchId !== undefined) {
+    patch.branchId =
+      input.branchId === null
+        ? null
+        : assertPositiveInt(input.branchId, "Cabang percakapan");
   }
 
   await db

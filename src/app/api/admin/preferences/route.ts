@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiAdmin } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiAdmin } from "@/lib/api-auth";
+import { assertBranchAccess } from "@/lib/branch-scope";
 import { THEME_COOKIE_NAME } from "@/lib/theme";
 import {
   getAdminUserPreferences,
@@ -18,7 +19,10 @@ export async function GET() {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Gagal memuat preferensi akun.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }
 
@@ -30,6 +34,17 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
+    if (
+      body.defaultBranchId !== undefined &&
+      body.defaultBranchId !== null &&
+      body.defaultBranchId !== "" &&
+      body.defaultBranchId !== 0
+    ) {
+      const targetBranchId = Number.parseInt(String(body.defaultBranchId), 10);
+      if (Number.isInteger(targetBranchId) && targetBranchId > 0) {
+        assertBranchAccess(session, targetBranchId, "Cabang default");
+      }
+    }
     const preferences = await updateAdminUserPreferences(session.userId, {
       chatFontSize: body.chatFontSize,
       themePreference: body.themePreference,
@@ -61,6 +76,9 @@ export async function PATCH(request: NextRequest) {
       error instanceof Error
         ? error.message
         : "Gagal menyimpan preferensi akun.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }

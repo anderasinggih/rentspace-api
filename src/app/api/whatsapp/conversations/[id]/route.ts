@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiPermission } from "@/lib/api-auth";
+import { assertBranchAccess } from "@/lib/branch-scope";
 import { getChatThreadHref } from "@/lib/route-slugs";
 import { recordActivity } from "@/services/activity.service";
+import { assertConversationBranchAccess } from "@/services/branch-guard.service";
 import {
   getWaConversationDetail,
   listWaConversations,
@@ -16,19 +18,24 @@ export async function GET(
   _request: NextRequest,
   context: ConversationRouteContext
 ) {
-  const { errorResponse } = await requireApiPermission("chat.view");
-  if (errorResponse) {
+  const { session, errorResponse } = await requireApiPermission("chat.view");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   try {
     const { id } = await context.params;
-    const detail = await getWaConversationDetail(Number(id), true);
+    const convId = Number(id);
+    await assertConversationBranchAccess(session, convId);
+    const detail = await getWaConversationDetail(convId, true);
     return NextResponse.json(detail);
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Gagal memuat percakapan.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }
 
@@ -37,23 +44,26 @@ export async function PATCH(
   context: ConversationRouteContext
 ) {
   const { session, errorResponse } = await requireApiPermission("chat.reply");
-  if (errorResponse) {
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
   try {
     const { id } = await context.params;
+    const conversationId = Number(id);
+    await assertConversationBranchAccess(session, conversationId);
     const body = (await request.json()) as {
       mode?: unknown;
       isPinned?: unknown;
       isMarkedUnread?: unknown;
       adminNotes?: unknown;
       aiMemoryNotes?: unknown;
+      branchId?: unknown;
       labelIds?: unknown;
     };
 
     const patch: Parameters<typeof updateConversationMeta>[0] = {
-      conversationId: Number(id),
+      conversationId,
     };
     let hasUpdate = false;
 
@@ -115,6 +125,23 @@ export async function PATCH(
       hasUpdate = true;
     }
 
+    if (body.branchId !== undefined) {
+      if (body.branchId === null || body.branchId === "") {
+        patch.branchId = null;
+      } else {
+        const nextBranchId = Number(body.branchId);
+        if (!Number.isInteger(nextBranchId) || nextBranchId <= 0) {
+          return NextResponse.json(
+            { error: "ID cabang percakapan tidak valid." },
+            { status: 400 }
+          );
+        }
+        assertBranchAccess(session, nextBranchId, "Tautkan cabang chat");
+        patch.branchId = nextBranchId;
+      }
+      hasUpdate = true;
+    }
+
     if (body.labelIds !== undefined) {
       if (!Array.isArray(body.labelIds)) {
         return NextResponse.json(
@@ -133,11 +160,10 @@ export async function PATCH(
       );
     }
 
-    const conversationId = Number(id);
     await updateConversationMeta(patch);
     const [detail, conversations] = await Promise.all([
       getWaConversationDetail(conversationId, false),
-      listWaConversations(),
+      listWaConversations(session.allowedBranchIds),
     ]);
     if (
       patch.mode !== undefined ||
@@ -152,6 +178,7 @@ export async function PATCH(
         actorType: "admin",
         actorUserId: session.userId,
         actorName: session.displayName,
+        branchId: detail.conversation.branchId,
         module: "chat",
         action:
           patch.mode !== undefined
@@ -175,6 +202,9 @@ export async function PATCH(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Gagal memperbarui percakapan.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }

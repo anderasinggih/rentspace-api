@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiPermission } from "@/lib/api-auth";
+import { resolveScopedBranchFilter } from "@/lib/branch-scope";
 import { buildFinanceCsv } from "@/services/finance.service";
 
 export async function GET(request: NextRequest) {
-  const { errorResponse } = await requireApiPermission("finance.view");
-  if (errorResponse) {
+  const { session, errorResponse } = await requireApiPermission("finance.view");
+  if (errorResponse || !session) {
     return errorResponse;
   }
 
@@ -26,7 +27,13 @@ export async function GET(request: NextRequest) {
       branchId = parsed;
     }
 
-    const csv = await buildFinanceCsv({ branchId, startDate, endDate });
+    const scoped = resolveScopedBranchFilter(session, branchId ?? null);
+    const csv = await buildFinanceCsv({
+      branchId: scoped.selectedBranchId ?? undefined,
+      allowedBranchIds: scoped.allowedBranchIds,
+      startDate,
+      endDate,
+    });
     const fileDate = new Date().toISOString().slice(0, 10);
 
     return new NextResponse(csv, {
@@ -39,6 +46,9 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Gagal mengekspor CSV.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: message },
+      { status: getApiErrorStatus(error) }
+    );
   }
 }

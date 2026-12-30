@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { adminUsers, branches } from "@/db/schema";
 import { LANDING_PATH_OPTIONS } from "@/lib/rbac";
@@ -152,12 +152,20 @@ export async function updateAdminUserPreferences(
   return getAdminUserPreferences(id);
 }
 
-export async function listActivePreferenceBranches(): Promise<
-  Array<{ id: number; name: string }>
-> {
+export async function listActivePreferenceBranches(
+  allowedBranchIds?: number[] | null
+): Promise<Array<{ id: number; name: string }>> {
+  const scopedIds = Array.isArray(allowedBranchIds) ? allowedBranchIds : null;
+  if (scopedIds && scopedIds.length === 0) {
+    return [];
+  }
   return db
     .select({ id: branches.id, name: branches.name })
     .from(branches)
-    .where(eq(branches.isActive, true))
+    .where(
+      scopedIds
+        ? and(eq(branches.isActive, true), inArray(branches.id, scopedIds))
+        : eq(branches.isActive, true)
+    )
     .orderBy(asc(branches.id));
 }

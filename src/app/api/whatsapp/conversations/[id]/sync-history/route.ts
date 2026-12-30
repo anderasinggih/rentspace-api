@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireApiPermission } from "@/lib/api-auth";
+import { getApiErrorStatus, requireApiPermission } from "@/lib/api-auth";
+import { assertConversationBranchAccess } from "@/services/branch-guard.service";
 import { requestOlderMessagesForConversation } from "@/services/whatsapp.service";
 
 interface SyncHistoryContext {
@@ -10,14 +11,16 @@ export async function POST(
   _request: NextRequest,
   context: SyncHistoryContext
 ) {
-  const { errorResponse } = await requireApiPermission("chat.reply");
+  const { session, errorResponse } = await requireApiPermission("chat.reply");
   if (errorResponse) {
     return errorResponse;
   }
 
   try {
     const { id } = await context.params;
-    const result = await requestOlderMessagesForConversation(Number(id));
+    const conversationId = Number(id);
+    await assertConversationBranchAccess(session, conversationId);
+    const result = await requestOlderMessagesForConversation(conversationId);
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     return NextResponse.json(
@@ -27,7 +30,7 @@ export async function POST(
             ? error.message
             : "Gagal meminta riwayat pesan lebih lama dari WhatsApp.",
       },
-      { status: 400 }
+      { status: getApiErrorStatus(error) }
     );
   }
 }
