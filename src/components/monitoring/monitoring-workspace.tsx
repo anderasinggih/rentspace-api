@@ -50,7 +50,6 @@ export function MonitoringWorkspace({
   canProcess = true,
 }: MonitoringWorkspaceProps) {
   const [data, setData] = useState<MonitoringWorkspaceData>(initialData);
-  const [viewMode, setViewMode] = useState<"calendar" | "live">("calendar");
   const [daysCount, setDaysCount] = useState<7 | 14 | 30>(() =>
     normalizeDaysCount(initialData.daysCount)
   );
@@ -113,7 +112,6 @@ export function MonitoringWorkspace({
   }
 
   const grouped = groupAndSortMonitoringOrders(data.runningOrders, nowMs);
-  const totalRunning = grouped.returns.length + grouped.pickups.length;
   const activeCalendarOrders = data.orders.filter(
     (order) => order.status.blocksSchedule
   );
@@ -148,31 +146,6 @@ export function MonitoringWorkspace({
 
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 rounded-xl bg-zinc-200/80 p-1 dark:bg-zinc-900">
-            <button
-              type="button"
-              onClick={() => setViewMode("calendar")}
-              className={
-                viewMode === "calendar"
-                  ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
-                  : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
-              }
-            >
-              Jadwal
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("live")}
-              className={
-                viewMode === "live"
-                  ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
-                  : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
-              }
-            >
-              Aktif ({totalRunning})
-            </button>
-          </div>
-
           {data.branches.length > 1 && (
             <select
               aria-label="Filter cabang"
@@ -254,84 +227,82 @@ export function MonitoringWorkspace({
         </div>
       </div>
 
-      {viewMode === "calendar" ? (
-        <HorizontalTimeline
-          anchorDate={data.anchorDate}
-          daysCount={daysCount}
-          nowMs={nowMs}
-          units={data.units}
-          orders={activeCalendarOrders}
-          maintenances={data.maintenances}
-          canProcess={canProcess}
-          onShiftDays={shiftRange}
-          onGoToday={goToday}
-          onChangeDaysCount={(nextDays) => {
-            setDaysCount(nextDays);
-            void loadMonitoring({ days: nextDays });
-          }}
-          onSelectOrder={(orderId) => setSelectedOrderId(orderId)}
-        />
-      ) : (
-        <div className="space-y-6">
-          <section className="space-y-1">
-            <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Sedang Disewa ({grouped.returns.length})
-            </h2>
-            {grouped.returns.length === 0 ? (
-              <p className="border-t border-zinc-200/80 py-6 text-xs text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-400">
-                Tidak ada unit yang sedang disewa.
-              </p>
-            ) : (
-              <div className="divide-y divide-zinc-200/80 border-t border-zinc-200/80 dark:divide-zinc-800/80 dark:border-zinc-800/80">
-                {grouped.returns.map(({ order, countdown }) => (
-                  <MonitoringOrderBar
-                    key={order.id}
-                    order={order}
-                    countdown={countdown}
-                    expanded={expandedOrderId === order.id}
-                    canProcess={canProcess}
-                    onToggleExpand={() =>
-                      setExpandedOrderId((prev) =>
-                        prev === order.id ? null : order.id
-                      )
-                    }
-                    onOpenProcess={() => setSelectedOrderId(order.id)}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
+      <HorizontalTimeline
+        anchorDate={data.anchorDate}
+        daysCount={daysCount}
+        nowMs={nowMs}
+        units={data.units}
+        orders={activeCalendarOrders}
+        maintenances={data.maintenances}
+        canProcess={canProcess}
+        onShiftDays={shiftRange}
+        onGoToday={goToday}
+        onChangeDaysCount={(nextDays) => {
+          setDaysCount(nextDays);
+          void loadMonitoring({ days: nextDays });
+        }}
+        onSelectOrder={(orderId) => setSelectedOrderId(orderId)}
+      />
 
-          <section className="space-y-1">
-            <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Menunggu Pengambilan ({grouped.pickups.length})
-            </h2>
-            {grouped.pickups.length === 0 ? (
-              <p className="border-t border-zinc-200/80 py-6 text-xs text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-400">
-                Tidak ada jadwal pengambilan aktif.
-              </p>
-            ) : (
-              <div className="divide-y divide-zinc-200/80 border-t border-zinc-200/80 dark:divide-zinc-800/80 dark:border-zinc-800/80">
-                {grouped.pickups.map(({ order, countdown }) => (
-                  <MonitoringOrderBar
-                    key={order.id}
-                    order={order}
-                    countdown={countdown}
-                    expanded={expandedOrderId === order.id}
-                    canProcess={canProcess}
-                    onToggleExpand={() =>
-                      setExpandedOrderId((prev) =>
-                        prev === order.id ? null : order.id
-                      )
-                    }
-                    onOpenProcess={() => setSelectedOrderId(order.id)}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+      <div className="grid grid-cols-1 gap-8 pt-2 lg:grid-cols-2">
+        <section className="space-y-1">
+          <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Sedang Disewa ({grouped.returns.length})
+          </h2>
+          {grouped.returns.length === 0 ? (
+            <p className="border-t border-zinc-200/80 py-6 text-xs text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-400">
+              Tidak ada unit yang sedang disewa.
+            </p>
+          ) : (
+            <div className="divide-y divide-zinc-200/80 border-t border-zinc-200/80 dark:divide-zinc-800/80 dark:border-zinc-800/80">
+              {grouped.returns.map(({ order, countdown }) => (
+                <MonitoringOrderBar
+                  key={order.id}
+                  order={order}
+                  countdown={countdown}
+                  expanded={expandedOrderId === order.id}
+                  canProcess={canProcess}
+                  onToggleExpand={() =>
+                    setExpandedOrderId((prev) =>
+                      prev === order.id ? null : order.id
+                    )
+                  }
+                  onOpenProcess={() => setSelectedOrderId(order.id)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="space-y-1">
+          <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Menunggu Pengambilan ({grouped.pickups.length})
+          </h2>
+          {grouped.pickups.length === 0 ? (
+            <p className="border-t border-zinc-200/80 py-6 text-xs text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-400">
+              Tidak ada jadwal pengambilan aktif.
+            </p>
+          ) : (
+            <div className="divide-y divide-zinc-200/80 border-t border-zinc-200/80 dark:divide-zinc-800/80 dark:border-zinc-800/80">
+              {grouped.pickups.map(({ order, countdown }) => (
+                <MonitoringOrderBar
+                  key={order.id}
+                  order={order}
+                  countdown={countdown}
+                  expanded={expandedOrderId === order.id}
+                  canProcess={canProcess}
+                  onToggleExpand={() =>
+                    setExpandedOrderId((prev) =>
+                      prev === order.id ? null : order.id
+                    )
+                  }
+                  onOpenProcess={() => setSelectedOrderId(order.id)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
 
       <FormSheet
         isOpen={selectedOrder !== null}
