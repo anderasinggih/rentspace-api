@@ -15,6 +15,8 @@ export type PermissionKey =
   | "promos.write"
   | "finance.view"
   | "finance.write"
+  | "attendance.view"
+  | "attendance.manage"
   | "ai.view"
   | "ai.write"
   | "settings.view"
@@ -161,6 +163,22 @@ export const PERMISSION_GROUPS: PermissionGroupDefinition[] = [
     ],
   },
   {
+    id: "attendance",
+    label: "Absensi & Jadwal",
+    permissions: [
+      {
+        key: "attendance.view",
+        label: "Absen & Lihat Kehadiran",
+        description: "Absen masuk/pulang dan melihat riwayat kehadiran cabang.",
+      },
+      {
+        key: "attendance.manage",
+        label: "Kelola Jadwal Karyawan",
+        description: "Mengatur jadwal shift mingguan dan cabang tugas per karyawan.",
+      },
+    ],
+  },
+  {
     id: "ai",
     label: "Gemini AI & Knowledge",
     permissions: [
@@ -289,6 +307,14 @@ export const MENU_ACCESS_MODULES: MenuAccessModule[] = [
     description: "Buku kas per cabang, saldo bersih, dan export CSV.",
     viewPermission: "finance.view",
     dependentActionPermissions: ["finance.write"],
+  },
+  {
+    id: "attendance",
+    label: "Absensi & Jadwal",
+    route: "/attendance",
+    description: "Absen masuk/pulang karyawan, rekap bulanan, dan jadwal shift custom.",
+    viewPermission: "attendance.view",
+    dependentActionPermissions: ["attendance.manage"],
   },
   {
     id: "ai",
@@ -434,6 +460,8 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
       "promos.write",
       "finance.view",
       "finance.write",
+      "attendance.view",
+      "attendance.manage",
     ],
   },
   {
@@ -453,6 +481,7 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
       "customers.view",
       "customers.write",
       "promos.view",
+      "attendance.view",
     ],
   },
   {
@@ -471,6 +500,7 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
       "customers.view",
       "customers.write",
       "promos.view",
+      "attendance.view",
     ],
   },
   {
@@ -486,6 +516,7 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
       "finance.view",
       "finance.write",
       "promos.view",
+      "attendance.view",
     ],
   },
   {
@@ -503,6 +534,7 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
       "customers.view",
       "promos.view",
       "finance.view",
+      "attendance.view",
       "ai.view",
       "settings.view",
     ],
@@ -522,6 +554,7 @@ export const LANDING_PATH_OPTIONS: Array<{
   { path: "/units", label: "Unit & Cabang", permission: "units.view" },
   { path: "/customers", label: "CRM Penyewa", permission: "customers.view" },
   { path: "/finance", label: "Keuangan", permission: "finance.view" },
+  { path: "/attendance", label: "Absensi", permission: "attendance.view" },
   {
     path: "/settings/preferences",
     label: "Preferensi Saya",

@@ -148,6 +148,70 @@ export const activityLogs = mysqlTable(
   ]
 );
 
+export const employeeSchedules = mysqlTable(
+  "employee_schedules",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    userId: int("user_id")
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: "cascade" }),
+    branchId: int("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    dayOfWeek: int("day_of_week").notNull(),
+    startTime: varchar("start_time", { length: 5 }).notNull(),
+    endTime: varchar("end_time", { length: 5 }).notNull(),
+    isOff: boolean("is_off").notNull().default(false),
+    toleranceMinutes: int("tolerance_minutes").notNull().default(15),
+    updatedAt: datetime("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("employee_schedules_user_day_unique").on(
+      table.userId,
+      table.dayOfWeek
+    ),
+    index("employee_schedules_branch_idx").on(table.branchId),
+  ]
+);
+
+export const employeeAttendances = mysqlTable(
+  "employee_attendances",
+  {
+    id: int("id").primaryKey().autoincrement(),
+    userId: int("user_id")
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: "cascade" }),
+    branchId: int("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    workDate: varchar("work_date", { length: 10 }).notNull(),
+    scheduledStart: varchar("scheduled_start", { length: 5 }),
+    scheduledEnd: varchar("scheduled_end", { length: 5 }),
+    clockInAt: datetime("clock_in_at"),
+    clockOutAt: datetime("clock_out_at"),
+    status: mysqlEnum("status", [
+      "on_time",
+      "late",
+      "off_schedule",
+      "leave",
+    ]).notNull(),
+    lateMinutes: int("late_minutes").notNull().default(0),
+    notes: text("notes"),
+    createdAt: datetime("created_at").notNull(),
+    updatedAt: datetime("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("employee_attendances_user_date_unique").on(
+      table.userId,
+      table.workDate
+    ),
+    index("employee_attendances_branch_date_idx").on(
+      table.branchId,
+      table.workDate
+    ),
+  ]
+);
+
 export const rolesRelations = relations(roles, ({ many }) => ({
   permissions: many(rolePermissions),
   users: many(adminUsers),
@@ -173,8 +237,38 @@ export const adminUsersRelations = relations(adminUsers, ({ one, many }) => ({
     references: [branches.id],
   }),
   assignedBranches: many(adminUserBranches),
+  schedules: many(employeeSchedules),
+  attendances: many(employeeAttendances),
   activityLogs: many(activityLogs),
 }));
+
+export const employeeSchedulesRelations = relations(
+  employeeSchedules,
+  ({ one }) => ({
+    user: one(adminUsers, {
+      fields: [employeeSchedules.userId],
+      references: [adminUsers.id],
+    }),
+    branch: one(branches, {
+      fields: [employeeSchedules.branchId],
+      references: [branches.id],
+    }),
+  })
+);
+
+export const employeeAttendancesRelations = relations(
+  employeeAttendances,
+  ({ one }) => ({
+    user: one(adminUsers, {
+      fields: [employeeAttendances.userId],
+      references: [adminUsers.id],
+    }),
+    branch: one(branches, {
+      fields: [employeeAttendances.branchId],
+      references: [branches.id],
+    }),
+  })
+);
 
 export const adminUserBranchesRelations = relations(
   adminUserBranches,

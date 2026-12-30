@@ -120,6 +120,13 @@
       "when": 1798620106962,
       "tag": "0016_yummy_steel_serpent",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "5",
+      "when": 1798625708779,
+      "tag": "0017_strong_hellcat",
+      "breakpoints": true
     }
   ]
 }

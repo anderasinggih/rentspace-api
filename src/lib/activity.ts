@@ -8,6 +8,7 @@ export type ActivityModule =
   | "units"
   | "promos"
   | "finance"
+  | "attendance"
   | "chat"
   | "ai"
   | "settings"
@@ -49,6 +50,7 @@ export const ACTIVITY_MODULES: ActivityModuleMeta[] = [
   { code: "units", label: "Unit & Cabang", tone: "violet" },
   { code: "promos", label: "Promo", tone: "amber" },
   { code: "finance", label: "Keuangan", tone: "emerald" },
+  { code: "attendance", label: "Absensi", tone: "blue" },
   { code: "chat", label: "Live Chat WA", tone: "blue" },
   { code: "ai", label: "Gemini AI", tone: "violet" },
   { code: "settings", label: "Pengaturan", tone: "zinc" },

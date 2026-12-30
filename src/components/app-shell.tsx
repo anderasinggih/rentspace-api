@@ -5,6 +5,7 @@ import {
   Bot,
   CalendarRange,
   ClipboardList,
+  Clock,
   History,
   LayoutDashboard,
   LayoutGrid,
@@ -87,6 +88,12 @@ const SECONDARY_ITEMS: Array<{
     label: "Transaksi",
     icon: ClipboardList,
     permission: "orders.view",
+  },
+  {
+    href: "/attendance",
+    label: "Absensi",
+    icon: Clock,
+    permission: "attendance.view",
   },
   {
     href: "/customers",

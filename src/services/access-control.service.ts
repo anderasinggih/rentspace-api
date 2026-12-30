@@ -14,6 +14,7 @@ import {
 } from "@/lib/branch-scope";
 import { hashPassword } from "@/lib/crypto";
 import {
+  ALL_PERMISSION_KEYS,
   assertRoleCode,
   assertSystemRolePermissionSafety,
   DEFAULT_ROLE_TEMPLATES,
@@ -57,14 +58,28 @@ export interface UserAccountSummaryView {
 }
 
 async function ensureDefaultRolesExist(): Promise<void> {
-  const existingRows = await db
-    .select({ code: roles.code })
-    .from(roles);
-  const existingSet = new Set(existingRows.map((row) => row.code));
+  const existingRows = await db.query.roles.findMany({
+    with: { permissions: true },
+  });
+  const existingMap = new Map(existingRows.map((row) => [row.code, row]));
   const missing = DEFAULT_ROLE_TEMPLATES.filter(
-    (tpl) => !existingSet.has(tpl.code)
+    (tpl) => !existingMap.has(tpl.code)
   );
-  if (missing.length === 0) {
+
+  const missingFullPerms: Array<{ roleId: number; permissionKey: string }> = [];
+  for (const row of existingRows) {
+    if (!isFullAdminRoleCode(row.code)) {
+      continue;
+    }
+    const granted = new Set(row.permissions.map((p) => p.permissionKey));
+    for (const key of ALL_PERMISSION_KEYS) {
+      if (!granted.has(key)) {
+        missingFullPerms.push({ roleId: row.id, permissionKey: key });
+      }
+    }
+  }
+
+  if (missing.length === 0 && missingFullPerms.length === 0) {
     return;
   }
 
@@ -91,6 +106,10 @@ async function ensureDefaultRolesExist(): Promise<void> {
           }))
         );
       }
+    }
+
+    if (missingFullPerms.length > 0) {
+      await tx.insert(rolePermissions).values(missingFullPerms);
     }
   });
 }
