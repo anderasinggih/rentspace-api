@@ -27,7 +27,7 @@ interface OrdersWorkspaceProps {
   statuses: OrderStatusDto[];
   paymentMethods: PaymentMethodDto[];
   customers: Array<{ id: number; fullNameKtp: string; phone: string }>;
-  branches: Array<{ id: number; name: string }>;
+  branches: Array<{ id: number; name: string; code?: string }>;
   units: Array<{
     id: number;
     branchId: number;
@@ -37,8 +37,23 @@ interface OrdersWorkspaceProps {
   }>;
   promos: Array<{ id: number; code: string; name: string }>;
   rentalPurposes: RentalPurposeItem[];
+  initialCreateDraft?: {
+    branchId: number | null;
+    unitId: number | null;
+    date: string | null;
+  } | null;
   canWrite?: boolean;
   canProcess?: boolean;
+}
+
+function buildNextDayDateTime(dateIso: string): string {
+  const d = new Date(`${dateIso}T10:00:00`);
+  if (Number.isNaN(d.getTime())) {
+    return "";
+  }
+  d.setDate(d.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T10:00`;
 }
 
 function toInputDateTime(value: string | Date): string {
@@ -56,26 +71,52 @@ export function OrdersWorkspace({
   units,
   promos,
   rentalPurposes,
+  initialCreateDraft = null,
   canWrite = true,
   canProcess = true,
 }: OrdersWorkspaceProps) {
+  const prefillUnit =
+    initialCreateDraft?.unitId
+      ? units.find(
+          (u) =>
+            u.id === initialCreateDraft.unitId &&
+            u.operationalStatus === "available"
+        ) ?? null
+      : null;
+  const prefillBranchId =
+    prefillUnit?.branchId ??
+    (initialCreateDraft?.branchId &&
+    branches.some((b) => b.id === initialCreateDraft.branchId)
+      ? initialCreateDraft.branchId
+      : branches[0]?.id ?? null);
+
   const [orders, setOrders] = useState<OrderRowDto[]>(initialOrders);
   const [statusFilter, setStatusFilter] = useState("all");
   const [purposeFilter, setPurposeFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [processOrderId, setProcessOrderId] = useState<number | null>(null);
 
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(
+    Boolean(canWrite && initialCreateDraft)
+  );
   const [editingId, setEditingId] = useState<number | null>(null);
   const [customerId, setCustomerId] = useState<string>(
     customers[0] ? String(customers[0].id) : ""
   );
   const [branchId, setBranchId] = useState<string>(
-    branches[0] ? String(branches[0].id) : ""
+    prefillBranchId ? String(prefillBranchId) : ""
   );
-  const [selectedUnitIds, setSelectedUnitIds] = useState<number[]>([]);
-  const [startAt, setStartAt] = useState("");
-  const [endAt, setEndAt] = useState("");
+  const [selectedUnitIds, setSelectedUnitIds] = useState<number[]>(
+    prefillUnit ? [prefillUnit.id] : []
+  );
+  const [startAt, setStartAt] = useState(
+    initialCreateDraft?.date ? `${initialCreateDraft.date}T10:00` : ""
+  );
+  const [endAt, setEndAt] = useState(
+    initialCreateDraft?.date
+      ? buildNextDayDateTime(initialCreateDraft.date)
+      : ""
+  );
   const [promoAction, setPromoAction] = useState<"keep" | "apply" | "remove">(
     "keep"
   );

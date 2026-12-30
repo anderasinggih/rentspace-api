@@ -8,8 +8,20 @@ import { getOrdersWorkspaceData } from "@/services/order.service";
 
 export const dynamic = "force-dynamic";
 
-export default async function OrdersPage() {
-  const { user, allowed } = await requirePagePermission("orders.view");
+interface OrdersPageProps {
+  searchParams: Promise<{
+    create?: string;
+    branchId?: string;
+    unitId?: string;
+    date?: string;
+  }>;
+}
+
+export default async function OrdersPage({ searchParams }: OrdersPageProps) {
+  const [params, { user, allowed }] = await Promise.all([
+    searchParams,
+    requirePagePermission("orders.view"),
+  ]);
   const initialTheme = await resolveInitialTheme(
     user.preferences.themePreference
   );
@@ -29,6 +41,28 @@ export default async function OrdersPage() {
   }
 
   const data = await getOrdersWorkspaceData(user.allowedBranchIds);
+  const canWrite = hasPermission(user.permissions, "orders.write");
+  const parsedBranchId = params.branchId ? Number(params.branchId) : null;
+  const parsedUnitId = params.unitId ? Number(params.unitId) : null;
+  const validDate =
+    params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
+      ? params.date
+      : null;
+
+  const initialCreateDraft =
+    canWrite && (params.create === "1" || parsedUnitId !== null)
+      ? {
+          branchId:
+            parsedBranchId && Number.isInteger(parsedBranchId)
+              ? parsedBranchId
+              : null,
+          unitId:
+            parsedUnitId && Number.isInteger(parsedUnitId)
+              ? parsedUnitId
+              : null,
+          date: validDate,
+        }
+      : null;
 
   return (
     <AppShell
@@ -47,7 +81,8 @@ export default async function OrdersPage() {
         units={data.units}
         promos={data.promos}
         rentalPurposes={data.rentalPurposes}
-        canWrite={hasPermission(user.permissions, "orders.write")}
+        initialCreateDraft={initialCreateDraft}
+        canWrite={canWrite}
         canProcess={hasPermission(user.permissions, "orders.process")}
       />
     </AppShell>

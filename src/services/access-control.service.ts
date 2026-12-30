@@ -17,6 +17,7 @@ import {
   assertRoleCode,
   assertSystemRolePermissionSafety,
   DEFAULT_ROLE_TEMPLATES,
+  getDefaultLandingPathForRole,
   isFullAdminRoleCode,
   validatePermissionKeys,
   type PermissionKey,
@@ -384,6 +385,7 @@ export async function createUserAccount(input: {
     scopeAssignment.branchScope === "assigned"
       ? (scopeAssignment.branchIds[0] ?? null)
       : null;
+  const defaultLandingPath = getDefaultLandingPathForRole(role.code);
 
   return db.transaction(async (tx) => {
     const [inserted] = await tx
@@ -395,6 +397,7 @@ export async function createUserAccount(input: {
         roleId,
         branchScope: scopeAssignment.branchScope,
         defaultBranchId,
+        defaultLandingPath,
         isActive: true,
         createdAt: now,
         updatedAt: now,

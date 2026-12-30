@@ -21,7 +21,7 @@ export interface MonitoringWorkspaceData {
   monthKey: string;
   anchorDate: string;
   daysCount?: number;
-  branches: Array<{ id: number; name: string }>;
+  branches: Array<{ id: number; name: string; code?: string }>;
   units: HorizontalUnitRow[];
   paymentMethods: PaymentMethodDto[];
   runningOrders: OrderRowDto[];
@@ -54,7 +54,10 @@ export function MonitoringWorkspace({
     normalizeDaysCount(initialData.daysCount)
   );
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
-  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const [selectedOrderState, setSelectedOrderState] = useState<{
+    id: number;
+    tab?: "payment" | "handover" | "return";
+  } | null>(null);
   const [nowMs, setNowMs] = useState<number>(() =>
     Date.parse(initialData.generatedAt)
   );
@@ -125,6 +128,7 @@ export function MonitoringWorkspace({
     (u) => u.operationalStatus === "available" && !rentedNowIds.has(u.id)
   ).length;
 
+  const selectedOrderId = selectedOrderState?.id ?? null;
   const selectedOrder =
     data.runningOrders.find((order) => order.id === selectedOrderId) ??
     data.orders.find((order) => order.id === selectedOrderId) ??
@@ -165,6 +169,7 @@ export function MonitoringWorkspace({
               <option value="all">Semua Cabang</option>
               {data.branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
+                  {branch.code ? `${branch.code} · ` : ""}
                   {branch.name}
                 </option>
               ))}
@@ -241,7 +246,7 @@ export function MonitoringWorkspace({
           setDaysCount(nextDays);
           void loadMonitoring({ days: nextDays });
         }}
-        onSelectOrder={(orderId) => setSelectedOrderId(orderId)}
+        onSelectOrder={(orderId) => setSelectedOrderState({ id: orderId })}
       />
 
       <div className="grid grid-cols-1 gap-8 pt-2 lg:grid-cols-2">
@@ -267,7 +272,9 @@ export function MonitoringWorkspace({
                       prev === order.id ? null : order.id
                     )
                   }
-                  onOpenProcess={() => setSelectedOrderId(order.id)}
+                  onOpenProcess={(tab) =>
+                    setSelectedOrderState({ id: order.id, tab })
+                  }
                 />
               ))}
             </div>
@@ -296,7 +303,9 @@ export function MonitoringWorkspace({
                       prev === order.id ? null : order.id
                     )
                   }
-                  onOpenProcess={() => setSelectedOrderId(order.id)}
+                  onOpenProcess={(tab) =>
+                    setSelectedOrderState({ id: order.id, tab })
+                  }
                 />
               ))}
             </div>
@@ -308,7 +317,7 @@ export function MonitoringWorkspace({
         isOpen={selectedOrder !== null}
         onOpenChange={(open) => {
           if (!open) {
-            setSelectedOrderId(null);
+            setSelectedOrderState(null);
           }
         }}
         title={selectedOrder ? selectedOrder.bookingCode : "Proses Order"}
@@ -316,8 +325,9 @@ export function MonitoringWorkspace({
       >
         {selectedOrder && (
           <OrderProcessPanel
-            key={selectedOrder.id}
+            key={`${selectedOrder.id}-${selectedOrderState?.tab ?? "auto"}`}
             order={selectedOrder}
+            initialTab={selectedOrderState?.tab}
             paymentMethods={data.paymentMethods}
             onRefresh={() => loadMonitoring({})}
             onNotify={(type, text) => setMessage({ type, text })}

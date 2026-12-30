@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { Button } from "react-aria-components";
 import type { OrderRowDto } from "@/components/orders/types";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import type { MonitoringCountdownResult } from "@/lib/monitoring-countdown";
 import {
+  getChatThreadHref,
   getCustomerProfileHref,
   getOrderInvoiceHref,
 } from "@/lib/route-slugs";
@@ -17,7 +18,7 @@ interface MonitoringOrderBarProps {
   expanded: boolean;
   canProcess: boolean;
   onToggleExpand: () => void;
-  onOpenProcess: () => void;
+  onOpenProcess: (tab?: "payment" | "handover" | "return") => void;
 }
 
 export function MonitoringOrderBar({
@@ -53,32 +54,61 @@ export function MonitoringOrderBar({
         ? "bg-[#007aff] dark:bg-[#0a84ff]"
         : "bg-amber-500";
 
+  const quickAction: {
+    label: string;
+    tab: "payment" | "handover" | "return";
+    toneClass: string;
+  } | null =
+    order.status.code === "pending"
+      ? {
+          label: "Terima Bayar",
+          tab: "payment",
+          toneClass: "bg-amber-500 text-zinc-950 hover:opacity-90",
+        }
+      : order.status.code === "paid"
+        ? {
+            label: "Serah Terima",
+            tab: "handover",
+            toneClass:
+              "bg-[#007aff] text-white hover:opacity-90 dark:bg-[#0a84ff]",
+          }
+        : order.status.code === "rent"
+          ? {
+              label: "Terima Kembali",
+              tab: "return",
+              toneClass: countdown.isOverdue
+                ? "bg-red-600 text-white hover:opacity-90"
+                : "bg-emerald-600 text-white hover:opacity-90",
+            }
+          : null;
+
+  const branchTag = order.branch.code || order.branch.name;
+
   return (
     <div className="py-3">
-      <button
-        type="button"
-        onClick={onToggleExpand}
-        aria-expanded={expanded}
-        className="flex w-full cursor-pointer items-center justify-between gap-3 text-left transition-opacity hover:opacity-85"
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <button
+          type="button"
+          onClick={onToggleExpand}
+          aria-expanded={expanded}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left transition-opacity hover:opacity-85"
+        >
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotTone}`} />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              {order.customer.fullNameKtp}
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                {order.customer.fullNameKtp}
+              </p>
+              <span
+                className={`shrink-0 text-xs font-semibold tabular-nums ${statusTone}`}
+              >
+                {countdown.badgeText}
+              </span>
+            </div>
             <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
-              {unitSummary} · {order.branch.name}
+              {branchTag} · {unitSummary}
             </p>
           </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2.5">
-          <span
-            className={`text-xs font-semibold tabular-nums ${statusTone}`}
-          >
-            {countdown.badgeText}
-          </span>
           <ChevronDown
             className={
               expanded
@@ -86,8 +116,27 @@ export function MonitoringOrderBar({
                 : "h-4 w-4 shrink-0 text-zinc-400 transition-transform"
             }
           />
+        </button>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {canProcess && quickAction && (
+            <Button
+              type="button"
+              onPress={() => onOpenProcess(quickAction.tab)}
+              className={`h-8 cursor-pointer rounded-xl px-3 text-xs font-semibold transition-opacity ${quickAction.toneClass}`}
+            >
+              {quickAction.label}
+            </Button>
+          )}
+          <Link
+            href={getChatThreadHref({ phone: order.customer.phone, waJid: "" })}
+            aria-label={`Chat WA ${order.customer.fullNameKtp}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-200/85 text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+          </Link>
         </div>
-      </button>
+      </div>
 
       {expanded && (
         <div className="mt-3 space-y-3 pl-5 text-xs">
@@ -133,10 +182,10 @@ export function MonitoringOrderBar({
             {canProcess && (
               <Button
                 type="button"
-                onPress={onOpenProcess}
-                className="h-8 cursor-pointer rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+                onPress={() => onOpenProcess()}
+                className="h-8 cursor-pointer rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
               >
-                Proses Order
+                Semua Aksi
               </Button>
             )}
             <Link

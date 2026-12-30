@@ -65,7 +65,7 @@ export function LedgerFeedList({
               )}
               <p className="mt-0.5 truncate text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                 {entry.dateLabel}
-                {showBranch ? ` · ${entry.branchName}` : ""}
+                {showBranch ? ` · ${entry.branchCode}` : ""}
               </p>
             </div>
 

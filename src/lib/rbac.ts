@@ -440,12 +440,10 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
     code: "staff",
     name: "Staff / Kasir",
     description:
-      "Operasional harian cabang: transaksi, validasi bayar, serah terima, chat WA, dan CRM.",
+      "Operasional harian toko: jadwal, serah terima, transaksi, chat WA, dan CRM cabang.",
     isSystem: false,
     permissions: [
-      "dashboard.view",
       "monitoring.view",
-      "activity.view",
       "orders.view",
       "orders.write",
       "orders.process",
@@ -455,7 +453,6 @@ export const DEFAULT_ROLE_TEMPLATES: DefaultRoleTemplate[] = [
       "customers.view",
       "customers.write",
       "promos.view",
-      "finance.view",
     ],
   },
   {
@@ -587,6 +584,20 @@ export function assertSystemRolePermissionSafety(
       );
     }
   }
+}
+
+export function getDefaultLandingPathForRole(roleCode: string): string {
+  const normalized = roleCode.trim().toLowerCase();
+  if (normalized === "staff") {
+    return "/monitoring";
+  }
+  if (normalized === "cs_wa") {
+    return "/chat";
+  }
+  if (normalized === "finance") {
+    return "/finance";
+  }
+  return "/dashboard";
 }
 
 export function resolveAllowedLandingPath(

@@ -4,6 +4,7 @@ import { db } from "@/db";
 import {
   branches,
   customers,
+  financialCategories,
   financialTransactions,
   orders,
   promos,
@@ -127,8 +128,16 @@ export interface DashboardLedgerEntryItem {
   amount: number;
   description: string;
   categoryName: string;
+  branchCode: string;
   branchName: string;
   bookingCode: string | null;
+}
+
+export interface DashboardFinanceCategoryItem {
+  id: number;
+  code: string;
+  name: string;
+  direction: "income" | "expense";
 }
 
 export interface DashboardOverviewData {
@@ -157,6 +166,7 @@ export interface DashboardOverviewData {
     rows: PurposeAnalyticsRow[];
   };
   branches: Array<{ id: number; name: string; code: string }>;
+  financeCategories: DashboardFinanceCategoryItem[];
   activePromos: Array<{
     id: number;
     code: string;
@@ -324,6 +334,7 @@ export async function getDashboardOverviewData(input?: {
     conversationRows,
     activePromoRows,
     purposeRows,
+    financeCategoryRows,
   ] = await Promise.all([
     db
       .select({
@@ -416,6 +427,15 @@ export async function getDashboardOverviewData(input?: {
       .select()
       .from(rentalPurposes)
       .orderBy(asc(rentalPurposes.sortOrder), asc(rentalPurposes.id)),
+    db
+      .select({
+        id: financialCategories.id,
+        code: financialCategories.code,
+        name: financialCategories.name,
+        direction: financialCategories.direction,
+      })
+      .from(financialCategories)
+      .orderBy(asc(financialCategories.id)),
   ]);
 
   const scopedBranchRows = allowedSet
@@ -867,6 +887,7 @@ export async function getDashboardOverviewData(input?: {
           amount: row.amount,
           description: row.description,
           categoryName: row.financialCategory.name,
+          branchCode: row.branch.code,
           branchName: row.branch.name,
           bookingCode: matchedOrder?.bookingCode ?? null,
         },
@@ -970,6 +991,7 @@ export async function getDashboardOverviewData(input?: {
     branches: scopedBranchRows
       .filter((b) => b.isActive)
       .map((b) => ({ id: b.id, name: b.name, code: b.code })),
+    financeCategories: financeCategoryRows,
     activePromos: activePromoRows,
   };
 }

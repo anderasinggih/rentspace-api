@@ -24,10 +24,12 @@ import {
   TopUnitsTable,
 } from "./dashboard-tables";
 import { PaymentDonutChart } from "./payment-donut-chart";
+import { QuickCashSheet } from "./quick-cash-sheet";
 import { StockAreaChart } from "./stock-area-chart";
 
 interface DashboardWorkspaceProps {
   initialData: DashboardOverviewData;
+  canWriteFinance?: boolean;
 }
 
 const PRESET_OPTIONS: Array<{
@@ -109,10 +111,14 @@ function buildFinanceExportUrl(params: {
   return `/api/finance/export?${qs.toString()}`;
 }
 
-export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
+export function DashboardWorkspace({
+  initialData,
+  canWriteFinance = true,
+}: DashboardWorkspaceProps) {
   const [data, setData] = useState<DashboardOverviewData>(initialData);
   const [chartTab, setChartTab] = useState<"net" | "orders">("net");
   const [sideTab, setSideTab] = useState<"ledger" | "active">("ledger");
+  const [quickCashOpen, setQuickCashOpen] = useState(false);
   const [showReports, setShowReports] = useState(false);
   const [reportTab, setReportTab] = useState<
     "breakdown" | "rankings" | "insights"
@@ -230,8 +236,11 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
     branchId: data.branchId,
   });
 
-  const activeBranchName =
-    data.branches.find((b) => b.id === data.branchId)?.name ?? "Semua Cabang";
+  const activeBranchObj =
+    data.branches.find((b) => b.id === data.branchId) ?? null;
+  const activeBranchName = activeBranchObj
+    ? `${activeBranchObj.code} · ${activeBranchObj.name}`
+    : "Semua Cabang";
 
   return (
     <div className="space-y-6 pb-6">
@@ -257,7 +266,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
               <option value="">Semua Cabang</option>
               {data.branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
-                  {branch.name}
+                  {branch.code} · {branch.name}
                 </option>
               ))}
             </select>
@@ -312,13 +321,24 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
             <CalendarRange className="h-3.5 w-3.5" />
             <span>Jadwal</span>
           </Link>
-          <Link
-            href="/finance"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-          >
-            <Wallet className="h-3.5 w-3.5" />
-            <span>Catat Kas</span>
-          </Link>
+          {canWriteFinance ? (
+            <button
+              type="button"
+              onClick={() => setQuickCashOpen(true)}
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              <span>Catat Kas</span>
+            </button>
+          ) : (
+            <Link
+              href="/finance"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              <span>Keuangan</span>
+            </Link>
+          )}
           <Link
             href="/chat"
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
@@ -738,6 +758,22 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
           </div>
         )}
       </section>
+
+      <QuickCashSheet
+        open={quickCashOpen}
+        onOpenChange={setQuickCashOpen}
+        branches={data.branches}
+        defaultBranchId={data.branchId}
+        categories={data.financeCategories}
+        onSaved={() =>
+          loadDashboard({
+            timeframe: data.timeframe,
+            branchId: data.branchId,
+            startDate: customStart,
+            endDate: customEnd,
+          })
+        }
+      />
     </div>
   );
 }

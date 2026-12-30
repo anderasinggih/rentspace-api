@@ -12,7 +12,7 @@ export interface HorizontalUnitRow {
   unitCode: string;
   color: string;
   operationalStatus: string;
-  branch: { id: number; name: string };
+  branch: { id: number; name: string; code?: string };
   unitModel: { id: number; name: string; storageSpec: string };
 }
 
@@ -378,7 +378,7 @@ export function HorizontalTimeline({
                         </div>
                         {isAvailable && (
                           <Link
-                            href="/orders"
+                            href={`/orders?create=1&branchId=${unit.branchId}&unitId=${unit.id}&date=${anchorDate}`}
                             className="shrink-0 rounded-md bg-zinc-200/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-900 transition-colors hover:bg-[#007aff] hover:text-white dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-[#0a84ff]"
                           >
                             +Sewa
@@ -386,24 +386,40 @@ export function HorizontalTimeline({
                         )}
                       </div>
                       <p className="mt-0.5 truncate text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {unit.branch.code ? `${unit.branch.code} · ` : ""}
                         {unit.unitCode} · {unit.unitModel.storageSpec}
                       </p>
                     </div>
 
                     <div className="relative flex-1">
-                      <div className="pointer-events-none absolute inset-0 flex">
-                        {days.map((day) => (
-                          <div
-                            key={day.dateKey}
-                            className={`h-full flex-1 border-r border-zinc-200/50 last:border-r-0 dark:border-zinc-800/50 ${
-                              day.isToday
-                                ? "bg-[#007aff]/[0.05] dark:bg-[#0a84ff]/[0.07]"
-                                : day.isWeekend
-                                  ? "bg-zinc-200/20 dark:bg-zinc-900/25"
-                                  : ""
-                            }`}
-                          />
-                        ))}
+                      <div className="absolute inset-0 flex">
+                        {days.map((day) =>
+                          isAvailable ? (
+                            <Link
+                              key={day.dateKey}
+                              href={`/orders?create=1&branchId=${unit.branchId}&unitId=${unit.id}&date=${day.dateKey}`}
+                              title={`Buat order ${unit.unitModel.name} mulai ${day.dayMonth}`}
+                              className={`h-full flex-1 border-r border-zinc-200/50 transition-colors last:border-r-0 hover:bg-[#007aff]/10 dark:border-zinc-800/50 dark:hover:bg-[#0a84ff]/15 ${
+                                day.isToday
+                                  ? "bg-[#007aff]/[0.05] dark:bg-[#0a84ff]/[0.07]"
+                                  : day.isWeekend
+                                    ? "bg-zinc-200/20 dark:bg-zinc-900/25"
+                                    : ""
+                              }`}
+                            />
+                          ) : (
+                            <div
+                              key={day.dateKey}
+                              className={`h-full flex-1 border-r border-zinc-200/50 last:border-r-0 dark:border-zinc-800/50 ${
+                                day.isToday
+                                  ? "bg-[#007aff]/[0.05] dark:bg-[#0a84ff]/[0.07]"
+                                  : day.isWeekend
+                                    ? "bg-zinc-200/20 dark:bg-zinc-900/25"
+                                    : ""
+                              }`}
+                            />
+                          )
+                        )}
                       </div>
 
                       {unitOrders.map((order) => {

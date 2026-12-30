@@ -2,6 +2,7 @@ import { AppShell } from "@/components/app-shell";
 import { DashboardWorkspace } from "@/components/dashboard/dashboard-workspace";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import { resolveInitialTheme } from "@/lib/theme";
 import { getDashboardOverviewData } from "@/services/dashboard.service";
 
@@ -43,7 +44,10 @@ export default async function DashboardPage() {
       permissions={user.permissions}
       initialTheme={initialTheme}
     >
-      <DashboardWorkspace initialData={initialData} />
+      <DashboardWorkspace
+        initialData={initialData}
+        canWriteFinance={hasPermission(user.permissions, "finance.write")}
+      />
     </AppShell>
   );
 }
