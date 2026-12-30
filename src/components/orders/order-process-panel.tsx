@@ -5,7 +5,6 @@ import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import { getOrderInvoiceHref } from "@/lib/route-slugs";
-import { OrderInspectionSection } from "./order-inspection-section";
 import {
   ORDER_STATUS_TONE,
   type OrderRowDto,
@@ -59,13 +58,6 @@ export function OrderProcessPanel({
   const [activeTab, setActiveTab] = useState<ProcessTab>(
     () => initialTab ?? defaultTabForStatus(statusCode)
   );
-  const [hoImeiChecked, setHoImeiChecked] = useState(false);
-  const [hoAccessoriesChecked, setHoAccessoriesChecked] = useState(false);
-  const [hoCollateralChecked, setHoCollateralChecked] = useState(false);
-  const [retIcloudOffChecked, setRetIcloudOffChecked] = useState(false);
-  const [retPhysicalOkChecked, setRetPhysicalOkChecked] = useState(false);
-  const [retCollateralReturnedChecked, setRetCollateralReturnedChecked] =
-    useState(false);
   const [paymentMethodId, setPaymentMethodId] = useState<string>(
     paymentMethods[0] ? String(paymentMethods[0].id) : ""
   );
@@ -148,31 +140,12 @@ export function OrderProcessPanel({
 
   async function handleCompleteReturn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!retIcloudOffChecked) {
-      onNotify(
-        "error",
-        "Wajib centang verifikasi iCloud Sign-Out & Find My iPhone OFF sebelum menyelesaikan sewa."
-      );
-      return;
-    }
-    const checklistParts = [
-      "iCloud & Find My OFF",
-      ...(retPhysicalOkChecked ? ["Fisik & baterai aman"] : []),
-      ...(retCollateralReturnedChecked ? ["Jaminan dikembalikan"] : []),
-    ];
-    const combinedNotes = [
-      `[Checklist Kembali: ${checklistParts.join(", ")}]`,
-      processNotes.trim(),
-    ]
-      .filter(Boolean)
-      .join(" ");
-
     await runProcess(
       {
         action: "complete_return",
         returnedAt,
         manualPenaltyAmount: manualPenalty ? Number(manualPenalty) : null,
-        notes: combinedNotes,
+        notes: processNotes,
       },
       `Sewa ${order.bookingCode} selesai.`,
       "history"
@@ -417,80 +390,28 @@ export function OrderProcessPanel({
             </p>
           )}
 
-          <div className="space-y-2 rounded-xl bg-zinc-200/60 p-3 text-xs dark:bg-zinc-900">
-            <p className="font-semibold text-zinc-900 dark:text-zinc-100">
-              Checklist Serah Terima
-            </p>
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={hoImeiChecked}
-                onChange={(e) => setHoImeiChecked(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#007aff]"
-              />
-              <span>Unit & IMEI sesuai pesanan</span>
-            </label>
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={hoAccessoriesChecked}
-                onChange={(e) => setHoAccessoriesChecked(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#007aff]"
-              />
-              <span>Kelengkapan (kabel, case, dus) lengkap</span>
-            </label>
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={hoCollateralChecked}
-                onChange={(e) => setHoCollateralChecked(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#007aff]"
-              />
-              <span>Jaminan (KTP / SIM / identitas) diterima</span>
-            </label>
-          </div>
-
           <input
             type="text"
             value={processNotes}
             onChange={(event) => setProcessNotes(event.target.value)}
             placeholder="Catatan serah terima (opsional)"
-            className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+            className="w-full rounded-xl bg-zinc-200/75 px-3 py-2.5 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
           />
 
           <Button
             type="button"
             isDisabled={submitting}
-            onPress={() => {
-              const checks = [
-                ...(hoImeiChecked ? ["Unit & IMEI sesuai"] : []),
-                ...(hoAccessoriesChecked ? ["Kelengkapan lengkap"] : []),
-                ...(hoCollateralChecked ? ["Jaminan diterima"] : []),
-              ];
-              const combined = [
-                checks.length > 0
-                  ? `[Checklist Serah Terima: ${checks.join(", ")}]`
-                  : "",
-                processNotes.trim(),
-              ]
-                .filter(Boolean)
-                .join(" ");
-              void runProcess(
-                { action: "handover", notes: combined },
+            onPress={() =>
+              runProcess(
+                { action: "handover", notes: processNotes },
                 `Unit ${order.bookingCode} sudah diserahkan (Sedang Disewa).`,
                 "return"
-              );
-            }}
+              )
+            }
             className="w-full cursor-pointer rounded-xl bg-[#007aff] px-4 py-2.5 text-xs font-semibold text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
           >
             {submitting ? "Memproses..." : "Konfirmasi Serah Terima Unit"}
           </Button>
-
-          <OrderInspectionSection
-            orderId={order.id}
-            phase="handover"
-            onNotify={onNotify}
-          />
         </div>
       )}
 
@@ -507,7 +428,7 @@ export function OrderProcessPanel({
                   required
                   value={returnedAt}
                   onChange={(event) => setReturnedAt(event.target.value)}
-                  className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs dark:border-zinc-700 dark:bg-black"
+                  className="w-full rounded-xl bg-zinc-200/75 px-3 py-2 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
                 />
               </div>
               <div className="space-y-1">
@@ -520,60 +441,19 @@ export function OrderProcessPanel({
                   value={manualPenalty}
                   onChange={(event) => setManualPenalty(event.target.value)}
                   placeholder="Rp 0"
-                  className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2 text-xs tabular-nums dark:border-zinc-700 dark:bg-black"
+                  className="w-full rounded-xl bg-zinc-200/75 px-3 py-2 text-xs tabular-nums text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
                 />
               </div>
             </div>
 
-            <div className="space-y-2 rounded-xl bg-zinc-200/60 p-3 text-xs dark:bg-zinc-900">
-              <p className="font-semibold text-zinc-900 dark:text-zinc-100">
-                Checklist Pengembalian
-              </p>
-              <label className="flex cursor-pointer items-center gap-2 font-semibold text-red-600 dark:text-red-400">
-                <input
-                  type="checkbox"
-                  checked={retIcloudOffChecked}
-                  onChange={(e) => setRetIcloudOffChecked(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#007aff]"
-                />
-                <span>Wajib: iCloud Sign-Out & Find My iPhone OFF</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={retPhysicalOkChecked}
-                  onChange={(e) => setRetPhysicalOkChecked(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#007aff]"
-                />
-                <span>Fisik unit, layar & baterai aman</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={retCollateralReturnedChecked}
-                  onChange={(e) =>
-                    setRetCollateralReturnedChecked(e.target.checked)
-                  }
-                  className="h-4 w-4 rounded accent-[#007aff]"
-                />
-                <span>Jaminan penyewa sudah dikembalikan</span>
-              </label>
-            </div>
-
             <Button
               type="submit"
-              isDisabled={submitting || !retIcloudOffChecked}
-              className="w-full cursor-pointer rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white data-[disabled]:opacity-45"
+              isDisabled={submitting}
+              className="w-full cursor-pointer rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white data-[disabled]:opacity-50"
             >
               {submitting ? "Memproses..." : "Selesaikan Sewa"}
             </Button>
           </form>
-
-          <OrderInspectionSection
-            orderId={order.id}
-            phase="return"
-            onNotify={onNotify}
-          />
         </div>
       )}
 
@@ -602,12 +482,6 @@ export function OrderProcessPanel({
               </div>
             </div>
           )}
-
-          <OrderInspectionSection
-            orderId={order.id}
-            phase="handover"
-            readOnly
-          />
 
           {order.histories.length > 0 && (
             <div className="space-y-1 text-[11px]">
