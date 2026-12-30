@@ -46,14 +46,6 @@ export function MonitoringOrderBar({
         ? "text-[#007aff] dark:text-[#0a84ff]"
         : "text-amber-600 dark:text-amber-400";
 
-  const dotTone = countdown.isOverdue
-    ? "bg-red-500"
-    : order.status.code === "rent"
-      ? "bg-emerald-500"
-      : order.status.code === "paid"
-        ? "bg-[#007aff] dark:bg-[#0a84ff]"
-        : "bg-amber-500";
-
   const quickAction: {
     label: string;
     tab: "payment" | "handover" | "return";
@@ -91,9 +83,8 @@ export function MonitoringOrderBar({
           type="button"
           onClick={onToggleExpand}
           aria-expanded={expanded}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left transition-opacity hover:opacity-85"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left transition-opacity hover:opacity-85"
         >
-          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotTone}`} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
@@ -139,7 +130,7 @@ export function MonitoringOrderBar({
       </div>
 
       {expanded && (
-        <div className="mt-3 space-y-3 pl-5 text-xs">
+        <div className="mt-3 space-y-3 text-xs">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
