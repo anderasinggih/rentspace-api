@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import type { OrderRowDto } from "@/components/orders/types";
@@ -118,8 +119,23 @@ export function HorizontalTimeline({
   onSelectOrder,
 }: HorizontalTimelineProps) {
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "ready" | "busy">(
+    "all"
+  );
 
   const todayKey = useMemo(() => toDateKey(new Date(nowMs)), [nowMs]);
+
+  const busyNowUnitIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const order of orders) {
+      if (order.status.code === "rent") {
+        for (const item of order.items) {
+          ids.add(item.unitId);
+        }
+      }
+    }
+    return ids;
+  }, [orders]);
 
   const { days, viewStartMs, viewEndMs, totalMs } = useMemo(() => {
     const start = new Date(`${anchorDate}T00:00:00`);
@@ -161,10 +177,18 @@ export function HorizontalTimeline({
 
   const filteredUnits = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) {
-      return units;
-    }
     return units.filter((unit) => {
+      const isMaintenance = unit.operationalStatus !== "available";
+      const isRentedNow = busyNowUnitIds.has(unit.id);
+      if (statusFilter === "ready" && (isMaintenance || isRentedNow)) {
+        return false;
+      }
+      if (statusFilter === "busy" && !isRentedNow) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
       if (
         unit.unitCode.toLowerCase().includes(q) ||
         unit.unitModel.name.toLowerCase().includes(q) ||
@@ -179,7 +203,7 @@ export function HorizontalTimeline({
             order.bookingCode.toLowerCase().includes(q))
       );
     });
-  }, [units, orders, search]);
+  }, [units, orders, search, statusFilter, busyNowUnitIds]);
 
   function computeBarBounds(startVal: string | Date, endVal: string | Date) {
     const s = new Date(startVal).getTime();
@@ -237,6 +261,29 @@ export function HorizontalTimeline({
                 }
               >
                 {d}H
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-200/60 p-0.5 dark:border-zinc-800 dark:bg-[#121214]">
+            {(
+              [
+                { id: "all", label: "Semua" },
+                { id: "ready", label: "Ready" },
+                { id: "busy", label: "Disewa" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setStatusFilter(opt.id)}
+                className={
+                  statusFilter === opt.id
+                    ? "h-7 cursor-pointer rounded-md bg-white px-2.5 text-[11px] font-semibold text-zinc-900 shadow-xs transition-colors dark:bg-[#1c1c1e] dark:text-white"
+                    : "h-7 cursor-pointer rounded-md px-2.5 text-[11px] font-medium text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+                }
+              >
+                {opt.label}
               </button>
             ))}
           </div>
@@ -337,11 +384,40 @@ export function HorizontalTimeline({
                       className="flex min-h-[58px] transition-colors hover:bg-zinc-50/70 dark:hover:bg-zinc-900/30"
                     >
                       <div className="sticky left-0 z-20 flex w-[148px] shrink-0 flex-col justify-center border-r border-zinc-200/90 bg-white px-3 py-2 sm:w-[172px] dark:border-zinc-800/90 dark:bg-[#121214]">
-                        <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                          {unit.unitModel.name}
-                        </p>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              title={
+                                unit.operationalStatus !== "available"
+                                  ? "Servis / Nonaktif"
+                                  : busyNowUnitIds.has(unit.id)
+                                    ? "Sedang disewa"
+                                    : "Ready sekarang"
+                              }
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                unit.operationalStatus !== "available"
+                                  ? "bg-zinc-400"
+                                  : busyNowUnitIds.has(unit.id)
+                                    ? "bg-[#007aff] dark:bg-[#0a84ff]"
+                                    : "bg-emerald-500"
+                              }`}
+                            />
+                            <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                              {unit.unitModel.name}
+                            </p>
+                          </div>
+                          {unit.operationalStatus === "available" && (
+                            <Link
+                              href="/orders"
+                              title={`Buat order untuk ${unit.unitModel.name}`}
+                              className="shrink-0 rounded px-1 py-0.5 text-[10px] font-medium text-[#007aff] hover:bg-[#007aff]/10 dark:text-[#0a84ff] dark:hover:bg-[#0a84ff]/15"
+                            >
+                              +Sewa
+                            </Link>
+                          )}
+                        </div>
                         <p className="truncate font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
-                          {unit.unitCode} · {unit.branch.name}
+                          {unit.unitCode} · {unit.unitModel.storageSpec}
                         </p>
                       </div>
 
