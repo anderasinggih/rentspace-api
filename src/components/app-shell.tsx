@@ -1,5 +1,6 @@
 "use client";
 
+import { LiquiGlass } from "@liqui-design/glass";
 import {
   Bot,
   CalendarRange,
@@ -28,6 +29,8 @@ import {
   Popover,
   Separator,
 } from "react-aria-components";
+import { FloatingDock } from "@/components/nav/floating-dock";
+import { MobileMenuSheet } from "@/components/nav/mobile-menu-sheet";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import type { PermissionKey } from "@/lib/rbac";
 
@@ -137,6 +140,7 @@ export function AppShell({
   const router = useRouter();
   const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
   const [hideMobileNav, setHideMobileNav] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navTarget, setNavTarget] = useState<{
     fromPath: string;
     href: string;
@@ -180,6 +184,13 @@ export function AppShell({
     const base = item.href.startsWith("/settings") ? "/settings" : item.href;
     return pathname.startsWith(base);
   });
+
+  function handleNavigate(href: string) {
+    if (pathname !== href) {
+      setNavTarget({ fromPath: pathname, href });
+      router.push(href);
+    }
+  }
 
   async function handleToggleTheme() {
     const nextTheme = theme === "dark" ? "light" : "dark";
@@ -227,16 +238,42 @@ export function AppShell({
         </main>
       </div>
 
-      <div
-        className={
-          fullViewport && hideMobileNav
-            ? "rp-safe-bottom-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 hidden justify-center px-3 sm:px-4 md:flex print:hidden"
-            : "rp-safe-bottom-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 sm:px-4 print:hidden"
-        }
-      >
-        <nav
+      <FloatingDock
+        tabs={visiblePrimaryTabs}
+        pathname={pathname}
+        pendingHref={pendingHref}
+        isSecondaryActive={isSecondaryActive}
+        hidden={fullViewport && hideMobileNav}
+        onNavigate={handleNavigate}
+        onOpenMenu={() => setMobileMenuOpen(true)}
+      />
+
+      <MobileMenuSheet
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        adminName={adminName}
+        roleName={roleName}
+        pathname={pathname}
+        items={visibleSecondaryItems}
+        theme={theme}
+        onNavigate={handleNavigate}
+        onToggleTheme={() => void handleToggleTheme()}
+        onLogout={() => void handleLogout()}
+      />
+
+      <div className="rp-safe-bottom-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 hidden justify-center px-4 md:flex print:hidden">
+        <LiquiGlass
+          role="navigation"
           aria-label="Navigasi utama RentalPlus"
-          className="pointer-events-auto rp-chrome-glass flex w-full max-w-[400px] items-center gap-1 rounded-[32px] border border-zinc-200/90 p-1.5 shadow-lg dark:border-zinc-700/70 sm:w-auto sm:max-w-none sm:gap-1 sm:rounded-full sm:p-1.5"
+          radius={26}
+          corner="round"
+          blur={0.2}
+          frost={0.16}
+          refraction={48}
+          bezel={14}
+          elevated
+          className="pointer-events-auto select-none"
+          contentClassName="flex items-center gap-1 p-1.5"
         >
           {visiblePrimaryTabs.map((tab) => {
             const Icon = tab.icon;
@@ -253,16 +290,16 @@ export function AppShell({
                 }}
                 className={
                   active || isLoadingTab
-                    ? "flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[26px] bg-zinc-900 px-1 text-[10px] font-semibold leading-none text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950 sm:h-auto sm:min-w-16 sm:flex-none sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
-                    : "flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[26px] px-1 text-[10px] font-medium leading-none text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white sm:h-auto sm:min-w-16 sm:flex-none sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
+                    ? "flex min-w-16 items-center justify-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-2 text-xs font-semibold leading-none text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
+                    : "flex min-w-16 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium leading-none text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white"
                 }
               >
                 {isLoadingTab ? (
                   <IosSpinner size="sm" label={`Membuka ${tab.label}`} />
                 ) : (
-                  <Icon className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" />
+                  <Icon className="h-4 w-4 shrink-0" />
                 )}
-                <span className="max-w-full truncate">{tab.label}</span>
+                <span>{tab.label}</span>
               </Link>
             );
           })}
@@ -276,17 +313,17 @@ export function AppShell({
                   pendingHref &&
                     !visiblePrimaryTabs.some((tab) => tab.href === pendingHref)
                 )
-                  ? "flex h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[26px] bg-zinc-900 px-1 text-[10px] font-semibold leading-none text-white transition-colors focus:outline-none dark:bg-zinc-100 dark:text-zinc-950 sm:h-auto sm:min-w-16 sm:flex-none sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
-                  : "flex h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[26px] px-1 text-[10px] font-medium leading-none text-zinc-600 transition-colors data-[hovered]:bg-zinc-200/70 data-[hovered]:text-zinc-950 focus:outline-none dark:text-zinc-300 dark:data-[hovered]:bg-zinc-800/80 dark:data-[hovered]:text-white sm:h-auto sm:min-w-16 sm:flex-none sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 sm:text-xs"
+                  ? "flex min-w-16 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-2 text-xs font-semibold leading-none text-white transition-colors focus:outline-none dark:bg-zinc-100 dark:text-zinc-950"
+                  : "flex min-w-16 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium leading-none text-zinc-600 transition-colors data-[hovered]:bg-zinc-200/70 data-[hovered]:text-zinc-950 focus:outline-none dark:text-zinc-300 dark:data-[hovered]:bg-zinc-800/80 dark:data-[hovered]:text-white"
               }
             >
               {pendingHref &&
               !visiblePrimaryTabs.some((tab) => tab.href === pendingHref) ? (
                 <IosSpinner size="sm" label="Membuka menu" />
               ) : (
-                <LayoutGrid className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4" />
+                <LayoutGrid className="h-4 w-4 shrink-0" />
               )}
-              <span className="max-w-full truncate">Menu</span>
+              <span>Menu</span>
             </Button>
             <Popover
               placement="top end"
@@ -309,10 +346,7 @@ export function AppShell({
                   } else if (actionKey === "__logout__") {
                     void handleLogout();
                   } else {
-                    if (pathname !== actionKey) {
-                      setNavTarget({ fromPath: pathname, href: actionKey });
-                    }
-                    router.push(actionKey);
+                    handleNavigate(actionKey);
                   }
                 }}
                 className="outline-none"
@@ -364,7 +398,7 @@ export function AppShell({
               </Menu>
             </Popover>
           </MenuTrigger>
-        </nav>
+        </LiquiGlass>
       </div>
     </>
   );

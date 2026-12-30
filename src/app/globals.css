@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@liqui-design/glass/tokens.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -13,6 +14,7 @@
   --rp-chrome: rgba(255, 255, 255, 0.86);
   --rp-scroll-thumb: rgba(60, 60, 67, 0.22);
   --rp-scroll-thumb-hover: rgba(60, 60, 67, 0.38);
+  --lq-accent: #007aff;
 }
 
 .dark {
@@ -26,6 +28,10 @@
   --rp-chrome: rgba(28, 28, 30, 0.86);
   --rp-scroll-thumb: rgba(235, 235, 245, 0.18);
   --rp-scroll-thumb-hover: rgba(235, 235, 245, 0.34);
+  --lq-tint: rgba(24, 24, 28, 0.56);
+  --lq-tint-deep: rgba(14, 14, 18, 0.34);
+  --lq-highlight: rgba(255, 255, 255, 0.16);
+  --lq-accent: #0a84ff;
 }
 
 @theme inline {
@@ -284,4 +290,131 @@ html.rp-lock-viewport body {
 .rp-ios-spinner-blade:nth-child(12) {
   transform: rotate(330deg);
   animation-delay: 0s;
+}
+
+.rp-sr-switch {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0.001;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.rp-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.rp-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.rp-dock-bottom {
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 16px));
+}
+
+.rp-dock-scale-wrap {
+  transform: scale(1);
+  transition: transform 260ms cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.rp-dock-scale-wrap[data-scrubbing="true"] {
+  transform: scale(1.02);
+}
+
+.rp-dock-pill {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  border-radius: 9999px;
+  border-width: 1px;
+  border-style: solid;
+  pointer-events: none;
+  will-change: transform;
+  width: var(--rp-pill-w, 0px);
+  opacity: var(--rp-pill-op, 0);
+  transform: translate3d(var(--rp-pill-x, 0px), 0, 0)
+    scale(var(--rp-pill-sx, 1), var(--rp-pill-sy, 1));
+  background-color: color-mix(
+    in srgb,
+    var(--lq-highlight) var(--rp-pill-fill, 85%),
+    transparent
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--lq-rim-hi) var(--rp-pill-rim, 18%),
+    transparent
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--lq-rim-hi) 38%, transparent);
+}
+
+.rp-dock-pill[data-lifted="true"] {
+  box-shadow:
+    inset 0 1.5px 1px
+      color-mix(in srgb, var(--lq-rim-hi) var(--rp-pill-hi, 50%), transparent),
+    0 10px 24px -4px rgba(0, 0, 0, var(--rp-pill-lift, 0.18));
+}
+
+.rp-dock-pill[data-scrubbing="true"] {
+  backdrop-filter: saturate(190%) blur(2px);
+  -webkit-backdrop-filter: saturate(190%) blur(2px);
+}
+
+.rp-dock-btn {
+  color: var(--rp-text-muted);
+  transform: scale(1);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1.25, 0.36, 1),
+    color 160ms ease;
+}
+
+.rp-dock-btn[data-active="true"] {
+  color: var(--rp-accent);
+}
+
+.rp-dock-btn[data-bouncing="true"] {
+  transform: scale(1.06);
+}
+
+.rp-dock-btn[data-scrub-active="true"] {
+  transform: scale(1.1) translate3d(0, -1px, 0);
+}
+
+@keyframes rp-ios-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rp-ios-sheet-up {
+  from {
+    opacity: 0.6;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.rp-ios-backdrop-in {
+  animation: rp-ios-backdrop-in 180ms ease-out both;
+}
+
+.rp-ios-sheet-up {
+  animation: rp-ios-sheet-up 300ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-ios-backdrop-in,
+  .rp-ios-sheet-up {
+    animation: none;
+  }
 }

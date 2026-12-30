@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
+    "@liqui-design/glass": "^0.8.0",
     "drizzle-orm": "^0.45.4",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.88.0",

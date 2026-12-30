@@ -16,8 +16,13 @@ export async function GET(request: NextRequest) {
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
     const rawBranchId = searchParams.get("branchId");
+    const rawHeatmapYear = searchParams.get("heatmapYear");
     const branchId =
       rawBranchId && rawBranchId.trim().length > 0 ? Number(rawBranchId) : null;
+    const heatmapYear =
+      rawHeatmapYear && rawHeatmapYear.trim().length > 0
+        ? Number(rawHeatmapYear)
+        : null;
 
     if (branchId !== null && (!Number.isInteger(branchId) || branchId <= 0)) {
       return NextResponse.json(
@@ -32,6 +37,7 @@ export async function GET(request: NextRequest) {
       startDate,
       endDate,
       branchId: scoped.selectedBranchId,
+      heatmapYear,
       allowedBranchIds: scoped.allowedBranchIds,
     });
     return NextResponse.json(data);

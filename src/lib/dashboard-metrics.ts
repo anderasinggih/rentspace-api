@@ -3,7 +3,9 @@ export type DashboardTimeframe =
   | "30d"
   | "90d"
   | "mtd"
+  | "ytd"
   | "1y"
+  | "all"
   | "custom";
 
 export type DashboardGranularity = "day" | "week" | "month";
@@ -29,6 +31,9 @@ export interface DashboardChartPoint {
   expense: number;
   profit: number;
   cumulativeProfit: number;
+  cumulativeOrders: number;
+  prevCumulativeProfit: number;
+  prevCumulativeOrders: number;
   paymentCount: number;
   paidOrderCount: number;
   averagePayment: number;
@@ -74,7 +79,9 @@ const VALID_TIMEFRAMES = new Set<DashboardTimeframe>([
   "30d",
   "90d",
   "mtd",
+  "ytd",
   "1y",
+  "all",
   "custom",
 ]);
 
@@ -104,7 +111,7 @@ export function parseDashboardTimeframe(
   const normalized = raw.trim().toLowerCase() as DashboardTimeframe;
   if (!VALID_TIMEFRAMES.has(normalized)) {
     throw new Error(
-      "Timeframe dashboard tidak valid. Pilih 7d, 30d, 90d, mtd, 1y, atau custom."
+      "Timeframe dashboard tidak valid. Pilih 7d, 30d, 90d, mtd, ytd, 1y, all, atau custom."
     );
   }
   return normalized;
@@ -217,7 +224,8 @@ export function getTimeframeDaySpan(
   timeframe: DashboardTimeframe,
   now: Date,
   timeZone: string,
-  customRange?: { startDate?: string | null; endDate?: string | null }
+  customRange?: { startDate?: string | null; endDate?: string | null },
+  earliestRecordDate?: Date | null
 ): TimeframeDaySpan {
   const today = getDatePartsInTimeZone(now, timeZone);
   const todayIndex = toDayIndex(today.year, today.month, today.day);
@@ -341,6 +349,49 @@ export function getTimeframeDaySpan(
     );
   }
 
+  if (timeframe === "ytd") {
+    const currentStartDay = toDayIndex(today.year, 1, 1);
+    const elapsedDays = todayIndex - currentStartDay + 1;
+    const previousStartDay = toDayIndex(today.year - 1, 1, 1);
+    const previousEndDay = Math.min(
+      previousStartDay + elapsedDays - 1,
+      toDayIndex(today.year, 1, 1) - 1
+    );
+    const granularity: DashboardGranularity =
+      elapsedDays <= 62 ? "day" : elapsedDays <= 185 ? "week" : "month";
+    return finalize(
+      currentStartDay,
+      todayIndex,
+      previousStartDay,
+      previousEndDay,
+      granularity
+    );
+  }
+
+  if (timeframe === "all") {
+    const earliestParts = earliestRecordDate
+      ? getDatePartsInTimeZone(earliestRecordDate, timeZone)
+      : today;
+    const earliestIdx = toDayIndex(
+      earliestParts.year,
+      earliestParts.month,
+      earliestParts.day
+    );
+    const currentStartDay = Math.min(earliestIdx, todayIndex);
+    const totalDays = todayIndex - currentStartDay + 1;
+    const granularity: DashboardGranularity =
+      totalDays <= 62 ? "day" : totalDays <= 185 ? "week" : "month";
+    const previousEndDay = currentStartDay - 1;
+    const previousStartDay = previousEndDay - (totalDays - 1);
+    return finalize(
+      currentStartDay,
+      todayIndex,
+      previousStartDay,
+      previousEndDay,
+      granularity
+    );
+  }
+
   const startMonthTotal = today.year * 12 + (today.month - 1) - 11;
   const startYear = Math.floor(startMonthTotal / 12);
   const startMonth = (startMonthTotal % 12) + 1;
@@ -369,6 +420,7 @@ export function aggregateCashflowMetrics(input: {
   now: Date;
   branchId?: number | null;
   customRange?: { startDate?: string | null; endDate?: string | null };
+  earliestRecordDate?: Date | null;
 }): DashboardPeriodSummary {
   const {
     records,
@@ -378,12 +430,21 @@ export function aggregateCashflowMetrics(input: {
     now,
     branchId,
     customRange,
+    earliestRecordDate,
   } = input;
-  const span = getTimeframeDaySpan(timeframe, now, timeZone, customRange);
+  const span = getTimeframeDaySpan(
+    timeframe,
+    now,
+    timeZone,
+    customRange,
+    earliestRecordDate
+  );
 
   const buckets: DashboardChartPoint[] = [];
   const bucketOrderSets: Array<Set<number>> = [];
   const bucketPaymentIncomeSums: number[] = [];
+  const prevBucketProfits: number[] = [];
+  const prevBucketOrderSets: Array<Set<number>> = [];
   const bucketIndexByKey = new Map<string, number>();
 
   if (span.granularity === "month") {
@@ -398,6 +459,8 @@ export function aggregateCashflowMetrics(input: {
       bucketIndexByKey.set(key, buckets.length);
       bucketOrderSets.push(new Set<number>());
       bucketPaymentIncomeSums.push(0);
+      prevBucketProfits.push(0);
+      prevBucketOrderSets.push(new Set<number>());
       buckets.push({
         key,
         label: formatLongMonth(y, m),
@@ -406,6 +469,9 @@ export function aggregateCashflowMetrics(input: {
         expense: 0,
         profit: 0,
         cumulativeProfit: 0,
+        cumulativeOrders: 0,
+        prevCumulativeProfit: 0,
+        prevCumulativeOrders: 0,
         paymentCount: 0,
         paidOrderCount: 0,
         averagePayment: 0,
@@ -423,6 +489,8 @@ export function aggregateCashflowMetrics(input: {
       bucketIndexByKey.set(key, i);
       bucketOrderSets.push(new Set<number>());
       bucketPaymentIncomeSums.push(0);
+      prevBucketProfits.push(0);
+      prevBucketOrderSets.push(new Set<number>());
       buckets.push({
         key,
         label: `${formatShortDay(startParts.month, startParts.day)} - ${formatLongDay(endParts.year, endParts.month, endParts.day)}`,
@@ -431,6 +499,9 @@ export function aggregateCashflowMetrics(input: {
         expense: 0,
         profit: 0,
         cumulativeProfit: 0,
+        cumulativeOrders: 0,
+        prevCumulativeProfit: 0,
+        prevCumulativeOrders: 0,
         paymentCount: 0,
         paidOrderCount: 0,
         averagePayment: 0,
@@ -447,6 +518,8 @@ export function aggregateCashflowMetrics(input: {
       bucketIndexByKey.set(key, buckets.length);
       bucketOrderSets.push(new Set<number>());
       bucketPaymentIncomeSums.push(0);
+      prevBucketProfits.push(0);
+      prevBucketOrderSets.push(new Set<number>());
       buckets.push({
         key,
         label: formatLongDay(p.year, p.month, p.day),
@@ -455,12 +528,19 @@ export function aggregateCashflowMetrics(input: {
         expense: 0,
         profit: 0,
         cumulativeProfit: 0,
+        cumulativeOrders: 0,
+        prevCumulativeProfit: 0,
+        prevCumulativeOrders: 0,
         paymentCount: 0,
         paidOrderCount: 0,
         averagePayment: 0,
       });
     }
   }
+
+  const prevStartParts = fromDayIndex(span.previousStartDay);
+  const prevStartMonthTotal =
+    prevStartParts.year * 12 + (prevStartParts.month - 1);
 
   let currentIncome = 0;
   let currentExpense = 0;
@@ -496,13 +576,33 @@ export function aggregateCashflowMetrics(input: {
     const dayIdx = toDayIndex(p.year, p.month, p.day);
 
     if (dayIdx >= span.previousStartDay && dayIdx <= span.previousEndDay) {
+      let prevBucketIdx = -1;
+      if (span.granularity === "month") {
+        prevBucketIdx = p.year * 12 + (p.month - 1) - prevStartMonthTotal;
+      } else if (span.granularity === "week") {
+        prevBucketIdx = Math.floor((dayIdx - span.previousStartDay) / 7);
+      } else {
+        prevBucketIdx = dayIdx - span.previousStartDay;
+      }
+      const hasPrevSlot =
+        prevBucketIdx >= 0 && prevBucketIdx < buckets.length;
+
       if (record.direction === "income") {
         previousIncome += record.amount;
+        if (hasPrevSlot) {
+          prevBucketProfits[prevBucketIdx] += record.amount;
+        }
         if (record.paymentId !== null) {
           previousPaymentCount += 1;
+          if (hasPrevSlot && record.orderId !== null) {
+            prevBucketOrderSets[prevBucketIdx].add(record.orderId);
+          }
         }
       } else {
         previousExpense += record.amount;
+        if (hasPrevSlot) {
+          prevBucketProfits[prevBucketIdx] -= record.amount;
+        }
       }
       continue;
     }
@@ -573,10 +673,19 @@ export function aggregateCashflowMetrics(input: {
   }
 
   let runningProfit = 0;
+  let runningOrders = 0;
+  let runningPrevProfit = 0;
+  let runningPrevOrders = 0;
   for (let i = 0; i < buckets.length; i += 1) {
     const bucket = buckets[i];
     runningProfit += bucket.profit;
+    runningOrders += bucketOrderSets[i].size;
+    runningPrevProfit += prevBucketProfits[i] ?? 0;
+    runningPrevOrders += prevBucketOrderSets[i]?.size ?? 0;
     bucket.cumulativeProfit = runningProfit;
+    bucket.cumulativeOrders = runningOrders;
+    bucket.prevCumulativeProfit = runningPrevProfit;
+    bucket.prevCumulativeOrders = runningPrevOrders;
     bucket.paidOrderCount = bucketOrderSets[i].size;
     bucket.averagePayment =
       bucket.paymentCount > 0
