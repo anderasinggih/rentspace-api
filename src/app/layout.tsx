@@ -1,18 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import { MobileZoomGuard } from "@/components/mobile-zoom-guard";
 import { resolveInitialTheme } from "@/lib/theme";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "RentalPlus",
@@ -51,10 +40,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = await resolveInitialTheme();
 
   return (
-    <html
-      lang="id"
-      className={`${geistSans.variable} ${geistMono.variable} ${theme} antialiased`}
-    >
+    <html lang="id" className={`${theme} antialiased`}>
       <body className="min-h-dvh flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] transition-colors">
         <MobileZoomGuard />
         {children}

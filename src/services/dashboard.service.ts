@@ -120,6 +120,17 @@ export interface DashboardHeatmapWeek {
   cells: DashboardHeatmapCell[];
 }
 
+export interface DashboardLedgerEntryItem {
+  id: number;
+  dateLabel: string;
+  direction: "income" | "expense";
+  amount: number;
+  description: string;
+  categoryName: string;
+  branchName: string;
+  bookingCode: string | null;
+}
+
 export interface DashboardOverviewData {
   timeframe: DashboardTimeframe;
   startDate: string;
@@ -137,6 +148,7 @@ export interface DashboardOverviewData {
   activeRentals: DashboardActiveRentalItem[];
   topTenants: DashboardTopTenantItem[];
   todayRealizedTransactions: DashboardTodayTransactionItem[];
+  recentLedgerEntries: DashboardLedgerEntryItem[];
   breakdownOrders: DashboardBreakdownOrderItem[];
   purposeAnalytics: {
     totalTaggedOrders: number;
@@ -834,6 +846,36 @@ export async function getDashboardOverviewData(input?: {
 
   todayRealizedTransactions.sort((a, b) => b.id - a.id);
 
+  const recentLedgerEntries: DashboardLedgerEntryItem[] = ledgerRows
+    .filter((row) => {
+      if (!isAllowedBranch(row.branchId)) {
+        return false;
+      }
+      const effectiveAt = row.payment?.paidAt ?? row.transactionDate;
+      const dayIdx = toDayIndexFromKey(getLocalDateKey(effectiveAt, timeZone));
+      return dayIdx >= span.currentStartDay && dayIdx <= span.currentEndDay;
+    })
+    .map((row) => {
+      const effectiveAt = row.payment?.paidAt ?? row.transactionDate;
+      const matchedOrder = row.orderId ? orderById.get(row.orderId) : undefined;
+      return {
+        sortMs: effectiveAt.getTime(),
+        item: {
+          id: row.id,
+          dateLabel: getLocalDateTimeShort(effectiveAt, timeZone),
+          direction: row.direction,
+          amount: row.amount,
+          description: row.description,
+          categoryName: row.financialCategory.name,
+          branchName: row.branch.name,
+          bookingCode: matchedOrder?.bookingCode ?? null,
+        },
+      };
+    })
+    .sort((a, b) => b.sortMs - a.sortMs)
+    .slice(0, 15)
+    .map((entry) => entry.item);
+
   const scopedConversations = allowedSet
     ? conversationRows.filter(
         (row) => row.branchId === null || allowedSet.has(row.branchId)
@@ -922,6 +964,7 @@ export async function getDashboardOverviewData(input?: {
     activeRentals,
     topTenants,
     todayRealizedTransactions,
+    recentLedgerEntries,
     breakdownOrders,
     purposeAnalytics,
     branches: scopedBranchRows

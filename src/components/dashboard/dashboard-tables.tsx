@@ -8,160 +8,162 @@ import { getCustomerProfileHref, getOrderInvoiceHref } from "@/lib/route-slugs";
 import type {
   DashboardActiveRentalItem,
   DashboardBreakdownOrderItem,
-  DashboardTodayTransactionItem,
+  DashboardLedgerEntryItem,
   DashboardTopModelItem,
   DashboardTopTenantItem,
 } from "@/services/dashboard.service";
 
-const STATUS_BADGE_MAP: Record<string, string> = {
-  completed: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  done: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  rent: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  paid: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  pending: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  cancel: "bg-red-500/10 text-red-600 dark:text-red-400",
+const STATUS_TEXT_MAP: Record<string, string> = {
+  completed: "text-emerald-600 dark:text-emerald-400",
+  done: "text-emerald-600 dark:text-emerald-400",
+  rent: "text-[#007aff] dark:text-[#0a84ff]",
+  paid: "text-sky-600 dark:text-sky-400",
+  pending: "text-amber-600 dark:text-amber-400",
+  cancel: "text-red-600 dark:text-red-400",
 };
 
-function getStatusBadgeClass(code: string): string {
+function getStatusTextClass(code: string): string {
+  return STATUS_TEXT_MAP[code] ?? "text-zinc-500 dark:text-zinc-400";
+}
+
+export function LedgerFeedList({
+  items,
+  showBranch,
+}: {
+  items: DashboardLedgerEntryItem[];
+  showBranch: boolean;
+}) {
+  if (items.length === 0) {
+    return (
+      <p className="py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+        Belum ada catatan keuangan pada periode ini.
+      </p>
+    );
+  }
+
   return (
-    STATUS_BADGE_MAP[code] ??
-    "bg-zinc-200/80 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+    <div className="divide-y divide-zinc-200/80 max-h-[260px] overflow-y-auto dark:divide-zinc-800/80">
+      {items.map((entry) => {
+        const isIncome = entry.direction === "income";
+        return (
+          <div
+            key={entry.id}
+            className="flex items-center justify-between gap-3 py-2.5 text-xs"
+          >
+            <div className="min-w-0 flex-1">
+              {entry.bookingCode ? (
+                <Link
+                  href={getOrderInvoiceHref(entry.bookingCode)}
+                  className="block truncate font-medium text-zinc-900 hover:text-[#007aff] dark:text-zinc-100 dark:hover:text-[#0a84ff]"
+                >
+                  {entry.description}
+                </Link>
+              ) : (
+                <p className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                  {entry.description}
+                </p>
+              )}
+              <p className="mt-0.5 truncate text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                {entry.dateLabel}
+                {showBranch ? ` · ${entry.branchName}` : ""}
+              </p>
+            </div>
+
+            <span
+              className={
+                isIncome
+                  ? "shrink-0 font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"
+                  : "shrink-0 font-semibold tabular-nums text-red-600 dark:text-red-400"
+              }
+            >
+              {isIncome ? "+" : "-"}
+              {formatRupiah(entry.amount)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function LiveActivityList({
+  items,
+}: {
+  items: DashboardActiveRentalItem[];
+}) {
+  if (items.length === 0) {
+    return (
+      <p className="py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+        Tidak ada unit yang sedang disewa saat ini.
+      </p>
+    );
+  }
+
+  return (
+    <div className="divide-y divide-zinc-200/80 max-h-[260px] overflow-y-auto dark:divide-zinc-800/80">
+      {items.map((rental) => (
+        <Link
+          key={rental.id}
+          href={getOrderInvoiceHref(rental.bookingCode)}
+          className="flex items-center justify-between gap-3 py-2.5 text-xs transition-opacity hover:opacity-80"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+              {rental.customerName}
+            </p>
+            <p className="mt-0.5 truncate text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+              {rental.unitLabels.join(", ")} · s/d {rental.endAtLabel}
+            </p>
+          </div>
+          <span
+            className={
+              rental.isOverdue
+                ? "shrink-0 text-xs font-semibold text-red-600 dark:text-red-400"
+                : "shrink-0 text-xs font-semibold text-emerald-600 dark:text-emerald-400"
+            }
+          >
+            {rental.isOverdue ? "Telat" : "Disewa"}
+          </span>
+        </Link>
+      ))}
+    </div>
   );
 }
 
 export function TopUnitsTable({ items }: { items: DashboardTopModelItem[] }) {
   return (
-    <div className="flex h-auto flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white md:h-[260px] dark:border-zinc-800/90 dark:bg-[#121214]">
-      <div className="flex items-center justify-between border-b border-zinc-200/80 px-4 py-3 dark:border-zinc-800/80">
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-          Top Performing Units
+          Unit Terlaris
         </h3>
         <Link
           href="/units"
-          className="text-[11px] font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
+          className="text-xs font-medium text-[#007aff] dark:text-[#0a84ff]"
         >
-          Kelola Unit
+          Kelola
         </Link>
       </div>
-      <div className="flex-1 overflow-y-auto">
+      <div className="overflow-x-auto border-t border-zinc-200/80 dark:border-zinc-800/80">
         <table className="w-full text-left text-xs">
-          <thead className="sticky top-0 z-10 border-b border-zinc-200/80 bg-white text-[11px] font-medium text-zinc-500 dark:border-zinc-800/80 dark:bg-[#121214] dark:text-zinc-400">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Unit</th>
-              <th className="px-4 py-2.5 text-center font-medium">Disewa</th>
-              <th className="px-4 py-2.5 text-right font-medium">
-                Net Revenue
-              </th>
-            </tr>
-          </thead>
           <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
             {items.length === 0 ? (
               <tr>
-                <td
-                  colSpan={3}
-                  className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400"
-                >
-                  Belum ada pendapatan unit pada periode ini.
+                <td className="py-6 text-center text-zinc-500 dark:text-zinc-400">
+                  Belum ada data.
                 </td>
               </tr>
             ) : (
               items.map((item) => (
-                <tr
-                  key={item.modelId}
-                  className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
-                >
-                  <td className="px-4 py-2.5 font-medium text-zinc-900 dark:text-zinc-100">
+                <tr key={item.modelId}>
+                  <td className="py-2.5 pr-3 font-medium text-zinc-900 dark:text-zinc-100">
                     {item.modelName}
                   </td>
-                  <td className="px-4 py-2.5 text-center tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <td className="px-3 py-2.5 text-center tabular-nums text-zinc-500 dark:text-zinc-400">
                     {item.paidOrders}x
                   </td>
-                  <td className="px-4 py-2.5 text-right font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
+                  <td className="py-2.5 pl-3 text-right font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                     {formatRupiah(item.revenueAmount)}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-export function LiveActivityTable({
-  items,
-}: {
-  items: DashboardActiveRentalItem[];
-}) {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800/90 dark:bg-[#121214]">
-      <div className="flex items-center justify-between border-b border-zinc-200/80 px-4 py-3 dark:border-zinc-800/80">
-        <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-          Live Activity Monitor
-        </h3>
-        <span className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-          {items.length} aktif
-        </span>
-      </div>
-      <div className="overflow-x-auto md:max-h-[300px]">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead className="sticky top-0 z-10 border-b border-zinc-200/80 bg-white text-[11px] font-medium text-zinc-500 dark:border-zinc-800/80 dark:bg-[#121214] dark:text-zinc-400">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Unit</th>
-              <th className="px-4 py-2.5 font-medium">Penyewa</th>
-              <th className="px-4 py-2.5 text-right font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-            {items.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={3}
-                  className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400"
-                >
-                  Tidak ada unit yang sedang disewa saat ini.
-                </td>
-              </tr>
-            ) : (
-              items.map((rental) => (
-                <tr
-                  key={rental.id}
-                  className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
-                >
-                  <td className="px-4 py-2.5">
-                    <div className="flex flex-wrap gap-1">
-                      {rental.unitLabels.map((label, idx) => (
-                        <span
-                          key={`${rental.id}-${idx}`}
-                          className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
-                        >
-                          {label}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <Link
-                      href={getOrderInvoiceHref(rental.bookingCode)}
-                      className="font-medium text-zinc-900 hover:text-[#007aff] dark:text-zinc-100 dark:hover:text-[#0a84ff]"
-                    >
-                      {rental.customerFirstName}
-                    </Link>
-                    <p className="mt-0.5 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
-                      s/d {rental.endAtLabel}
-                    </p>
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <span
-                      className={
-                        rental.isOverdue
-                          ? "inline-block rounded-full bg-red-500/12 px-2 py-0.5 text-[10px] font-medium text-red-500"
-                          : "inline-block rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
-                      }
-                    >
-                      {rental.isOverdue ? "Telat" : "Disewa"}
-                    </span>
                   </td>
                 </tr>
               ))
@@ -175,128 +177,46 @@ export function LiveActivityTable({
 
 export function TopTenantsTable({ items }: { items: DashboardTopTenantItem[] }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800/90 dark:bg-[#121214]">
-      <div className="flex items-center justify-between border-b border-zinc-200/80 px-4 py-3 dark:border-zinc-800/80">
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-          Top Active Tenants
+          Penyewa Teratas
         </h3>
         <Link
           href="/customers"
-          className="text-[11px] font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
+          className="text-xs font-medium text-[#007aff] dark:text-[#0a84ff]"
         >
-          Semua Penyewa
+          Semua
         </Link>
       </div>
-      <div className="overflow-y-auto md:max-h-[300px]">
+      <div className="overflow-x-auto border-t border-zinc-200/80 dark:border-zinc-800/80">
         <table className="w-full text-left text-xs">
-          <thead className="sticky top-0 z-10 border-b border-zinc-200/80 bg-white text-[11px] font-medium text-zinc-500 dark:border-zinc-800/80 dark:bg-[#121214] dark:text-zinc-400">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Penyewa</th>
-              <th className="px-4 py-2.5 text-center font-medium">Freq</th>
-              <th className="px-4 py-2.5 text-right font-medium">Spent</th>
-            </tr>
-          </thead>
           <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
             {items.length === 0 ? (
               <tr>
-                <td
-                  colSpan={3}
-                  className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400"
-                >
-                  Belum ada transaksi penyewa pada periode ini.
+                <td className="py-6 text-center text-zinc-500 dark:text-zinc-400">
+                  Belum ada data.
                 </td>
               </tr>
             ) : (
               items.map((tenant) => (
-                <tr
-                  key={tenant.customerId}
-                  className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
-                >
-                  <td className="px-4 py-2.5">
+                <tr key={tenant.customerId}>
+                  <td className="py-2.5 pr-3">
                     <Link
                       href={getCustomerProfileHref(tenant.phone)}
                       className="font-medium text-zinc-900 hover:text-[#007aff] dark:text-zinc-100 dark:hover:text-[#0a84ff]"
                     >
                       {tenant.name}
                     </Link>
-                    <p className="mt-0.5 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                    <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                       {tenant.phone}
                     </p>
                   </td>
-                  <td className="px-4 py-2.5 text-center tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <td className="px-3 py-2.5 text-center tabular-nums text-zinc-500 dark:text-zinc-400">
                     {tenant.orderCount}x
                   </td>
-                  <td className="px-4 py-2.5 text-right font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
+                  <td className="py-2.5 pl-3 text-right font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
                     {formatRupiah(tenant.totalSpent)}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-export function TodayRealizedTable({
-  items,
-  todayRevenueAmount,
-}: {
-  items: DashboardTodayTransactionItem[];
-  todayRevenueAmount: number;
-}) {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800/90 dark:bg-[#121214]">
-      <div className="flex items-center justify-between border-b border-zinc-200/80 px-4 py-3 dark:border-zinc-800/80">
-        <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-          Realized Today Transactions
-        </h3>
-        <span className="text-[11px] font-medium tabular-nums text-emerald-500">
-          {formatRupiah(todayRevenueAmount)}
-        </span>
-      </div>
-      <div className="overflow-x-auto md:max-h-[300px]">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead className="sticky top-0 z-10 border-b border-zinc-200/80 bg-white text-[11px] font-medium text-zinc-500 dark:border-zinc-800/80 dark:bg-[#121214] dark:text-zinc-400">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Waktu</th>
-              <th className="px-4 py-2.5 font-medium">Penyewa</th>
-              <th className="px-4 py-2.5 text-right font-medium">Nominal</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-            {items.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={3}
-                  className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400"
-                >
-                  Belum ada pembayaran masuk hari ini.
-                </td>
-              </tr>
-            ) : (
-              items.map((tx) => (
-                <tr
-                  key={tx.id}
-                  className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
-                >
-                  <td className="px-4 py-2.5 tabular-nums text-zinc-500 dark:text-zinc-400">
-                    {tx.timeLabel}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <Link
-                      href={getOrderInvoiceHref(tx.bookingCode)}
-                      className="block max-w-[140px] truncate font-medium text-zinc-900 hover:text-[#007aff] dark:text-zinc-100 dark:hover:text-[#0a84ff]"
-                    >
-                      {tx.customerFirstName}
-                    </Link>
-                    <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                      {tx.methodName}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
-                    {formatRupiah(tx.amount)}
                   </td>
                 </tr>
               ))
@@ -310,11 +230,9 @@ export function TodayRealizedTable({
 
 export function BreakdownTransactionsCard({
   items,
-  dateRangeLabel,
   exportUrl,
 }: {
   items: DashboardBreakdownOrderItem[];
-  dateRangeLabel: string;
   exportUrl: string;
 }) {
   const [search, setSearch] = useState("");
@@ -347,144 +265,102 @@ export function BreakdownTransactionsCard({
     [filtered]
   );
 
-  const firstItem = filtered.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const lastItem = Math.min(safePage * pageSize, filtered.length);
-
   return (
-    <div
-      id="net-income-breakdown"
-      className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800/90 dark:bg-[#121214]"
-    >
-      <div className="flex flex-col justify-between gap-3 border-b border-zinc-200/80 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5 dark:border-zinc-800/80">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-              Breakdown Transaksi Net Income
-            </h3>
-            <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
-              {dateRangeLabel}
-            </span>
-          </div>
-          <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-            {filtered.length} transaksi terealisasi pada filter periode ini.
-          </p>
+    <div id="net-income-breakdown" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="relative flex-1 sm:max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Cari penyewa atau kode..."
+            className="h-9 w-full rounded-xl bg-zinc-200/70 pl-8 pr-3 text-xs text-zinc-900 outline-none placeholder:text-zinc-500 focus:ring-2 focus:ring-[#007aff] dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:ring-[#0a84ff]"
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:flex-none">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Cari pelanggan, booking..."
-              className="h-8 w-full rounded-lg border border-zinc-200 bg-[#f5f5f7] pl-8 pr-3 text-xs text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-[#007aff] sm:w-52 dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:focus:border-[#0a84ff]"
-            />
-          </div>
-
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+            Total {formatRupiah(filteredGrossTotal)}
+          </span>
           <a
             href={exportUrl}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#007aff] px-3 text-xs font-medium text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
           >
-            <Download className="h-3 w-3" />
+            <Download className="h-3.5 w-3.5" />
             <span>Export CSV</span>
           </a>
-
-          <div className="hidden shrink-0 flex-col pl-1 text-right sm:flex">
-            <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
-              Total Gross
-            </span>
-            <span className="text-xs font-semibold tabular-nums text-emerald-500">
-              {formatRupiah(filteredGrossTotal)}
-            </span>
-          </div>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto border-t border-zinc-200/80 dark:border-zinc-800/80">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-zinc-200/80 bg-zinc-50/70 text-[11px] font-medium text-zinc-500 dark:border-zinc-800/80 dark:bg-zinc-900/40 dark:text-zinc-400">
+          <thead className="border-b border-zinc-200/80 text-[11px] font-medium text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-400">
             <tr>
-              <th className="px-4 py-2.5 font-medium">Booking & Waktu Bayar</th>
-              <th className="px-4 py-2.5 font-medium">Pelanggan</th>
-              <th className="px-4 py-2.5 font-medium">Unit Sewa</th>
-              <th className="px-4 py-2.5 text-center font-medium">Metode</th>
-              <th className="px-4 py-2.5 text-center font-medium">Status</th>
-              <th className="px-4 py-2.5 text-right font-medium">
-                Grand Total
-              </th>
-              <th className="px-4 py-2.5 text-center font-medium">Aksi</th>
+              <th className="py-2.5 pr-3 font-medium">Kode & Waktu</th>
+              <th className="px-3 py-2.5 font-medium">Penyewa</th>
+              <th className="px-3 py-2.5 font-medium">Unit</th>
+              <th className="px-3 py-2.5 font-medium">Status</th>
+              <th className="px-3 py-2.5 text-right font-medium">Nominal</th>
+              <th className="py-2.5 pl-3 text-right font-medium">Invoice</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
             {pageRows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7}
-                  className="px-6 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400"
+                  colSpan={6}
+                  className="py-8 text-center text-xs text-zinc-500 dark:text-zinc-400"
                 >
-                  Tidak ada transaksi pada filter periode ini.
+                  Tidak ada transaksi pada periode ini.
                 </td>
               </tr>
             ) : (
               pageRows.map((row) => (
-                <tr
-                  key={row.id}
-                  className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
-                >
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <div className="font-mono text-[11px] font-semibold text-zinc-900 dark:text-zinc-100">
-                      #{row.bookingCode}
-                    </div>
-                    <div className="mt-0.5 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                <tr key={row.id}>
+                  <td className="whitespace-nowrap py-3 pr-3">
+                    <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                      {row.bookingCode}
+                    </p>
+                    <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                       {row.paidAtLabel}
-                    </div>
+                    </p>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-zinc-900 dark:text-zinc-100">
+                  <td className="px-3 py-3">
+                    <p className="font-medium text-zinc-900 dark:text-zinc-100">
                       {row.customerName}
-                    </div>
-                    <div className="mt-0.5 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                    </p>
+                    <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                       {row.customerPhone}
-                    </div>
+                    </p>
                   </td>
-                  <td className="px-4 py-3">
-                    <div
-                      title={row.unitSummary}
-                      className="max-w-[200px] truncate font-medium text-zinc-900 dark:text-zinc-100"
-                    >
+                  <td className="px-3 py-3">
+                    <p className="max-w-[200px] truncate text-zinc-800 dark:text-zinc-200">
                       {row.unitSummary}
-                    </div>
-                    <div className="mt-0.5 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
-                      {row.scheduleLabel}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <span className="inline-block rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium uppercase text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                       {row.methodName}
-                    </span>
+                    </p>
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="px-3 py-3">
                     <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${getStatusBadgeClass(row.statusCode)}`}
+                      className={`font-semibold ${getStatusTextClass(row.statusCode)}`}
                     >
                       {row.statusLabel}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right">
-                    <div className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
-                      {formatRupiah(row.totalAmount)}
-                    </div>
+                  <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                    {formatRupiah(row.totalAmount)}
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="py-3 pl-3 text-right">
                     <Link
                       href={getOrderInvoiceHref(row.bookingCode)}
-                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      className="inline-flex h-7 items-center gap-1 rounded-lg bg-zinc-200/80 px-2.5 text-[11px] font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                     >
-                      <span>Detail</span>
+                      <span>Buka</span>
                       <ChevronRight className="h-3 w-3" />
                     </Link>
                   </td>
@@ -495,55 +371,31 @@ export function BreakdownTransactionsCard({
         </table>
       </div>
 
-      {filtered.length > 0 && (
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-zinc-200/80 bg-zinc-50/50 px-4 py-3 text-xs sm:flex-row sm:px-5 dark:border-zinc-800/80 dark:bg-zinc-900/30">
-          <div className="text-zinc-500 dark:text-zinc-400">
-            Menampilkan{" "}
-            <span className="font-medium text-zinc-900 dark:text-zinc-100">
-              {firstItem}
-            </span>
-            –
-            <span className="font-medium text-zinc-900 dark:text-zinc-100">
-              {lastItem}
-            </span>{" "}
-            dari{" "}
-            <span className="font-medium text-zinc-900 dark:text-zinc-100">
-              {filtered.length}
-            </span>{" "}
-            transaksi
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between pt-1 text-xs">
+          <span className="tabular-nums text-zinc-500 dark:text-zinc-400">
+            Halaman {safePage} / {totalPages}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              aria-label="Halaman sebelumnya"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-zinc-200/80 text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-800 dark:text-zinc-100"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Halaman berikutnya"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-zinc-200/80 text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-800 dark:text-zinc-100"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
           </div>
-
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                aria-label="Halaman sebelumnya"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-800 transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-800 dark:bg-black dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </button>
-              <div className="flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs tabular-nums dark:border-zinc-800 dark:bg-black">
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {safePage}
-                </span>
-                <span className="text-zinc-400">/</span>
-                <span className="text-zinc-500 dark:text-zinc-400">
-                  {totalPages}
-                </span>
-              </div>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                aria-label="Halaman berikutnya"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-800 transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-800 dark:bg-black dark:text-zinc-200 dark:hover:bg-zinc-800"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
         </div>
       )}
     </div>

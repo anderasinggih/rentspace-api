@@ -1,25 +1,25 @@
 "use client";
 
 import {
-  AlertTriangle,
   CalendarRange,
   ChevronDown,
   ChevronUp,
   Download,
   MessageCircle,
   Plus,
-  Smartphone,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import type { DashboardTimeframe } from "@/lib/dashboard-metrics";
+import { formatRupiah } from "@/lib/format";
 import type { DashboardOverviewData } from "@/services/dashboard.service";
 import { ActivityHeatmap } from "./activity-heatmap";
 import {
   BreakdownTransactionsCard,
-  LiveActivityTable,
-  TodayRealizedTable,
+  LedgerFeedList,
+  LiveActivityList,
   TopTenantsTable,
   TopUnitsTable,
 } from "./dashboard-tables";
@@ -56,21 +56,6 @@ const MONTHS_ID = [
   "November",
   "Desember",
 ];
-
-function formatCompactRpNumber(amount: number): string {
-  const abs = Math.abs(amount);
-  const sign = amount < 0 ? "-" : "";
-  if (abs >= 1_000_000_000) {
-    return `${sign}${(abs / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  }
-  if (abs >= 1_000_000) {
-    return `${sign}${(abs / 1_000_000).toFixed(1).replace(/\.0$/, "")}jt`;
-  }
-  if (abs >= 1_000) {
-    return `${sign}${(abs / 1_000).toFixed(1).replace(/\.0$/, "")}rb`;
-  }
-  return `${sign}${abs.toLocaleString("id-ID")}`;
-}
 
 function formatDateRangeLabel(
   timeframe: DashboardTimeframe,
@@ -127,9 +112,9 @@ function buildFinanceExportUrl(params: {
 export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
   const [data, setData] = useState<DashboardOverviewData>(initialData);
   const [chartTab, setChartTab] = useState<"net" | "orders">("net");
-  const [liveTab, setLiveTab] = useState<"active" | "today">("active");
-  const [showDetails, setShowDetails] = useState(false);
-  const [detailTab, setDetailTab] = useState<
+  const [sideTab, setSideTab] = useState<"ledger" | "active">("ledger");
+  const [showReports, setShowReports] = useState(false);
+  const [reportTab, setReportTab] = useState<
     "breakdown" | "rankings" | "insights"
   >("breakdown");
   const [customOpen, setCustomOpen] = useState(
@@ -184,7 +169,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
         error?: string;
       };
       if (!response.ok) {
-        setErrorText(payload.error ?? "Gagal memuat analitik dashboard.");
+        setErrorText(payload.error ?? "Gagal memuat dashboard.");
         return;
       }
       setData(payload);
@@ -216,6 +201,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
   }
 
   const { period, operations } = data;
+  const isProfitNegative = period.profit < 0;
   const chartCategories = period.series.map((pt) => pt.label);
   const netSeries = period.series.map((pt) => pt.cumulativeProfit);
   const prevNetSeries = period.series.map((pt) => pt.prevCumulativeProfit);
@@ -244,56 +230,16 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
     branchId: data.branchId,
   });
 
-  const hasAlerts =
-    operations.overdueOrders > 0 ||
-    operations.pendingOrders > 0 ||
-    operations.pickupsToday > 0 ||
-    operations.returnsToday > 0 ||
-    operations.unreadWaMessages > 0;
+  const activeBranchName =
+    data.branches.find((b) => b.id === data.branchId)?.name ?? "Semua Cabang";
 
   return (
-    <div className="space-y-4 pb-4">
+    <div className="space-y-6 pb-6">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="rp-no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto">
-          <Link
-            href="/orders"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-[#007aff] px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Buat Order</span>
-          </Link>
-          <Link
-            href="/monitoring"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#121214] dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            <CalendarRange className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-            <span>Kalender</span>
-          </Link>
-          <Link
-            href="/chat"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#121214] dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            <MessageCircle className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-            <span>Chat WA</span>
-            {operations.unreadWaMessages > 0 && (
-              <span className="rounded-full bg-[#007aff] px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-white dark:bg-[#0a84ff]">
-                {operations.unreadWaMessages}
-              </span>
-            )}
-          </Link>
-          <Link
-            href="/units"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-[#121214] dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            <Smartphone className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-            <span>Stok Unit</span>
-          </Link>
-        </div>
-
         <div className="flex flex-wrap items-center gap-2">
           {data.branches.length > 1 && (
             <select
-              aria-label="Filter cabang dashboard"
+              aria-label="Filter cabang"
               value={data.branchId ?? ""}
               onChange={(e) => {
                 const nextBranch = e.target.value
@@ -306,7 +252,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
                   endDate: customEnd,
                 });
               }}
-              className="h-8 cursor-pointer rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 outline-none dark:border-zinc-800 dark:bg-[#121214] dark:text-zinc-200"
+              className="h-9 cursor-pointer rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
             >
               <option value="">Semua Cabang</option>
               {data.branches.map((branch) => (
@@ -318,7 +264,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
           )}
 
           <select
-            aria-label="Rentang waktu dashboard"
+            aria-label="Periode waktu"
             value={
               data.timeframe === "1y"
                 ? "ytd"
@@ -338,7 +284,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
                 branchId: data.branchId,
               });
             }}
-            className="h-8 cursor-pointer rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 outline-none dark:border-zinc-800 dark:bg-[#121214] dark:text-zinc-200"
+            className="h-9 cursor-pointer rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
           >
             {PRESET_OPTIONS.map((preset) => (
               <option key={preset.id} value={preset.id}>
@@ -348,41 +294,77 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
             <option value="custom">Pilih Tanggal...</option>
           </select>
 
-          {loading && <IosSpinner size="sm" label="Memuat dashboard" />}
+          {loading && <IosSpinner size="sm" label="Memuat" />}
+        </div>
+
+        <div className="rp-no-scrollbar flex max-w-full items-center gap-2 overflow-x-auto">
+          <Link
+            href="/orders"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Order Baru</span>
+          </Link>
+          <Link
+            href="/monitoring"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+          >
+            <CalendarRange className="h-3.5 w-3.5" />
+            <span>Jadwal</span>
+          </Link>
+          <Link
+            href="/finance"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+          >
+            <Wallet className="h-3.5 w-3.5" />
+            <span>Catat Kas</span>
+          </Link>
+          <Link
+            href="/chat"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span>
+              Chat WA
+              {operations.unreadWaMessages > 0
+                ? ` (${operations.unreadWaMessages})`
+                : ""}
+            </span>
+          </Link>
         </div>
       </div>
 
       {customOpen && (
         <form
           onSubmit={handleApplyCustomRange}
-          className="grid grid-cols-1 gap-3 rounded-2xl border border-zinc-200/90 bg-white p-3.5 sm:grid-cols-3 sm:items-end dark:border-zinc-800/90 dark:bg-[#121214]"
+          className="grid grid-cols-1 gap-3 border-b border-zinc-200 pb-4 sm:grid-cols-3 sm:items-end dark:border-zinc-800"
         >
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Dari Tanggal
+              Dari
             </label>
             <input
               type="date"
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="h-9 rounded-lg border border-zinc-200 bg-[#f5f5f7] px-2.5 text-xs text-zinc-900 outline-none focus:border-[#007aff] dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:focus:border-[#0a84ff]"
+              className="h-9 rounded-xl bg-zinc-200/70 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
             />
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Sampai Tanggal
+              Sampai
             </label>
             <input
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="h-9 rounded-lg border border-zinc-200 bg-[#f5f5f7] px-2.5 text-xs text-zinc-900 outline-none focus:border-[#007aff] dark:border-zinc-800 dark:bg-black dark:text-zinc-100 dark:focus:border-[#0a84ff]"
+              className="h-9 rounded-xl bg-zinc-200/70 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="h-9 cursor-pointer rounded-lg bg-[#007aff] px-4 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:bg-[#0a84ff]"
+            className="h-9 cursor-pointer rounded-xl bg-[#007aff] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:bg-[#0a84ff]"
           >
             Terapkan
           </button>
@@ -390,177 +372,126 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
       )}
 
       {errorText && (
-        <div className="rounded-xl border border-red-300/70 bg-red-50 px-3.5 py-2.5 text-xs text-red-600 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-400">
+        <p className="rounded-xl bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-600 dark:text-red-400">
           {errorText}
-        </div>
+        </p>
       )}
 
-      {hasAlerts && (
-        <div className="rp-no-scrollbar flex items-center gap-2 overflow-x-auto rounded-2xl border border-zinc-200/90 bg-white px-3.5 py-2.5 text-xs dark:border-zinc-800/90 dark:bg-[#121214]">
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-            Perlu Dicek:
-          </span>
-
-          {operations.overdueOrders > 0 && (
-            <Link
-              href="/monitoring"
-              className="shrink-0 rounded-full bg-red-500/12 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-red-600 transition-opacity hover:opacity-80 dark:text-red-400"
-            >
-              {operations.overdueOrders} Telat Kembali
-            </Link>
-          )}
-          {operations.pendingOrders > 0 && (
-            <Link
-              href="/orders"
-              className="shrink-0 rounded-full bg-amber-500/12 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-amber-700 transition-opacity hover:opacity-80 dark:text-amber-400"
-            >
-              {operations.pendingOrders} Menunggu Bayar
-            </Link>
-          )}
-          {operations.pickupsToday > 0 && (
-            <Link
-              href="/monitoring"
-              className="shrink-0 rounded-full bg-[#007aff]/12 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#007aff] transition-opacity hover:opacity-80 dark:bg-[#0a84ff]/15 dark:text-[#0a84ff]"
-            >
-              {operations.pickupsToday} Ambil Hari Ini
-            </Link>
-          )}
-          {operations.returnsToday > 0 && (
-            <Link
-              href="/monitoring"
-              className="shrink-0 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-emerald-700 transition-opacity hover:opacity-80 dark:text-emerald-400"
-            >
-              {operations.returnsToday} Kembali Hari Ini
-            </Link>
-          )}
-          {operations.unreadWaMessages > 0 && (
-            <Link
-              href="/chat"
-              className="shrink-0 rounded-full bg-zinc-200/80 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-zinc-800 transition-opacity hover:opacity-80 dark:bg-zinc-800 dark:text-zinc-200"
-            >
-              {operations.unreadWaMessages} Pesan WA Baru
-            </Link>
-          )}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800/90 dark:bg-[#121214]">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Pemasukan Bersih
+      <section className="space-y-5 border-b border-zinc-200/90 pb-6 dark:border-zinc-800/90">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              Laba Bersih · {activeBranchName} · {dateRangeLabel}
             </p>
-            {period.profitDeltaPercent !== null && (
-              <span
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-3">
+              <p
                 className={
-                  period.profitDeltaPercent >= 0
-                    ? "text-[10px] font-semibold tabular-nums text-emerald-500"
-                    : "text-[10px] font-semibold tabular-nums text-red-500"
+                  isProfitNegative
+                    ? "text-4xl font-bold tracking-tight tabular-nums text-red-600 sm:text-5xl dark:text-red-400"
+                    : "text-4xl font-bold tracking-tight tabular-nums text-emerald-600 sm:text-5xl dark:text-emerald-400"
                 }
               >
-                {period.profitDeltaPercent >= 0 ? "▲" : "▼"}
-                {Math.abs(period.profitDeltaPercent)}%
-              </span>
-            )}
+                {formatRupiah(period.profit)}
+              </p>
+              {period.profitDeltaPercent !== null && (
+                <span
+                  className={
+                    period.profitDeltaPercent < 0
+                      ? "text-sm font-semibold tabular-nums text-red-600 dark:text-red-400"
+                      : "text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"
+                  }
+                >
+                  {period.profitDeltaPercent >= 0 ? "+" : ""}
+                  {period.profitDeltaPercent}%
+                </span>
+              )}
+            </div>
           </div>
-          <p className="mt-1.5 text-2xl font-semibold leading-none tracking-tight tabular-nums text-zinc-900 dark:text-zinc-100">
-            <span className="mr-0.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Rp
-            </span>
-            {formatCompactRpNumber(period.profit)}
-          </p>
-          <p className="mt-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-            Hari ini Rp{formatCompactRpNumber(operations.todayRevenueAmount)} ·
-            Margin {period.profitMarginPercent ?? 0}%
-          </p>
+
+          <div className="flex flex-wrap items-center gap-6">
+            <div>
+              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Uang Masuk
+              </p>
+              <p className="mt-0.5 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                +{formatRupiah(period.income)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Uang Keluar
+              </p>
+              <p className="mt-0.5 text-lg font-bold tabular-nums text-red-600 dark:text-red-400">
+                -{formatRupiah(period.expense)}
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800/90 dark:bg-[#121214]">
-          <div className="flex items-center justify-between gap-2">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1 sm:grid-cols-4">
+          <Link href="/orders" className="group block">
             <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Order Terbayar
             </p>
-            {period.paymentCountDeltaPercent !== null && (
-              <span
-                className={
-                  period.paymentCountDeltaPercent >= 0
-                    ? "text-[10px] font-semibold tabular-nums text-emerald-500"
-                    : "text-[10px] font-semibold tabular-nums text-red-500"
-                }
-              >
-                {period.paymentCountDeltaPercent >= 0 ? "▲" : "▼"}
-                {Math.abs(period.paymentCountDeltaPercent)}%
-              </span>
-            )}
-          </div>
-          <p className="mt-1.5 text-2xl font-semibold leading-none tracking-tight tabular-nums text-zinc-900 dark:text-zinc-100">
-            {period.paidOrderCount}
-            <span className="ml-1 text-xs font-normal text-zinc-500 dark:text-zinc-400">
-              order
-            </span>
-          </p>
-          <p className="mt-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-            Rata-rata Rp{formatCompactRpNumber(operations.avgOrderValue)} ·{" "}
-            {operations.avgDurationHours} jam
-          </p>
-        </div>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-zinc-900 group-hover:text-[#007aff] dark:text-zinc-100 dark:group-hover:text-[#0a84ff]">
+              {period.paidOrderCount}
+            </p>
+          </Link>
 
-        <Link
-          href="/orders"
-          className="rounded-2xl border border-zinc-200/90 bg-white p-4 transition-colors hover:border-zinc-300 dark:border-zinc-800/90 dark:bg-[#121214] dark:hover:border-zinc-700"
-        >
-          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Tagihan Belum Lunas
-          </p>
-          <p className="mt-1.5 text-2xl font-semibold leading-none tracking-tight tabular-nums text-zinc-900 dark:text-zinc-100">
-            <span className="mr-0.5 text-xs font-medium text-amber-500">
-              Rp
-            </span>
-            {formatCompactRpNumber(operations.activeReceivablesAmount)}
-          </p>
-          <p className="mt-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-            {operations.unpaidOrderCount} transaksi aktif ·{" "}
-            {operations.pendingOrders} baru
-          </p>
-        </Link>
+          <Link href="/orders" className="group block">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Belum Lunas
+            </p>
+            <p
+              className={
+                operations.activeReceivablesAmount > 0
+                  ? "mt-0.5 text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400"
+                  : "mt-0.5 text-xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100"
+              }
+            >
+              {formatRupiah(operations.activeReceivablesAmount)}
+            </p>
+          </Link>
 
-        <Link
-          href="/units"
-          className="rounded-2xl border border-zinc-200/90 bg-white p-4 transition-colors hover:border-zinc-300 dark:border-zinc-800/90 dark:bg-[#121214] dark:hover:border-zinc-700"
-        >
-          <div className="flex items-center justify-between gap-2">
+          <Link href="/units" className="group block">
             <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Unit Siap Sewa
             </p>
-            <span className="text-[10px] font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
-              {operations.utilizationPercent}% terpakai
-            </span>
-          </div>
-          <p className="mt-1.5 text-2xl font-semibold leading-none tracking-tight tabular-nums text-emerald-500">
-            {operations.availableUnits}
-            <span className="ml-1 text-xs font-normal text-zinc-500 dark:text-zinc-400">
-              / {operations.totalUnits} unit
-            </span>
-          </p>
-          <p className="mt-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-            {operations.rentedUnits} disewa · {operations.maintenanceUnits}{" "}
-            servis
-          </p>
-        </Link>
-      </div>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              {operations.availableUnits}{" "}
+              <span className="text-sm font-normal text-zinc-500 dark:text-zinc-400">
+                / {operations.totalUnits}
+              </span>
+            </p>
+          </Link>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="space-y-2 lg:col-span-7">
-          <div className="flex items-center justify-between px-0.5">
-            <div className="inline-flex items-center gap-1 rounded-lg bg-zinc-200/70 p-0.5 dark:bg-zinc-900">
+          <Link href="/monitoring" className="group block">
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Sedang Disewa
+            </p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-[#007aff] dark:text-[#0a84ff]">
+              {operations.rentedUnits}
+              {operations.overdueOrders > 0 && (
+                <span className="ml-2 text-xs font-semibold text-red-600 dark:text-red-400">
+                  ({operations.overdueOrders} telat)
+                </span>
+              )}
+            </p>
+          </Link>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 gap-8 border-b border-zinc-200/90 pb-6 lg:grid-cols-12 dark:border-zinc-800/90">
+        <div className="space-y-3 lg:col-span-7">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1 rounded-xl bg-zinc-200/80 p-1 dark:bg-zinc-900">
               <button
                 type="button"
                 onClick={() => setChartTab("net")}
                 className={
                   chartTab === "net"
-                    ? "cursor-pointer rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
-                    : "cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                    ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
                 }
               >
                 Pemasukan
@@ -570,22 +501,18 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
                 onClick={() => setChartTab("orders")}
                 className={
                   chartTab === "orders"
-                    ? "cursor-pointer rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
-                    : "cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                    ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
                 }
               >
-                Jumlah Order
+                Order
               </button>
             </div>
-            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              {dateRangeLabel}
-            </span>
           </div>
 
           {chartTab === "net" ? (
             <StockAreaChart
-              title="Tren Pemasukan Bersih"
-              dateRangeLabel={dateRangeLabel}
+              title="Grafik Pemasukan Bersih"
               categories={chartCategories}
               values={netSeries}
               prevValues={prevNetSeries}
@@ -595,8 +522,7 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
             />
           ) : (
             <StockAreaChart
-              title="Tren Transaksi Order"
-              dateRangeLabel={dateRangeLabel}
+              title="Grafik Jumlah Order"
               categories={chartCategories}
               values={orderSeries}
               prevValues={prevOrderSeries}
@@ -607,126 +533,134 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
           )}
         </div>
 
-        <div className="space-y-2 lg:col-span-5">
-          <div className="flex items-center justify-between px-0.5">
-            <div className="inline-flex items-center gap-1 rounded-lg bg-zinc-200/70 p-0.5 dark:bg-zinc-900">
+        <div className="space-y-3 lg:col-span-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1 rounded-xl bg-zinc-200/80 p-1 dark:bg-zinc-900">
               <button
                 type="button"
-                onClick={() => setLiveTab("active")}
+                onClick={() => setSideTab("ledger")}
                 className={
-                  liveTab === "active"
-                    ? "cursor-pointer rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
-                    : "cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  sideTab === "ledger"
+                    ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+                }
+              >
+                Catatan Keuangan
+              </button>
+              <button
+                type="button"
+                onClick={() => setSideTab("active")}
+                className={
+                  sideTab === "active"
+                    ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
                 }
               >
                 Sedang Disewa ({data.activeRentals.length})
               </button>
-              <button
-                type="button"
-                onClick={() => setLiveTab("today")}
-                className={
-                  liveTab === "today"
-                    ? "cursor-pointer rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
-                    : "cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                }
-              >
-                Masuk Hari Ini ({data.todayRealizedTransactions.length})
-              </button>
             </div>
+
+            <Link
+              href={sideTab === "ledger" ? "/finance" : "/monitoring"}
+              className="text-xs font-semibold text-[#007aff] dark:text-[#0a84ff]"
+            >
+              Semua
+            </Link>
           </div>
 
-          {liveTab === "active" ? (
-            <LiveActivityTable items={data.activeRentals} />
-          ) : (
-            <TodayRealizedTable
-              items={data.todayRealizedTransactions}
-              todayRevenueAmount={operations.todayRevenueAmount}
+          {sideTab === "ledger" ? (
+            <LedgerFeedList
+              items={data.recentLedgerEntries}
+              showBranch={data.branchId === null && data.branches.length > 1}
             />
+          ) : (
+            <LiveActivityList items={data.activeRentals} />
           )}
         </div>
-      </div>
+      </section>
 
-      <section className="rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800/90 dark:bg-[#121214]">
-        <button
-          type="button"
-          onClick={() => setShowDetails((prev) => !prev)}
-          className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
-        >
-          <div>
-            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-              Analitik Detail & Laporan ({data.breakdownOrders.length}{" "}
-              transaksi)
-            </p>
-            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Rincian transaksi, unit & penyewa teratas, metode bayar, heatmap
-              tahunan, dan export CSV.
-            </p>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300">
-            <span>{showDetails ? "Tutup" : "Buka"}</span>
-            {showDetails ? (
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setShowReports((prev) => !prev)}
+            className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl bg-zinc-200/85 px-4 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+          >
+            <span>
+              {showReports ? "Sembunyikan Laporan" : "Laporan & Analitik"}
+            </span>
+            {showReports ? (
               <ChevronUp className="h-3.5 w-3.5" />
             ) : (
               <ChevronDown className="h-3.5 w-3.5" />
             )}
-          </span>
-        </button>
+          </button>
 
-        {showDetails && (
-          <div className="space-y-4 border-t border-zinc-200/80 p-4 dark:border-zinc-800/80">
-            <div className="rp-no-scrollbar flex items-center gap-1 overflow-x-auto">
+          {!showReports && (
+            <a
+              href={periodExportUrl}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export CSV</span>
+            </a>
+          )}
+        </div>
+
+        {showReports && (
+          <div className="space-y-5">
+            <div className="rp-no-scrollbar flex items-center gap-1.5 overflow-x-auto">
               <button
                 type="button"
-                onClick={() => setDetailTab("breakdown")}
+                onClick={() => setReportTab("breakdown")}
                 className={
-                  detailTab === "breakdown"
-                    ? "shrink-0 cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  reportTab === "breakdown"
+                    ? "shrink-0 cursor-pointer rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "shrink-0 cursor-pointer rounded-xl bg-zinc-200/75 px-3.5 py-2 text-xs font-medium text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
                 }
               >
-                Rincian Transaksi ({data.breakdownOrders.length})
+                Transaksi ({data.breakdownOrders.length})
               </button>
               <button
                 type="button"
-                onClick={() => setDetailTab("rankings")}
+                onClick={() => setReportTab("rankings")}
                 className={
-                  detailTab === "rankings"
-                    ? "shrink-0 cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  reportTab === "rankings"
+                    ? "shrink-0 cursor-pointer rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "shrink-0 cursor-pointer rounded-xl bg-zinc-200/75 px-3.5 py-2 text-xs font-medium text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
                 }
               >
-                Unit & Penyewa Teratas
+                Unit & Penyewa
               </button>
               <button
                 type="button"
-                onClick={() => setDetailTab("insights")}
+                onClick={() => setReportTab("insights")}
                 className={
-                  detailTab === "insights"
-                    ? "shrink-0 cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  reportTab === "insights"
+                    ? "shrink-0 cursor-pointer rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "shrink-0 cursor-pointer rounded-xl bg-zinc-200/75 px-3.5 py-2 text-xs font-medium text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
                 }
               >
-                Metode Bayar, Heatmap & Rekap CSV
+                Heatmap & Rekap
               </button>
             </div>
 
-            {detailTab === "breakdown" && (
+            {reportTab === "breakdown" && (
               <BreakdownTransactionsCard
                 items={data.breakdownOrders}
-                dateRangeLabel={dateRangeLabel}
                 exportUrl={periodExportUrl}
               />
             )}
 
-            {detailTab === "rankings" && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {reportTab === "rankings" && (
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
                 <TopUnitsTable items={data.topModels} />
                 <TopTenantsTable items={data.topTenants} />
               </div>
             )}
 
-            {detailTab === "insights" && (
-              <div className="space-y-4">
+            {reportTab === "insights" && (
+              <div className="space-y-5">
                 <ActivityHeatmap
                   year={data.heatmapYear}
                   availableYears={data.availableYears}
@@ -744,80 +678,57 @@ export function DashboardWorkspace({ initialData }: DashboardWorkspaceProps) {
                   }}
                 />
 
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                   <div className="lg:col-span-1">
                     <PaymentDonutChart methods={period.paymentMethods} />
                   </div>
 
-                  <div
-                    id="report-engine"
-                    className="flex flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 sm:p-5 lg:col-span-2 dark:border-zinc-800/90 dark:bg-[#121214]"
-                  >
-                    <div>
-                      <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                        Export Rekap Keuangan (.CSV)
-                      </h3>
-                      <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Diskon terpakai periode ini: Rp
-                        {formatCompactRpNumber(
-                          operations.periodDiscountsAmount
-                        )}{" "}
-                        · Potensi masuk: Rp
-                        {formatCompactRpNumber(
-                          operations.unrealizedRevenueAmount
-                        )}
-                      </p>
-                    </div>
+                  <div className="flex flex-col justify-between gap-4 border-t border-zinc-200/80 pt-4 lg:col-span-2 lg:border-t-0 lg:pt-0 dark:border-zinc-800/80">
+                    <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      Unduh Rekap Kas
+                    </h3>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/80 pt-4 dark:border-zinc-800/80">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center gap-1 rounded-lg border border-zinc-200 bg-[#f5f5f7] p-0.5 dark:border-zinc-800 dark:bg-black">
-                          <select
-                            aria-label="Bulan rekap"
-                            value={reportMonth}
-                            onChange={(e) =>
-                              setReportMonth(Number(e.target.value))
-                            }
-                            className="h-8 cursor-pointer bg-transparent px-2 text-xs font-medium text-zinc-900 outline-none dark:text-zinc-100"
-                          >
-                            {MONTHS_ID.map((label, idx) => (
-                              <option key={label} value={idx + 1}>
-                                {label}
-                              </option>
-                            ))}
-                          </select>
-                          <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
-                          <select
-                            aria-label="Tahun rekap"
-                            value={reportYear}
-                            onChange={(e) =>
-                              setReportYear(Number(e.target.value))
-                            }
-                            className="h-8 cursor-pointer bg-transparent px-2 text-xs font-medium text-zinc-900 outline-none dark:text-zinc-100"
-                          >
-                            {data.availableYears.map((y) => (
-                              <option key={y} value={y}>
-                                {y}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <select
+                        aria-label="Bulan rekap"
+                        value={reportMonth}
+                        onChange={(e) => setReportMonth(Number(e.target.value))}
+                        className="h-9 cursor-pointer rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                      >
+                        {MONTHS_ID.map((label, idx) => (
+                          <option key={label} value={idx + 1}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
 
-                        <a
-                          href={monthlyExportUrl}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#007aff] px-3.5 text-xs font-medium text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
-                        >
-                          <span>Rekap Bulanan</span>
-                          <Download className="h-3.5 w-3.5" />
-                        </a>
-                      </div>
+                      <select
+                        aria-label="Tahun rekap"
+                        value={reportYear}
+                        onChange={(e) => setReportYear(Number(e.target.value))}
+                        className="h-9 cursor-pointer rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                      >
+                        {data.availableYears.map((y) => (
+                          <option key={y} value={y}>
+                            {y}
+                          </option>
+                        ))}
+                      </select>
+
+                      <a
+                        href={monthlyExportUrl}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#007aff] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Rekap Bulanan</span>
+                      </a>
 
                       <a
                         href={yearlyExportUrl}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 px-3.5 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-zinc-900 px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
                       >
-                        <span>Rekap Tahunan {data.heatmapYear}</span>
                         <Download className="h-3.5 w-3.5" />
+                        <span>Rekap {data.heatmapYear}</span>
                       </a>
                     </div>
                   </div>

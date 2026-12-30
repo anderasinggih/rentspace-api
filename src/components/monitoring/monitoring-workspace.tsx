@@ -1,13 +1,10 @@
 "use client";
 
+import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { OrderProcessPanel } from "@/components/orders/order-process-panel";
 import type { OrderRowDto, PaymentMethodDto } from "@/components/orders/types";
-import {
-  FilterPrimaryLink,
-  FilterSelect,
-  FilterToolbar,
-} from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import { groupAndSortMonitoringOrders } from "@/lib/monitoring-countdown";
@@ -53,7 +50,7 @@ export function MonitoringWorkspace({
   canProcess = true,
 }: MonitoringWorkspaceProps) {
   const [data, setData] = useState<MonitoringWorkspaceData>(initialData);
-  const [viewMode, setViewMode] = useState<"live" | "calendar">("live");
+  const [viewMode, setViewMode] = useState<"calendar" | "live">("calendar");
   const [daysCount, setDaysCount] = useState<7 | 14 | 30>(() =>
     normalizeDaysCount(initialData.daysCount)
   );
@@ -120,55 +117,65 @@ export function MonitoringWorkspace({
   const activeCalendarOrders = data.orders.filter(
     (order) => order.status.blocksSchedule
   );
+  const rentedNowIds = new Set<number>();
+  for (const order of grouped.returns) {
+    for (const item of order.order.items) {
+      rentedNowIds.add(item.unitId);
+    }
+  }
+  const availableUnitsCount = data.units.filter(
+    (u) => u.operationalStatus === "available" && !rentedNowIds.has(u.id)
+  ).length;
+
   const selectedOrder =
     data.runningOrders.find((order) => order.id === selectedOrderId) ??
     data.orders.find((order) => order.id === selectedOrderId) ??
     null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 pb-6">
       {message && (
         <p
           className={
             message.type === "error"
-              ? "rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
-              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+              ? "rounded-xl bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-600 dark:text-red-400"
+              : "rounded-xl bg-emerald-500/12 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
           }
         >
           {message.text}
         </p>
       )}
 
-      <FilterToolbar>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <div className="inline-flex h-8 items-center rounded-lg bg-[#f5f5f7] p-0.5 dark:bg-black">
-            <button
-              type="button"
-              onClick={() => setViewMode("live")}
-              className={
-                viewMode === "live"
-                  ? "h-7 cursor-pointer rounded-md bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
-                  : "h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-              }
-            >
-              Pantauan ({totalRunning})
-            </button>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1 rounded-xl bg-zinc-200/80 p-1 dark:bg-zinc-900">
             <button
               type="button"
               onClick={() => setViewMode("calendar")}
               className={
                 viewMode === "calendar"
-                  ? "h-7 cursor-pointer rounded-md bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-xs dark:bg-[#1c1c1e] dark:text-white"
-                  : "h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                  : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
               }
             >
-              Kalender
+              Jadwal
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("live")}
+              className={
+                viewMode === "live"
+                  ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                  : "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+              }
+            >
+              Aktif ({totalRunning})
             </button>
           </div>
 
           {data.branches.length > 1 && (
-            <FilterSelect
-              aria-label="Filter cabang monitoring"
+            <select
+              aria-label="Filter cabang"
               value={
                 data.selectedBranchId ? String(data.selectedBranchId) : "all"
               }
@@ -180,6 +187,7 @@ export function MonitoringWorkspace({
                       : Number(event.target.value),
                 })
               }
+              className="h-9 cursor-pointer rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
             >
               <option value="all">Semua Cabang</option>
               {data.branches.map((branch) => (
@@ -187,69 +195,94 @@ export function MonitoringWorkspace({
                   {branch.name}
                 </option>
               ))}
-            </FilterSelect>
+            </select>
           )}
 
-          {loading && <IosSpinner size="sm" label="Memuat jadwal" />}
+          {loading && <IosSpinner size="sm" label="Memuat" />}
         </div>
 
-        <FilterPrimaryLink href="/orders">Order Baru</FilterPrimaryLink>
-      </FilterToolbar>
+        <Link
+          href="/orders"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Order Baru</span>
+        </Link>
+      </div>
 
-      {viewMode === "live" ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Pengembalian
-              </p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums">
-                {grouped.returns.length}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Pengambilan
-              </p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums">
-                {grouped.pickups.length}
-              </p>
-            </div>
-            <div
-              className={
-                grouped.overdueCount > 0
-                  ? "rounded-2xl border border-red-500/40 bg-red-500/[0.06] px-3.5 py-3 dark:border-red-500/35 dark:bg-red-950/25"
-                  : "rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e]"
-              }
-            >
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Overdue
-              </p>
-              <p
-                className={
-                  grouped.overdueCount > 0
-                    ? "mt-0.5 text-lg font-semibold tabular-nums text-red-600 dark:text-red-400"
-                    : "mt-0.5 text-lg font-semibold tabular-nums"
-                }
-              >
-                {grouped.overdueCount}
-              </p>
-            </div>
-          </div>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-zinc-200/90 pb-4 sm:grid-cols-4 dark:border-zinc-800/90">
+        <div>
+          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Sedang Disewa
+          </p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums text-[#007aff] dark:text-[#0a84ff]">
+            {grouped.returns.length}
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Menunggu Ambil
+          </p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
+            {grouped.pickups.length}
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Telat Kembali
+          </p>
+          <p
+            className={
+              grouped.overdueCount > 0
+                ? "mt-0.5 text-2xl font-bold tabular-nums text-red-600 dark:text-red-400"
+                : "mt-0.5 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100"
+            }
+          >
+            {grouped.overdueCount}
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Unit Siap Sewa
+          </p>
+          <p className="mt-0.5 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+            {availableUnitsCount}{" "}
+            <span className="text-sm font-normal text-zinc-500 dark:text-zinc-400">
+              / {data.units.length}
+            </span>
+          </p>
+        </div>
+      </div>
 
-          <section className="space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                Pengembalian · Sedang Disewa ({grouped.returns.length})
-              </h2>
-            </div>
-
+      {viewMode === "calendar" ? (
+        <HorizontalTimeline
+          anchorDate={data.anchorDate}
+          daysCount={daysCount}
+          nowMs={nowMs}
+          units={data.units}
+          orders={activeCalendarOrders}
+          maintenances={data.maintenances}
+          canProcess={canProcess}
+          onShiftDays={shiftRange}
+          onGoToday={goToday}
+          onChangeDaysCount={(nextDays) => {
+            setDaysCount(nextDays);
+            void loadMonitoring({ days: nextDays });
+          }}
+          onSelectOrder={(orderId) => setSelectedOrderId(orderId)}
+        />
+      ) : (
+        <div className="space-y-6">
+          <section className="space-y-1">
+            <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              Sedang Disewa ({grouped.returns.length})
+            </h2>
             {grouped.returns.length === 0 ? (
-              <p className="rounded-2xl border border-zinc-200 bg-white px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-400">
-                Tidak ada unit yang sedang disewa saat ini.
+              <p className="border-t border-zinc-200/80 py-6 text-xs text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-400">
+                Tidak ada unit yang sedang disewa.
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-zinc-200/80 border-t border-zinc-200/80 dark:divide-zinc-800/80 dark:border-zinc-800/80">
                 {grouped.returns.map(({ order, countdown }) => (
                   <MonitoringOrderBar
                     key={order.id}
@@ -269,19 +302,16 @@ export function MonitoringWorkspace({
             )}
           </section>
 
-          <section className="space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                Pengambilan · Menunggu Serah Terima ({grouped.pickups.length})
-              </h2>
-            </div>
-
+          <section className="space-y-1">
+            <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              Menunggu Pengambilan ({grouped.pickups.length})
+            </h2>
             {grouped.pickups.length === 0 ? (
-              <p className="rounded-2xl border border-zinc-200 bg-white px-4 py-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-400">
-                Tidak ada jadwal pengambilan unit yang aktif.
+              <p className="border-t border-zinc-200/80 py-6 text-xs text-zinc-500 dark:border-zinc-800/80 dark:text-zinc-400">
+                Tidak ada jadwal pengambilan aktif.
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-zinc-200/80 border-t border-zinc-200/80 dark:divide-zinc-800/80 dark:border-zinc-800/80">
                 {grouped.pickups.map(({ order, countdown }) => (
                   <MonitoringOrderBar
                     key={order.id}
@@ -301,23 +331,6 @@ export function MonitoringWorkspace({
             )}
           </section>
         </div>
-      ) : (
-        <HorizontalTimeline
-          anchorDate={data.anchorDate}
-          daysCount={daysCount}
-          nowMs={nowMs}
-          units={data.units}
-          orders={activeCalendarOrders}
-          maintenances={data.maintenances}
-          canProcess={canProcess}
-          onShiftDays={shiftRange}
-          onGoToday={goToday}
-          onChangeDaysCount={(nextDays) => {
-            setDaysCount(nextDays);
-            void loadMonitoring({ days: nextDays });
-          }}
-          onSelectOrder={(orderId) => setSelectedOrderId(orderId)}
-        />
       )}
 
       <FormSheet
@@ -327,12 +340,8 @@ export function MonitoringWorkspace({
             setSelectedOrderId(null);
           }
         }}
-        title={
-          selectedOrder
-            ? `Proses Operasional · ${selectedOrder.bookingCode}`
-            : "Proses Operasional"
-        }
-        subtitle="Validasi pembayaran, serah terima unit, pengembalian, atau pembatalan."
+        title={selectedOrder ? selectedOrder.bookingCode : "Proses Order"}
+        subtitle="Pembayaran, serah terima, pengembalian, atau pembatalan."
       >
         {selectedOrder && (
           <OrderProcessPanel
