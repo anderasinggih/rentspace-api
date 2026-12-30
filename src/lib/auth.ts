@@ -94,7 +94,7 @@ export async function requireAdminSession(): Promise<AuthenticatedUserContext> {
   const user = await getAuthenticatedUserContext();
   if (!user) {
     const initialized = await hasAnyAdminUser();
-    redirect(initialized ? "/login" : "/setup");
+    redirect(initialized ? "/admin/login" : "/setup");
   }
   return user;
 }

@@ -2,11 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/admin",
     name: "RentalPlus",
     short_name: "RentalPlus",
     description:
       "Aplikasi manajemen rental HP, WhatsApp API, kalender timeline, CRM, dan keuangan",
-    start_url: "/dashboard",
+    start_url: "/admin",
+    scope: "/",
     display: "standalone",
     background_color: "#000000",
     theme_color: "#000000",

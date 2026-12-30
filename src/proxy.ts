@@ -1,13 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session-token";
 
-const PUBLIC_PATHS = new Set(["/login", "/setup", "/manifest.webmanifest"]);
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/katalog",
+  "/harga",
+  "/lokasi",
+  "/sewa",
+  "/admin/login",
+  "/login",
+  "/setup",
+  "/manifest.webmanifest",
+  "/robots.txt",
+  "/sitemap.xml",
+]);
+
+function isPublicSeoPrefix(pathname: string): boolean {
+  return (
+    pathname.startsWith("/katalog/") ||
+    pathname.startsWith("/lokasi/") ||
+    pathname.startsWith("/sewa/")
+  );
+}
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (
     PUBLIC_PATHS.has(pathname) ||
+    isPublicSeoPrefix(pathname) ||
     pathname === "/api/theme" ||
     pathname.startsWith("/api/brand/") ||
     pathname.startsWith("/invoice/") ||
@@ -29,7 +50,7 @@ export async function proxy(request: NextRequest) {
         { status: 401 }
       );
     }
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(new URL("/admin/login", request.url));
   }
 
   return NextResponse.next();

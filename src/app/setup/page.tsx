@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function SetupPage() {
   const initialized = await hasAnyAdminUser();
   if (initialized) {
-    redirect("/login");
+    redirect("/admin/login");
   }
   return <AuthForm mode="setup" />;
 }
