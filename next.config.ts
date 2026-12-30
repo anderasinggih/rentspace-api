@@ -29,6 +29,12 @@ function collectLocalLanOrigins(): string[] {
 const nextConfig: NextConfig = {
   output: "standalone",
   allowedDevOrigins: collectLocalLanOrigins(),
+  experimental: {
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

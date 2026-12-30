@@ -4,7 +4,6 @@ import { LiquiGlass } from "@liqui-design/glass";
 import type { LucideIcon } from "lucide-react";
 import { LayoutGrid } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IosSpinner } from "@/components/ui/ios-spinner";
 import { hapticMedium, hapticTap } from "@/lib/haptics";
 import { createSpring, createSpringLoop, lerp, snapSpring } from "@/lib/spring";
 
@@ -25,7 +24,6 @@ interface DockSlot {
 interface FloatingDockProps {
   tabs: DockPrimaryTab[];
   pathname: string;
-  pendingHref: string | null;
   isSecondaryActive: boolean;
   hidden?: boolean;
   onNavigate: (href: string) => void;
@@ -66,7 +64,6 @@ function rubberBand(val: number, min: number, max: number): number {
 export function FloatingDock({
   tabs,
   pathname,
-  pendingHref,
   isSecondaryActive,
   hidden = false,
   onNavigate,
@@ -406,9 +403,6 @@ export function FloatingDock({
 
   const highlightedIdx = scrubbing ? hoverIdx : activeIdx;
   const gridColsClass = GRID_COLS_BY_COUNT[items.length] ?? "grid-cols-5";
-  const pendingSecondary =
-    Boolean(pendingHref) &&
-    !tabs.some((tab) => tab.href === pendingHref);
 
   return (
     <div className="md:hidden fixed inset-x-0 z-40 rp-dock-bottom px-5 pointer-events-none print:hidden">
@@ -445,9 +439,6 @@ export function FloatingDock({
             const Icon = item.Icon;
             const active = highlightedIdx === idx;
             const isBouncing = bounceIdx === idx;
-            const isLoading = item.isMenu
-              ? pendingSecondary
-              : pendingHref === item.href;
 
             return (
               <button
@@ -467,14 +458,10 @@ export function FloatingDock({
                 }}
                 className="rp-dock-btn relative z-10 flex flex-col items-center justify-center gap-0.5 h-[50px] rounded-full cursor-pointer focus:outline-none"
               >
-                {isLoading ? (
-                  <IosSpinner size="sm" label={`Membuka ${item.label}`} />
-                ) : (
-                  <Icon
-                    size={19.5}
-                    strokeWidth={active ? 2.15 : 1.85}
-                  />
-                )}
+                <Icon
+                  size={19.5}
+                  strokeWidth={active ? 2.15 : 1.85}
+                />
                 <span
                   className={
                     active

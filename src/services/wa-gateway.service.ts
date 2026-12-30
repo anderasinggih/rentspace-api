@@ -85,7 +85,7 @@ export async function getWaBotStatus(): Promise<WaBotStatusView> {
       phone?: string | null;
       pushName?: string | null;
       historySync?: WaHistorySyncStatus | null;
-    }>("/status", { method: "GET" });
+    }>("/status", { method: "GET", timeoutMs: 2_500 });
 
     return {
       status: data.status ?? "close",

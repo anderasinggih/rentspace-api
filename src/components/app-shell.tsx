@@ -31,7 +31,6 @@ import {
 } from "react-aria-components";
 import { FloatingDock } from "@/components/nav/floating-dock";
 import { MobileMenuSheet } from "@/components/nav/mobile-menu-sheet";
-import { IosSpinner } from "@/components/ui/ios-spinner";
 import type { PermissionKey } from "@/lib/rbac";
 
 interface AppShellProps {
@@ -145,6 +144,7 @@ export function AppShell({
     fromPath: string;
     href: string;
   } | null>(null);
+  const [showSlowProgress, setShowSlowProgress] = useState(false);
   const pendingHref =
     navTarget && navTarget.fromPath === pathname ? navTarget.href : null;
 
@@ -161,6 +161,27 @@ export function AppShell({
   const visibleSecondaryItems = SECONDARY_ITEMS.filter((item) =>
     canSee(item.permission)
   );
+
+  useEffect(() => {
+    for (const tab of PRIMARY_TABS) {
+      if (!permissions || permissions.includes(tab.permission)) {
+        router.prefetch(tab.href);
+      }
+    }
+  }, [router, permissions]);
+
+  useEffect(() => {
+    if (!pendingHref) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setShowSlowProgress(true);
+    }, 260);
+    return () => {
+      window.clearTimeout(timer);
+      setShowSlowProgress(false);
+    };
+  }, [pendingHref]);
 
   useEffect(() => {
     if (!fullViewport) {
@@ -213,7 +234,7 @@ export function AppShell({
 
   return (
     <>
-      {pendingHref && (
+      {pendingHref && showSlowProgress && (
         <div aria-hidden="true" className="rp-nav-progress print:hidden">
           <div className="rp-nav-progress-bar" />
         </div>
@@ -241,7 +262,6 @@ export function AppShell({
       <FloatingDock
         tabs={visiblePrimaryTabs}
         pathname={pathname}
-        pendingHref={pendingHref}
         isSecondaryActive={isSecondaryActive}
         hidden={fullViewport && hideMobileNav}
         onNavigate={handleNavigate}
@@ -278,7 +298,6 @@ export function AppShell({
           {visiblePrimaryTabs.map((tab) => {
             const Icon = tab.icon;
             const active = pathname.startsWith(tab.href);
-            const isLoadingTab = pendingHref === tab.href;
             return (
               <Link
                 key={tab.href}
@@ -289,16 +308,12 @@ export function AppShell({
                   }
                 }}
                 className={
-                  active || isLoadingTab
+                  active
                     ? "flex min-w-16 items-center justify-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-2 text-xs font-semibold leading-none text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
                     : "flex min-w-16 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium leading-none text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white"
                 }
               >
-                {isLoadingTab ? (
-                  <IosSpinner size="sm" label={`Membuka ${tab.label}`} />
-                ) : (
-                  <Icon className="h-4 w-4 shrink-0" />
-                )}
+                <Icon className="h-4 w-4 shrink-0" />
                 <span>{tab.label}</span>
               </Link>
             );
@@ -308,21 +323,12 @@ export function AppShell({
             <Button
               aria-label="Menu modul lainnya"
               className={
-                isSecondaryActive ||
-                Boolean(
-                  pendingHref &&
-                    !visiblePrimaryTabs.some((tab) => tab.href === pendingHref)
-                )
+                isSecondaryActive
                   ? "flex min-w-16 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-2 text-xs font-semibold leading-none text-white transition-colors focus:outline-none dark:bg-zinc-100 dark:text-zinc-950"
                   : "flex min-w-16 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium leading-none text-zinc-600 transition-colors data-[hovered]:bg-zinc-200/70 data-[hovered]:text-zinc-950 focus:outline-none dark:text-zinc-300 dark:data-[hovered]:bg-zinc-800/80 dark:data-[hovered]:text-white"
               }
             >
-              {pendingHref &&
-              !visiblePrimaryTabs.some((tab) => tab.href === pendingHref) ? (
-                <IosSpinner size="sm" label="Membuka menu" />
-              ) : (
-                <LayoutGrid className="h-4 w-4 shrink-0" />
-              )}
+              <LayoutGrid className="h-4 w-4 shrink-0" />
               <span>Menu</span>
             </Button>
             <Popover
