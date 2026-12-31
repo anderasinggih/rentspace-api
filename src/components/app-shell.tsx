@@ -316,7 +316,7 @@ export function AppShell({
         className={
           isFullViewport
             ? "fixed inset-0 flex flex-col overflow-hidden bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:static print:h-auto print:bg-white print:text-black"
-            : "min-h-screen flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black"
+            : "min-h-screen flex flex-col overflow-x-clip bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black"
         }
       >
         <main
