@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import type { NextConfig } from "next";
 
 function collectLocalLanOrigins(): string[] {
@@ -26,6 +28,24 @@ function collectLocalLanOrigins(): string[] {
   return Array.from(origins);
 }
 
+function resolveSymlinkedNodeModulesRoot():
+  | Record<string, { path: string }>
+  | undefined {
+  try {
+    const cwd = fs.realpathSync(process.cwd());
+    const nmPath = path.join(cwd, "node_modules");
+    const realNm = fs.realpathSync(nmPath);
+    if (realNm !== nmPath && !realNm.startsWith(`${cwd}${path.sep}`)) {
+      return { nodevenv: { path: realNm } };
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+const additionalRoots = resolveSymlinkedNodeModulesRoot();
+
 const nextConfig: NextConfig = {
   output: "standalone",
   allowedDevOrigins: collectLocalLanOrigins(),
@@ -34,6 +54,7 @@ const nextConfig: NextConfig = {
       dynamic: 30,
       static: 180,
     },
+    ...(additionalRoots ? { turbopackAdditionalRoots: additionalRoots } : {}),
   },
   turbopack: {
     rules: {
