@@ -1,4 +1,4 @@
-import { MessageCircle, Tag } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/public/json-ld";
@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const site = await getPublicSiteData();
   const citySuffix = site.primaryCity ? ` di ${site.primaryCity}` : "";
   const title = `Daftar Harga Sewa iPhone & HP${citySuffix} — ${site.business.name}`;
-  const description = `Tabel lengkap harga sewa iPhone dan HP${citySuffix} berdasarkan durasi (12 jam, 24 jam, multi-hari) serta kode promo aktif di ${site.business.name}.`;
+  const description = `Daftar harga sewa iPhone dan HP${citySuffix} berdasarkan durasi di ${site.business.name}.`;
   const canonical = buildCanonicalUrl(site.business.publicBaseUrl, "/harga");
 
   return {
@@ -55,44 +55,43 @@ export default async function PublicPricingPage() {
     <PublicShell site={site} activeNav="harga">
       <JsonLd data={breadcrumb} />
 
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">
-              Daftar Harga Sewa HP{citySuffix}
+      <section className="mx-auto max-w-5xl px-4 py-8 pb-16 sm:px-6 sm:py-12">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">
+              Daftar Harga{citySuffix}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-zinc-600">
-              Tarif resmi langsung dari database. Minimal DP{" "}
-              {site.business.minDpPercent}%, toleransi telat{" "}
+            <p className="text-sm text-zinc-600">
+              Minimal DP {site.business.minDpPercent}% · Toleransi telat{" "}
               {site.business.lateToleranceMinutes} menit
               {site.business.lateFeePerHour > 0
-                ? `, denda keterlambatan ${formatRupiah(site.business.lateFeePerHour)}/jam.`
-                : "."}
+                ? ` · Denda ${formatRupiah(site.business.lateFeePerHour)}/jam`
+                : ""}
             </p>
           </div>
           <a
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#007aff] px-5 py-2.5 text-xs font-medium text-white transition-opacity hover:opacity-90 sm:text-sm"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#007aff] px-5 text-xs font-semibold text-white transition-opacity hover:opacity-90 sm:text-sm"
           >
             <MessageCircle className="h-4 w-4" />
-            <span>Booking via WA</span>
+            <span>Booking WA</span>
           </a>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
-          <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+        <div className="overflow-x-auto border-y border-zinc-200">
+          <table className="w-full min-w-[540px] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-zinc-200 bg-[#f5f5f7] text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                <th className="px-5 py-3.5">Model Unit</th>
-                <th className="px-4 py-3.5">Storage</th>
+              <tr className="border-b border-zinc-200 text-xs font-semibold text-zinc-500">
+                <th className="py-3 pr-4">Unit</th>
+                <th className="px-3 py-3">Storage</th>
                 {uniqueDurations.map((hours) => (
-                  <th key={hours} className="px-4 py-3.5 text-right">
+                  <th key={hours} className="px-3 py-3 text-right">
                     {formatDurationLabelId(hours)}
                   </th>
                 ))}
-                <th className="px-5 py-3.5 text-right">Aksi</th>
+                <th className="py-3 pl-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200">
@@ -102,11 +101,8 @@ export default async function PublicPricingPage() {
                   `Halo ${site.business.name}, saya mau booking ${model.name} (${model.storageSpec}).`
                 );
                 return (
-                  <tr
-                    key={model.id}
-                    className="transition-colors hover:bg-zinc-50/80"
-                  >
-                    <td className="px-5 py-4 font-semibold text-zinc-950">
+                  <tr key={model.id}>
+                    <td className="py-3.5 pr-4 font-bold text-zinc-950">
                       <Link
                         href={`/katalog/${model.slug}`}
                         className="hover:text-[#007aff]"
@@ -114,7 +110,7 @@ export default async function PublicPricingPage() {
                         {model.name}
                       </Link>
                     </td>
-                    <td className="px-4 py-4 text-zinc-600">
+                    <td className="px-3 py-3.5 text-zinc-600">
                       {model.storageSpec}
                     </td>
                     {uniqueDurations.map((hours) => {
@@ -124,20 +120,20 @@ export default async function PublicPricingPage() {
                       return (
                         <td
                           key={hours}
-                          className="px-4 py-4 text-right font-medium tabular-nums text-zinc-900"
+                          className="px-3 py-3.5 text-right font-semibold tabular-nums text-zinc-950"
                         >
                           {matched ? formatRupiah(matched.price) : "—"}
                         </td>
                       );
                     })}
-                    <td className="px-5 py-4 text-right">
+                    <td className="py-3.5 pl-4 text-right">
                       <a
                         href={modelWa}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#007aff] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                        className="inline-flex rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
                       >
-                        <span>Pesan</span>
+                        Pesan
                       </a>
                     </td>
                   </tr>
@@ -148,31 +144,30 @@ export default async function PublicPricingPage() {
         </div>
 
         {site.promos.length > 0 && (
-          <div className="mt-12 space-y-4">
-            <h2 className="text-xl font-semibold tracking-tight text-zinc-950">
-              Voucher Promo Aktif
+          <div className="mt-10 space-y-3">
+            <h2 className="text-lg font-bold tracking-tight text-zinc-950">
+              Promo Aktif
             </h2>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="divide-y divide-zinc-200 border-y border-zinc-200">
               {site.promos.map((promo) => (
                 <div
                   key={promo.code}
-                  className="flex items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5"
+                  className="flex items-center justify-between gap-4 py-4"
                 >
                   <div>
-                    <p className="text-base font-semibold text-zinc-950">
+                    <p className="text-sm font-bold text-zinc-950">
                       {promo.name}
                     </p>
-                    <p className="mt-1 text-xs text-zinc-600">
-                      Potongan{" "}
+                    <p className="mt-0.5 text-xs text-zinc-500">
+                      Diskon{" "}
                       {promo.discountType === "percent"
                         ? `${promo.discountValue}%`
                         : formatRupiah(promo.discountValue)}{" "}
-                      · Min. durasi {formatDurationLabelId(promo.minDurationHours)}{" "}
-                      · Min. transaksi {formatRupiah(promo.minOrderAmount)}
+                      · Min. {formatDurationLabelId(promo.minDurationHours)} ·
+                      Min. {formatRupiah(promo.minOrderAmount)}
                     </p>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 py-1 font-mono text-xs font-semibold text-zinc-900">
-                    <Tag className="h-3 w-3" />
+                  <span className="shrink-0 rounded-lg bg-zinc-950 px-3 py-1 font-mono text-xs font-semibold text-white">
                     {promo.code}
                   </span>
                 </div>

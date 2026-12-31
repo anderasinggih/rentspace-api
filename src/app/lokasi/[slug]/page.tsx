@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, MapPin, MessageCircle } from "lucide-react";
+import { ArrowLeft, ExternalLink, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,7 +34,7 @@ export async function generateMetadata({
   }
 
   const title = `Sewa iPhone & HP ${branch.city} (${branch.name}) — ${site.business.name}`;
-  const description = `Layanan sewa iPhone dan HP di ${branch.city} (${branch.name}). Alamat: ${branch.address}. ${branch.availableUnitCount} unit ready, booking cepat via WhatsApp.`;
+  const description = `Sewa iPhone dan HP di ${branch.city} (${branch.name}). Alamat: ${branch.address}. Booking cepat lewat WhatsApp.`;
   const canonical = buildCanonicalUrl(
     site.business.publicBaseUrl,
     `/lokasi/${branch.slug}`
@@ -85,7 +85,7 @@ export default async function PublicBranchDetailPage({
     ]),
     buildLocalBusinessJsonLd({
       name: `${site.business.name} — ${branch.name}`,
-      description: `Sewa iPhone & HP area ${branch.city} dengan jadwal transparan dan invoice digital.`,
+      description: `Sewa iPhone & HP area ${branch.city}.`,
       url: canonical,
       telephone: branch.phone || site.business.phone,
       address: branch.address,
@@ -100,60 +100,53 @@ export default async function PublicBranchDetailPage({
     <PublicShell site={site} activeNav="lokasi">
       <JsonLd data={jsonLd} />
 
-      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+      <section className="mx-auto max-w-5xl px-4 py-8 pb-16 sm:px-6 sm:py-12">
         <Link
           href="/lokasi"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-950"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Semua Lokasi</span>
         </Link>
 
-        <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div className="space-y-3">
-              <p className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-[#f5f5f7] px-3 py-1 text-xs font-medium text-zinc-700">
-                <MapPin className="h-3.5 w-3.5 text-[#007aff]" />
-                <span>
-                  {branch.city} · {branch.availableUnitCount} unit ready
-                </span>
-              </p>
-              <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">
-                Sewa iPhone &amp; HP {branch.city} — {branch.name}
-              </h1>
-              <p className="max-w-2xl text-sm leading-relaxed text-zinc-600">
-                {branch.address}
-              </p>
-            </div>
+        <div className="mt-6 flex flex-col justify-between gap-4 border-b border-zinc-200 pb-6 sm:flex-row sm:items-end">
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold text-emerald-600">
+              {branch.city} · {branch.availableUnitCount} unit ready
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">
+              {branch.name}
+            </h1>
+            <p className="text-sm text-zinc-600">{branch.address}</p>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              {branch.mapsUrl && (
-                <a
-                  href={branch.mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-4 py-2.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 sm:text-sm"
-                >
-                  <span>Buka Google Maps</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {branch.mapsUrl && (
               <a
-                href={waHref}
+                href={branch.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#007aff] px-5 py-2.5 text-xs font-medium text-white hover:opacity-90 sm:text-sm"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-xs font-semibold text-white hover:opacity-90 sm:text-sm"
               >
-                <MessageCircle className="h-4 w-4" />
-                <span>Booking {branch.city}</span>
+                <span>Google Maps</span>
+                <ExternalLink className="h-3.5 w-3.5" />
               </a>
-            </div>
+            )}
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#007aff] px-5 text-xs font-semibold text-white hover:opacity-90 sm:text-sm"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>Booking {branch.city}</span>
+            </a>
           </div>
         </div>
 
-        <div className="mt-10 space-y-4">
-          <h2 className="text-xl font-semibold tracking-tight text-zinc-950">
-            Unit Tersedia di {branch.name}
+        <div className="mt-8 space-y-4">
+          <h2 className="text-lg font-bold tracking-tight text-zinc-950">
+            Unit di {branch.name}
           </h2>
           <ModelCatalogGrid
             models={displayedModels}

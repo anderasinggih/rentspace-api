@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const site = await getPublicSiteData();
   const citySuffix = site.primaryCity ? ` di ${site.primaryCity}` : "";
   const title = `Katalog Sewa iPhone & HP${citySuffix} — ${site.business.name}`;
-  const description = `Daftar lengkap tipe iPhone & HP yang tersedia untuk disewa${citySuffix}. Cek kapasitas penyimpanan, kondisi baterai, dan harga sewa per durasi.`;
+  const description = `Daftar lengkap iPhone & HP yang tersedia untuk disewa${citySuffix} lengkap dengan harga dan stok.`;
   const canonical = buildCanonicalUrl(site.business.publicBaseUrl, "/katalog");
 
   return {
@@ -46,25 +46,24 @@ export default async function PublicCatalogPage() {
   return (
     <PublicShell site={site} activeNav="katalog">
       <JsonLd data={breadcrumb} />
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">
-              Katalog Sewa HP{citySuffix}
+      <section className="mx-auto max-w-5xl px-4 py-8 pb-16 sm:px-6 sm:py-12">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">
+              Katalog HP{citySuffix}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-zinc-600">
-              Pilih tipe unit untuk melihat rincian tarif per durasi, warna yang
-              tersedia, dan pesan langsung lewat WhatsApp.
+            <p className="text-sm text-zinc-600">
+              Pilih unit lalu klik Sewa untuk pesan lewat WhatsApp.
             </p>
           </div>
           <a
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#007aff] px-5 py-2.5 text-xs font-medium text-white transition-opacity hover:opacity-90 sm:text-sm"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#007aff] px-5 text-xs font-semibold text-white transition-opacity hover:opacity-90 sm:text-sm"
           >
             <MessageCircle className="h-4 w-4" />
-            <span>Tanya Stok via WA</span>
+            <span>Tanya Stok</span>
           </a>
         </div>
 

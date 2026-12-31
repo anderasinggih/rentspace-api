@@ -1,4 +1,4 @@
-import { ArrowRight, ExternalLink, MapPin, MessageCircle } from "lucide-react";
+import { ArrowRight, ExternalLink, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/public/json-ld";
@@ -40,18 +40,17 @@ export default async function PublicLocationsPage() {
     <PublicShell site={site} activeNav="lokasi">
       <JsonLd data={breadcrumb} />
 
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-        <div className="mb-8">
-          <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">
-            Lokasi &amp; Cabang Aktif
+      <section className="mx-auto max-w-5xl px-4 py-8 pb-16 sm:px-6 sm:py-12">
+        <div className="mb-6 space-y-1">
+          <h1 className="text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl">
+            Lokasi Cabang
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-zinc-600">
-            Pilih lokasi pengambilan terdekat untuk melihat daftar unit yang
-            ready dan arah Google Maps.
+          <p className="text-sm text-zinc-600">
+            Pilih cabang terdekat untuk cek unit atau buka Google Maps.
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="divide-y divide-zinc-200 border-y border-zinc-200">
           {site.branches.map((branch) => {
             const branchWa = buildWhatsAppOrderUrl(
               branch.phone || site.business.phone,
@@ -60,32 +59,29 @@ export default async function PublicLocationsPage() {
             return (
               <article
                 key={branch.id}
-                className="flex flex-col justify-between gap-5 rounded-2xl border border-zinc-200 bg-white p-6"
+                className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center"
               >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-baseline gap-2">
                     <Link
                       href={`/lokasi/${branch.slug}`}
-                      className="text-lg font-semibold text-zinc-950 hover:text-[#007aff]"
+                      className="text-base font-bold text-zinc-950 hover:text-[#007aff]"
                     >
                       {branch.name}
                     </Link>
-                    <span className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                    <span className="text-xs font-semibold text-emerald-600">
                       {branch.availableUnitCount} unit ready
                     </span>
                   </div>
-                  <p className="flex items-start gap-2 text-sm text-zinc-600">
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
-                    <span>{branch.address}</span>
-                  </p>
+                  <p className="text-sm text-zinc-600">{branch.address}</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <Link
                     href={`/lokasi/${branch.slug}`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+                    className="inline-flex h-9 items-center gap-1 rounded-xl bg-zinc-100 px-3 text-xs font-semibold text-zinc-900 hover:bg-zinc-200"
                   >
-                    <span>Lihat Unit {branch.city}</span>
+                    <span>Lihat Unit</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                   {branch.mapsUrl && (
@@ -93,9 +89,9 @@ export default async function PublicLocationsPage() {
                       href={branch.mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-100"
+                      className="inline-flex h-9 items-center gap-1 rounded-xl bg-zinc-950 px-3 text-xs font-semibold text-white hover:opacity-90"
                     >
-                      <span>Google Maps</span>
+                      <span>Maps</span>
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
@@ -103,7 +99,7 @@ export default async function PublicLocationsPage() {
                     href={branchWa}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white hover:opacity-90"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     <span>WhatsApp</span>

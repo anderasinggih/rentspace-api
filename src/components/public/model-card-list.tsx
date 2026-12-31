@@ -1,4 +1,4 @@
-import { ArrowRight, BatteryCharging, MessageCircle } from "lucide-react";
+import { ArrowRight, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { formatRupiah } from "@/lib/format";
 import { buildWhatsAppOrderUrl, formatDurationLabelId } from "@/lib/seo";
@@ -21,14 +21,14 @@ export function ModelCatalogGrid({
 }: ModelCatalogGridProps) {
   if (models.length === 0) {
     return (
-      <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
-        Belum ada unit aktif yang tersedia untuk ditampilkan saat ini.
-      </div>
+      <p className="py-10 text-center text-sm text-zinc-500">
+        Belum ada unit tersedia saat ini.
+      </p>
     );
   }
 
   return (
-    <div className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+    <div className="divide-y divide-zinc-200 border-y border-zinc-200">
       {models.map((model) => {
         const waParts = [
           `Halo ${businessName}, saya mau sewa ${model.name} (${model.storageSpec})`,
@@ -50,80 +50,69 @@ export function ModelCatalogGrid({
         return (
           <article
             key={model.id}
-            className="flex flex-col justify-between gap-5 p-5 transition-colors hover:bg-zinc-50/80 sm:p-6 lg:flex-row lg:items-center"
+            className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center"
           >
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-baseline gap-2">
                 <Link
                   href={`/katalog/${model.slug}`}
-                  className="text-lg font-semibold tracking-tight text-zinc-950 hover:text-[#007aff]"
+                  className="text-base font-bold tracking-tight text-zinc-950 hover:text-[#007aff] sm:text-lg"
                 >
                   {model.name}
                 </Link>
-                <span className="rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700">
+                <span className="text-xs font-medium text-zinc-500">
                   {model.storageSpec}
                 </span>
                 <span
-                  className={`rounded-md border px-2 py-0.5 text-xs font-medium ${
+                  className={`text-xs font-semibold ${
                     model.availableCount > 0
-                      ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700"
-                      : "border-zinc-300 bg-zinc-100 text-zinc-600"
+                      ? "text-emerald-600"
+                      : "text-zinc-400"
                   }`}
                 >
                   {model.availableCount > 0
-                    ? `${model.availableCount} unit ready`
-                    : "Cek jadwal"}
+                    ? `${model.availableCount} ready`
+                    : "Tanya jadwal"}
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
-                <span>{model.brand}</span>
-                {model.colors.length > 0 && (
-                  <span>Warna: {model.colors.join(", ")}</span>
-                )}
-                {batteryLabel && (
-                  <span className="inline-flex items-center gap-1">
-                    <BatteryCharging className="h-3.5 w-3.5" />
-                    <span>{batteryLabel}</span>
-                  </span>
-                )}
-              </div>
+              {(batteryLabel || model.colors.length > 0) && (
+                <p className="text-xs text-zinc-500">
+                  {[
+                    batteryLabel,
+                    model.colors.length > 0 ? model.colors.join(", ") : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
 
               {model.tiers.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {model.tiers.map((tier, idx) => (
-                    <div
-                      key={`${model.id}-${tier.durationHours}-${tier.branchId ?? "all"}-${idx}`}
-                      className="rounded-lg border border-zinc-200 bg-[#f5f5f7] px-2.5 py-1 text-xs tabular-nums"
-                    >
-                      <span className="text-zinc-500">
-                        {formatDurationLabelId(tier.durationHours)}:{" "}
-                      </span>
-                      <span className="font-semibold text-zinc-900">
-                        {formatRupiah(tier.price)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <p className="text-xs tabular-nums text-zinc-600">
+                  {model.tiers
+                    .map(
+                      (tier) =>
+                        `${formatDurationLabelId(tier.durationHours)} ${formatRupiah(tier.price)}`
+                    )
+                    .join(" · ")}
+                </p>
               )}
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:flex-col lg:items-end">
+            <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
               {model.lowestPrice !== null && (
-                <div className="mr-auto lg:mr-0 lg:text-right">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">
-                    Mulai dari
-                  </p>
-                  <p className="text-xl font-semibold tracking-tight tabular-nums text-zinc-950">
+                <div className="text-left sm:text-right">
+                  <p className="text-[11px] text-zinc-500">Mulai</p>
+                  <p className="text-base font-bold tabular-nums text-zinc-950 sm:text-lg">
                     {formatRupiah(model.lowestPrice)}
                   </p>
                 </div>
               )}
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <Link
                   href={`/katalog/${model.slug}`}
-                  className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100"
+                  className="inline-flex h-9 items-center gap-1 rounded-xl bg-zinc-100 px-3 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-200"
                 >
                   <span>Detail</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -132,10 +121,10 @@ export function ModelCatalogGrid({
                   href={waHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90 active:scale-[0.99]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
-                  <span>Sewa WA</span>
+                  <span>Sewa</span>
                 </a>
               </div>
             </div>
