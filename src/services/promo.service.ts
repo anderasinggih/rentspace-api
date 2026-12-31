@@ -114,32 +114,49 @@ function parsePromoPayload(body: Record<string, unknown>) {
 }
 
 export async function getPromosOverviewData() {
-  const [promoRows, usageStats, branchRows, modelRows] = await Promise.all([
-    db.query.promos.findMany({
-      with: {
-        scopes: {
-          with: {
-            branch: true,
-            unitModel: true,
-          },
-        },
-      },
-      orderBy: [desc(promos.id)],
-    }),
-    db
-      .select({
-        promoId: promoUsages.promoId,
-        totalDiscountGiven: sql<number>`coalesce(sum(${promoUsages.discountAmount}), 0)`,
-        usageRowsCount: sql<number>`count(*)`,
-      })
-      .from(promoUsages)
-      .groupBy(promoUsages.promoId),
-    db.select().from(branches).orderBy(asc(branches.id)),
-    db
-      .select()
-      .from(unitModels)
-      .orderBy(asc(unitModels.brand), asc(unitModels.name)),
-  ]);
+  const [rawPromos, scopeRows, usageStats, branchRows, modelRows] =
+    await Promise.all([
+      db.select().from(promos).orderBy(desc(promos.id)),
+      db.select().from(promoScopes),
+      db
+        .select({
+          promoId: promoUsages.promoId,
+          totalDiscountGiven: sql<number>`coalesce(sum(${promoUsages.discountAmount}), 0)`,
+          usageRowsCount: sql<number>`count(*)`,
+        })
+        .from(promoUsages)
+        .groupBy(promoUsages.promoId),
+      db.select().from(branches).orderBy(asc(branches.id)),
+      db
+        .select()
+        .from(unitModels)
+        .orderBy(asc(unitModels.brand), asc(unitModels.name)),
+    ]);
+
+  const branchMap = new Map(branchRows.map((b) => [b.id, b]));
+  const modelMap = new Map(modelRows.map((m) => [m.id, m]));
+  const scopesByPromo = new Map<
+    number,
+    Array<
+      typeof promoScopes.$inferSelect & {
+        branch: (typeof branchRows)[number] | null;
+        unitModel: (typeof modelRows)[number] | null;
+      }
+    >
+  >();
+  for (const s of scopeRows) {
+    const list = scopesByPromo.get(s.promoId) ?? [];
+    list.push({
+      ...s,
+      branch: s.branchId ? (branchMap.get(s.branchId) ?? null) : null,
+      unitModel: s.unitModelId ? (modelMap.get(s.unitModelId) ?? null) : null,
+    });
+    scopesByPromo.set(s.promoId, list);
+  }
+  const promoRows = rawPromos.map((p) => ({
+    ...p,
+    scopes: scopesByPromo.get(p.id) ?? [],
+  }));
 
   const usageMap = new Map(
     usageStats.map((row) => [

@@ -24,6 +24,7 @@ import {
   type PermissionKey,
 } from "@/lib/rbac";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import { hydrateAdminUsers } from "./db-hydrate.service";
 
 export interface RoleSummaryView {
   id: number;
@@ -58,9 +59,16 @@ export interface UserAccountSummaryView {
 }
 
 async function ensureDefaultRolesExist(): Promise<void> {
-  const existingRows = await db.query.roles.findMany({
-    with: { permissions: true },
-  });
+  const [existingRows, existingPermRows] = await Promise.all([
+    db.select().from(roles),
+    db.select().from(rolePermissions),
+  ]);
+  const permsByRole = new Map<number, Set<string>>();
+  for (const p of existingPermRows) {
+    const set = permsByRole.get(p.roleId) ?? new Set<string>();
+    set.add(p.permissionKey);
+    permsByRole.set(p.roleId, set);
+  }
   const existingMap = new Map(existingRows.map((row) => [row.code, row]));
   const missing = DEFAULT_ROLE_TEMPLATES.filter(
     (tpl) => !existingMap.has(tpl.code)
@@ -71,7 +79,7 @@ async function ensureDefaultRolesExist(): Promise<void> {
     if (!isFullAdminRoleCode(row.code)) {
       continue;
     }
-    const granted = new Set(row.permissions.map((p) => p.permissionKey));
+    const granted = permsByRole.get(row.id) ?? new Set<string>();
     for (const key of ALL_PERMISSION_KEYS) {
       if (!granted.has(key)) {
         missingFullPerms.push({ roleId: row.id, permissionKey: key });
@@ -130,26 +138,31 @@ export async function listBranchesForAccessControl(): Promise<
 
 export async function listRolesWithPermissions(): Promise<RoleSummaryView[]> {
   await ensureDefaultRolesExist();
-  const rows = await db.query.roles.findMany({
-    with: {
-      permissions: true,
-      users: {
-        columns: { id: true },
-      },
-    },
-    orderBy: [asc(roles.id)],
-  });
+  const [roleRows, permRows, userRows] = await Promise.all([
+    db.select().from(roles).orderBy(asc(roles.id)),
+    db.select().from(rolePermissions),
+    db.select({ id: adminUsers.id, roleId: adminUsers.roleId }).from(adminUsers),
+  ]);
 
-  return rows.map((row) => ({
+  const permsByRole = new Map<number, PermissionKey[]>();
+  for (const p of permRows) {
+    const list = permsByRole.get(p.roleId) ?? [];
+    list.push(p.permissionKey as PermissionKey);
+    permsByRole.set(p.roleId, list);
+  }
+  const userCountByRole = new Map<number, number>();
+  for (const u of userRows) {
+    userCountByRole.set(u.roleId, (userCountByRole.get(u.roleId) ?? 0) + 1);
+  }
+
+  return roleRows.map((row) => ({
     id: row.id,
     code: row.code,
     name: row.name,
     description: row.description,
     isSystem: row.isSystem,
-    permissions: row.permissions.map(
-      (item) => item.permissionKey as PermissionKey
-    ),
-    userCount: row.users.length,
+    permissions: permsByRole.get(row.id) ?? [],
+    userCount: userCountByRole.get(row.id) ?? 0,
   }));
 }
 
@@ -273,15 +286,11 @@ export async function deleteCustomRole(rawId: unknown): Promise<void> {
 }
 
 export async function listUsersWithRoles(): Promise<UserAccountSummaryView[]> {
-  const rows = await db.query.adminUsers.findMany({
-    with: {
-      role: true,
-      assignedBranches: {
-        with: { branch: true },
-      },
-    },
-    orderBy: [asc(adminUsers.id)],
-  });
+  const rawRows = await db
+    .select()
+    .from(adminUsers)
+    .orderBy(asc(adminUsers.id));
+  const rows = await hydrateAdminUsers(rawRows);
 
   return rows.map((row) => {
     const sortedAssigned = [...row.assignedBranches].sort(
@@ -457,11 +466,12 @@ export async function updateUserAccount(
   const roleId = assertPositiveInt(input.roleId, "Role pengguna");
   const isActive = Boolean(input.isActive);
 
-  const [existing] = await db.query.adminUsers.findMany({
-    where: eq(adminUsers.id, id),
-    with: { role: true, assignedBranches: true },
-    limit: 1,
-  });
+  const rawExisting = await db
+    .select()
+    .from(adminUsers)
+    .where(eq(adminUsers.id, id))
+    .limit(1);
+  const [existing] = await hydrateAdminUsers(rawExisting);
 
   if (!existing) {
     throw new Error("Akun pengguna tidak ditemukan.");
@@ -566,11 +576,12 @@ export async function deleteUserAccount(
     throw new Error("Anda tidak dapat menghapus akun yang sedang dipakai.");
   }
 
-  const [existing] = await db.query.adminUsers.findMany({
-    where: eq(adminUsers.id, id),
-    with: { role: true },
-    limit: 1,
-  });
+  const rawExisting = await db
+    .select()
+    .from(adminUsers)
+    .where(eq(adminUsers.id, id))
+    .limit(1);
+  const [existing] = await hydrateAdminUsers(rawExisting);
 
   if (!existing) {
     throw new Error("Akun pengguna tidak ditemukan.");

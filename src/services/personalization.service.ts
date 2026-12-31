@@ -24,6 +24,7 @@ import {
   assertValidRentalPurposeCode,
   listRentalPurposes,
 } from "./crm-config.service";
+import { hydrateOrders } from "./db-hydrate.service";
 import { runGeminiPromptWithFailover } from "./gemini.service";
 
 export interface CustomerPersonalizationView {
@@ -125,10 +126,11 @@ export async function updateCustomerPersonalization(
 export async function syncCustomerPrimaryPurpose(
   customerId: number
 ): Promise<string | null> {
-  const orderRows = await db.query.orders.findMany({
-    where: eq(orders.customerId, customerId),
-    with: { status: true },
-  });
+  const orderRows = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.customerId, customerId))
+    .then(hydrateOrders);
 
   const bestCode = computePrimaryPurposeCode(
     orderRows.map((ord) => ({
@@ -160,16 +162,13 @@ export async function analyzeCustomerPersonalizationWithAi(
 
   const [[customer], orderRows, purposes, [conv]] = await Promise.all([
     db.select().from(customers).where(eq(customers.id, customerId)).limit(1),
-    db.query.orders.findMany({
-      where: eq(orders.customerId, customerId),
-      with: {
-        status: true,
-        branch: true,
-        items: { with: { unit: { with: { unitModel: true } } } },
-      },
-      orderBy: [desc(orders.id)],
-      limit: 8,
-    }),
+    db
+      .select()
+      .from(orders)
+      .where(eq(orders.customerId, customerId))
+      .orderBy(desc(orders.id))
+      .limit(8)
+      .then(hydrateOrders),
     listRentalPurposes(false),
     db
       .select({ id: waConversations.id, adminNotes: waConversations.adminNotes })
@@ -291,15 +290,13 @@ export async function generatePersonalizedMarketingDraft(
     [bizNameRow],
   ] = await Promise.all([
     db.select().from(customers).where(eq(customers.id, customerId)).limit(1),
-    db.query.orders.findMany({
-      where: eq(orders.customerId, customerId),
-      with: {
-        status: true,
-        items: { with: { unit: { with: { unitModel: true } } } },
-      },
-      orderBy: [desc(orders.id)],
-      limit: 5,
-    }),
+    db
+      .select()
+      .from(orders)
+      .where(eq(orders.customerId, customerId))
+      .orderBy(desc(orders.id))
+      .limit(5)
+      .then(hydrateOrders),
     listRentalPurposes(true),
     db
       .select()

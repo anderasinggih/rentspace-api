@@ -27,6 +27,10 @@ import {
   type PurposeAnalyticsRow,
 } from "@/lib/rental-purpose";
 import { getRequiredSetting } from "@/lib/settings";
+import {
+  hydrateFinancialTransactions,
+  hydrateOrders,
+} from "./db-hydrate.service";
 
 export interface DashboardOperationsSnapshot {
   totalUnits: number;
@@ -347,20 +351,15 @@ export async function getDashboardOverviewData(input?: {
       .orderBy(asc(branches.id)),
     emptyBranchScope
       ? Promise.resolve([])
-      : db.query.financialTransactions.findMany({
-          where: effectiveBranchIds
-            ? inArray(financialTransactions.branchId, effectiveBranchIds)
-            : undefined,
-          with: {
-            branch: true,
-            financialCategory: true,
-            payment: {
-              with: {
-                paymentMethod: true,
-              },
-            },
-          },
-        }),
+      : db
+          .select()
+          .from(financialTransactions)
+          .where(
+            effectiveBranchIds
+              ? inArray(financialTransactions.branchId, effectiveBranchIds)
+              : undefined
+          )
+          .then(hydrateFinancialTransactions),
     emptyBranchScope
       ? Promise.resolve([])
       : effectiveBranchIds
@@ -381,29 +380,15 @@ export async function getDashboardOverviewData(input?: {
             .from(units),
     emptyBranchScope
       ? Promise.resolve([])
-      : db.query.orders.findMany({
-          where: effectiveBranchIds
-            ? inArray(orders.branchId, effectiveBranchIds)
-            : undefined,
-          with: {
-            status: true,
-            customer: true,
-            payments: {
-              with: {
-                paymentMethod: true,
-              },
-            },
-            items: {
-              with: {
-                unit: {
-                  with: {
-                    unitModel: true,
-                  },
-                },
-              },
-            },
-          },
-        }),
+      : db
+          .select()
+          .from(orders)
+          .where(
+            effectiveBranchIds
+              ? inArray(orders.branchId, effectiveBranchIds)
+              : undefined
+          )
+          .then(hydrateOrders),
     db.select({ id: customers.id }).from(customers),
     db
       .select({

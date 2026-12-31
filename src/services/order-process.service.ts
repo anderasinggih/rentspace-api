@@ -6,6 +6,7 @@ import {
   financialCategories,
   financialTransactions,
   orderHistories,
+  orderItems,
   orders,
   orderStatuses,
   payments,
@@ -63,6 +64,26 @@ async function getFinancialCategoryByCode(executor: DbExecutor, code: string) {
   return category;
 }
 
+async function loadOrderWithStatus(executor: DbExecutor, orderId: number) {
+  const [order] = await executor
+    .select()
+    .from(orders)
+    .where(eq(orders.id, orderId))
+    .limit(1);
+  if (!order) {
+    throw new Error("Transaksi tidak ditemukan.");
+  }
+  const [status] = await executor
+    .select()
+    .from(orderStatuses)
+    .where(eq(orderStatuses.id, order.statusId))
+    .limit(1);
+  if (!status) {
+    throw new Error("Status transaksi tidak ditemukan.");
+  }
+  return { ...order, status };
+}
+
 export async function validatePaymentProcess(input: {
   orderId: number;
   paymentMethodId: number;
@@ -85,14 +106,7 @@ export async function validatePaymentProcess(input: {
       .where(eq(orders.id, input.orderId))
       .for("update");
 
-    const order = await tx.query.orders.findFirst({
-      where: eq(orders.id, input.orderId),
-      with: { status: true },
-    });
-
-    if (!order) {
-      throw new Error("Transaksi tidak ditemukan.");
-    }
+    const order = await loadOrderWithStatus(tx, input.orderId);
     if (order.status.code === "cancel") {
       throw new Error("Transaksi yang dibatalkan tidak dapat divalidasi pembayarannya.");
     }
@@ -196,14 +210,7 @@ export async function handoverUnitProcess(input: {
   actorName: string;
 }): Promise<void> {
   await db.transaction(async (tx) => {
-    const order = await tx.query.orders.findFirst({
-      where: eq(orders.id, input.orderId),
-      with: { status: true },
-    });
-
-    if (!order) {
-      throw new Error("Transaksi tidak ditemukan.");
-    }
+    const order = await loadOrderWithStatus(tx, input.orderId);
     if (order.status.code !== "paid" && order.status.code !== "pending") {
       throw new Error(
         `Serah terima unit hanya dapat dilakukan saat status 'pending' atau 'paid' (saat ini: ${order.status.code}).`
@@ -264,14 +271,7 @@ export async function payAndHandoverProcess(input: {
       .where(eq(orders.id, input.orderId))
       .for("update");
 
-    const order = await tx.query.orders.findFirst({
-      where: eq(orders.id, input.orderId),
-      with: { status: true },
-    });
-
-    if (!order) {
-      throw new Error("Transaksi tidak ditemukan.");
-    }
+    const order = await loadOrderWithStatus(tx, input.orderId);
     if (order.status.code !== "pending" && order.status.code !== "paid") {
       throw new Error(
         `Bayar & Serahkan hanya tersedia saat status Menunggu Bayar atau Siap Ambil.`
@@ -364,14 +364,7 @@ export async function completeReturnProcess(input: {
       .where(eq(orders.id, input.orderId))
       .for("update");
 
-    const order = await tx.query.orders.findFirst({
-      where: eq(orders.id, input.orderId),
-      with: { status: true },
-    });
-
-    if (!order) {
-      throw new Error("Transaksi tidak ditemukan.");
-    }
+    const order = await loadOrderWithStatus(tx, input.orderId);
     if (order.status.code !== "rent" && order.status.code !== "paid") {
       throw new Error(
         `Pengembalian hanya valid untuk status 'paid' atau 'rent' (saat ini: ${order.status.code}).`
@@ -465,14 +458,7 @@ export async function cancelOrderProcess(input: {
   actorName: string;
 }): Promise<void> {
   await db.transaction(async (tx) => {
-    const order = await tx.query.orders.findFirst({
-      where: eq(orders.id, input.orderId),
-      with: { status: true },
-    });
-
-    if (!order) {
-      throw new Error("Transaksi tidak ditemukan.");
-    }
+    const order = await loadOrderWithStatus(tx, input.orderId);
     if (order.status.code === "completed" || order.status.code === "cancel") {
       throw new Error(
         `Transaksi berstatus '${order.status.code}' tidak dapat dibatalkan.`
@@ -534,14 +520,12 @@ export async function reopenOrderProcess(input: {
   actorName: string;
 }): Promise<{ newStatusCode: string; newStatusLabel: string }> {
   const result = await db.transaction(async (tx) => {
-    const order = await tx.query.orders.findFirst({
-      where: eq(orders.id, input.orderId),
-      with: { status: true, items: true },
-    });
-
-    if (!order) {
-      throw new Error("Transaksi tidak ditemukan.");
-    }
+    const baseOrder = await loadOrderWithStatus(tx, input.orderId);
+    const items = await tx
+      .select()
+      .from(orderItems)
+      .where(eq(orderItems.orderId, baseOrder.id));
+    const order = { ...baseOrder, items };
     if (order.status.code !== "cancel") {
       throw new Error(
         `Transaksi ${order.bookingCode} sudah berstatus '${order.status.label}', tidak perlu diaktifkan kembali.`

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, orders } from "@/db/schema";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import { hydrateOrders } from "./db-hydrate.service";
 import { sendWaTextMessage } from "./wa-gateway.service";
 
 export async function sendGroupNotification(message: string): Promise<boolean> {
@@ -52,17 +53,12 @@ export async function notifyOrderLifecycleEvent(input: {
   actorName?: string;
 }): Promise<void> {
   try {
-    const order = await db.query.orders.findFirst({
-      where: eq(orders.id, input.orderId),
-      with: {
-        customer: true,
-        branch: true,
-        status: true,
-        items: {
-          with: { unit: { with: { unitModel: true } } },
-        },
-      },
-    });
+    const [order] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, input.orderId))
+      .limit(1)
+      .then(hydrateOrders);
 
     if (!order) {
       return;

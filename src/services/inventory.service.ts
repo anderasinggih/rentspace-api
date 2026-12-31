@@ -15,6 +15,12 @@ import {
 } from "@/db/schema";
 import { assertNonEmpty, assertPhone08, assertPositiveInt } from "@/lib/validation";
 import { recordActivity } from "@/services/activity.service";
+import {
+  hydrateBranches,
+  hydrateMaintenances,
+  hydrateUnitModels,
+  hydrateUnits,
+} from "./db-hydrate.service";
 
 export interface InventoryActor {
   userId: number;
@@ -87,36 +93,35 @@ export async function getUnitsOverviewData(
   ] = await Promise.all([
     emptyScope
       ? Promise.resolve([])
-      : db.query.branches.findMany({
-          where: scopedIds ? inArray(branches.id, scopedIds) : undefined,
-          with: { location: true },
-          orderBy: [asc(branches.id)],
-        }),
+      : db
+          .select()
+          .from(branches)
+          .where(scopedIds ? inArray(branches.id, scopedIds) : undefined)
+          .orderBy(asc(branches.id))
+          .then(hydrateBranches),
     db.select().from(unitCategories).orderBy(asc(unitCategories.sortOrder)),
-    db.query.unitModels.findMany({
-      with: { category: true, pricingTiers: true },
-      orderBy: [asc(unitModels.brand), asc(unitModels.name)],
-    }),
+    db
+      .select()
+      .from(unitModels)
+      .orderBy(asc(unitModels.brand), asc(unitModels.name))
+      .then(hydrateUnitModels),
     db
       .select()
       .from(unitPricingTiers)
       .orderBy(asc(unitPricingTiers.unitModelId), asc(unitPricingTiers.durationHours)),
     emptyScope
       ? Promise.resolve([])
-      : db.query.units.findMany({
-          where: scopedIds ? inArray(units.branchId, scopedIds) : undefined,
-          with: {
-            branch: true,
-            unitModel: { with: { category: true } },
-          },
-          orderBy: [asc(units.unitCode)],
-        }),
-    db.query.unitMaintenances.findMany({
-      with: {
-        unit: { with: { branch: true, unitModel: true } },
-      },
-      orderBy: [desc(unitMaintenances.startAt)],
-    }),
+      : db
+          .select()
+          .from(units)
+          .where(scopedIds ? inArray(units.branchId, scopedIds) : undefined)
+          .orderBy(asc(units.unitCode))
+          .then(hydrateUnits),
+    db
+      .select()
+      .from(unitMaintenances)
+      .orderBy(desc(unitMaintenances.startAt))
+      .then(hydrateMaintenances),
     db
       .select({ branchId: units.branchId, total: count() })
       .from(units)

@@ -6,6 +6,7 @@ import {
   financialCategories,
   financialTransactions,
 } from "@/db/schema";
+import { hydrateFinancialTransactions } from "./db-hydrate.service";
 import {
   formatFinanceLedgerCsv,
   type FinanceLedgerExportRow,
@@ -89,19 +90,15 @@ export async function getFinanceOverviewData(
   const [ledgerRows, branchRows, categoryRows] = await Promise.all([
     effectiveBranchIds && effectiveBranchIds.length === 0
       ? Promise.resolve([])
-      : db.query.financialTransactions.findMany({
-          where: conditions.length > 0 ? and(...conditions) : undefined,
-          with: {
-            branch: true,
-            financialCategory: true,
-            order: true,
-            payment: true,
-          },
-          orderBy: [
+      : db
+          .select()
+          .from(financialTransactions)
+          .where(conditions.length > 0 ? and(...conditions) : undefined)
+          .orderBy(
             desc(financialTransactions.transactionDate),
-            desc(financialTransactions.id),
-          ],
-        }),
+            desc(financialTransactions.id)
+          )
+          .then(hydrateFinancialTransactions),
     db
       .select({ id: branches.id, name: branches.name, code: branches.code })
       .from(branches)

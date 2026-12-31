@@ -59,17 +59,19 @@ export async function assertMaintenanceBranchAccess(
   rawMaintenanceId: unknown
 ): Promise<number> {
   const maintId = assertPositiveInt(rawMaintenanceId, "ID maintenance");
-  const row = await db.query.unitMaintenances.findFirst({
-    where: eq(unitMaintenances.id, maintId),
-    with: { unit: { columns: { branchId: true } } },
-  });
+  const [row] = await db
+    .select({ branchId: units.branchId })
+    .from(unitMaintenances)
+    .innerJoin(units, eq(unitMaintenances.unitId, units.id))
+    .where(eq(unitMaintenances.id, maintId))
+    .limit(1);
 
   if (!row) {
     throw new Error("Jadwal maintenance tidak ditemukan.");
   }
 
-  assertBranchAccess(actor, row.unit.branchId, `Maintenance #${maintId}`);
-  return row.unit.branchId;
+  assertBranchAccess(actor, row.branchId, `Maintenance #${maintId}`);
+  return row.branchId;
 }
 
 export async function assertFinanceEntryBranchAccess(

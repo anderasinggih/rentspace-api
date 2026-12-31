@@ -23,6 +23,7 @@ import {
   assertValidCrmStatusCode,
   getDefaultCrmStatusCode,
 } from "@/services/crm-config.service";
+import { hydrateConversations, hydrateOrders } from "./db-hydrate.service";
 
 export interface CustomersSummaryDto {
   totalCount: number;
@@ -53,24 +54,12 @@ export async function getCustomersOverviewData() {
     purposeRows,
   ] = await Promise.all([
     db.select().from(customers).orderBy(desc(customers.id)),
-    db.query.orders.findMany({
-      with: {
-        status: true,
-        branch: true,
-        items: {
-          with: {
-            unit: { with: { unitModel: true } },
-          },
-        },
-      },
-      orderBy: [desc(orders.id)],
-    }),
-    db.query.waConversations.findMany({
-      with: {
-        labels: { with: { label: true } },
-      },
-      orderBy: [desc(waConversations.lastMessageAt)],
-    }),
+    db.select().from(orders).orderBy(desc(orders.id)).then(hydrateOrders),
+    db
+      .select()
+      .from(waConversations)
+      .orderBy(desc(waConversations.lastMessageAt))
+      .then(hydrateConversations),
     db
       .select()
       .from(crmStatuses)

@@ -15,6 +15,7 @@ import {
 } from "@/lib/invoice-token";
 import { generateDynamicQrisDataUrl } from "@/lib/qris";
 import { getOrderInvoiceHref, isLegacyNumericId } from "@/lib/route-slugs";
+import { hydrateOrders } from "./db-hydrate.service";
 import { getStaticQrisInfo } from "./qris-settings.service";
 
 export interface DynamicQrisOption {
@@ -111,24 +112,13 @@ export async function getOrderInvoiceData(
   requestOrigin?: string | null
 ): Promise<OrderInvoiceData> {
   const [order, settingRows, activeMethods] = await Promise.all([
-    db.query.orders.findFirst({
-      where: eq(orders.id, orderId),
-      with: {
-        customer: true,
-        branch: { with: { location: true } },
-        status: true,
-        agreement: true,
-        promoUsages: true,
-        items: {
-          with: {
-            unit: { with: { unitModel: true } },
-          },
-        },
-        payments: {
-          with: { paymentMethod: true },
-        },
-      },
-    }),
+    db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, orderId))
+      .limit(1)
+      .then(hydrateOrders)
+      .then((rows) => rows[0] ?? null),
     db
       .select()
       .from(appSettings)

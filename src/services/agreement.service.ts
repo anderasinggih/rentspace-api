@@ -23,6 +23,7 @@ import {
 import { formatDateTimeId } from "@/lib/format";
 import { verifyInvoiceShareToken } from "@/lib/invoice-token";
 import { saveChatMediaBuffer } from "@/lib/media-storage";
+import { hydrateOrders } from "./db-hydrate.service";
 import { getOrderInvoiceHref } from "@/lib/route-slugs";
 import { assertPositiveInt } from "@/lib/validation";
 import { phone08ToWaJid } from "@/lib/whatsapp-format";
@@ -84,18 +85,12 @@ export async function sendAgreementPdfToWhatsApp(orderId: number): Promise<{
   waSentAt: string | null;
 }> {
   const id = assertPositiveInt(orderId, "ID transaksi");
-  const order = await db.query.orders.findFirst({
-    where: eq(orders.id, id),
-    with: {
-      customer: true,
-      agreement: true,
-      items: {
-        with: {
-          unit: { with: { unitModel: true } },
-        },
-      },
-    },
-  });
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.id, id))
+    .limit(1)
+    .then(hydrateOrders);
 
   if (!order || !order.agreement) {
     throw new Error("Surat perjanjian untuk transaksi ini belum ditandatangani.");
@@ -223,20 +218,13 @@ export async function signOrderAgreementPublic(input: {
   const signaturePngBuffer = parseSignaturePngDataUrl(input.signatureDataUrl);
 
   const [order, settingRows] = await Promise.all([
-    db.query.orders.findFirst({
-      where: eq(orders.bookingCode, normalizedCode),
-      with: {
-        customer: true,
-        branch: { with: { location: true } },
-        status: true,
-        agreement: true,
-        items: {
-          with: {
-            unit: { with: { unitModel: true } },
-          },
-        },
-      },
-    }),
+    db
+      .select()
+      .from(orders)
+      .where(eq(orders.bookingCode, normalizedCode))
+      .limit(1)
+      .then(hydrateOrders)
+      .then((rows) => rows[0] ?? null),
     db
       .select()
       .from(appSettings)
@@ -433,10 +421,12 @@ export async function readOrderAgreementPdf(orderId: number): Promise<{
   downloadFileName: string;
 }> {
   const id = assertPositiveInt(orderId, "ID transaksi");
-  const order = await db.query.orders.findFirst({
-    where: eq(orders.id, id),
-    with: { agreement: true },
-  });
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.id, id))
+    .limit(1)
+    .then(hydrateOrders);
 
   if (!order || !order.agreement) {
     throw new Error("Surat perjanjian untuk transaksi ini belum tersedia.");

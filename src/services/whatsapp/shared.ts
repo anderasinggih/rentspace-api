@@ -17,6 +17,7 @@ import {
 } from "@/lib/takeover";
 import type { ParsedValidateCommand } from "@/lib/whatsapp-format";
 import { getOrderInvoiceData } from "../invoice.service";
+import { hydrateOrders } from "../db-hydrate.service";
 import { validatePaymentProcess } from "../order-process.service";
 
 export function formatMessagePreview(
@@ -76,12 +77,13 @@ export async function findLatestUnpaidOrderForConversation(conv: {
     return null;
   }
 
-  const customerOrders = await db.query.orders.findMany({
-    where: eq(orders.customerId, customerId),
-    with: { status: true, customer: true },
-    orderBy: [desc(orders.id)],
-    limit: 5,
-  });
+  const customerOrders = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.customerId, customerId))
+    .orderBy(desc(orders.id))
+    .limit(5)
+    .then(hydrateOrders);
 
   return (
     customerOrders.find(
@@ -108,12 +110,13 @@ export async function findLatestOrderForConversation(conv: {
     return null;
   }
 
-  const [latestOrder] = await db.query.orders.findMany({
-    where: eq(orders.customerId, customerId),
-    with: { status: true, customer: true },
-    orderBy: [desc(orders.id)],
-    limit: 1,
-  });
+  const [latestOrder] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.customerId, customerId))
+    .orderBy(desc(orders.id))
+    .limit(1)
+    .then(hydrateOrders);
 
   return latestOrder ?? null;
 }
@@ -132,10 +135,12 @@ export async function executeAdminValidateCommand(input: {
     | null = null;
 
   if (input.command.bookingCode) {
-    const found = await db.query.orders.findFirst({
-      where: eq(orders.bookingCode, input.command.bookingCode),
-      with: { status: true, customer: true },
-    });
+    const [found] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.bookingCode, input.command.bookingCode))
+      .limit(1)
+      .then(hydrateOrders);
     targetOrder = found ?? null;
   } else {
     targetOrder = await findLatestUnpaidOrderForConversation(input.conv);

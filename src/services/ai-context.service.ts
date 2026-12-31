@@ -18,6 +18,11 @@ import {
 } from "@/db/schema";
 import { formatConversationMemoryForPrompt } from "@/lib/conversation-memory";
 import { resolveCustomerLevel } from "@/lib/crm-level";
+import {
+  hydrateBranches,
+  hydrateOrders,
+  hydrateUnitModels,
+} from "./db-hydrate.service";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import {
   buildPublicInvoicePath,
@@ -52,19 +57,18 @@ export async function buildLiveRentalContextMarkdown(): Promise<{
             "late_fee_per_hour",
           ])
         ),
-      db.query.branches.findMany({
-        where: eq(branches.isActive, true),
-        with: { location: true },
-        orderBy: [asc(branches.id)],
-      }),
-      db.query.unitModels.findMany({
-        where: eq(unitModels.isActive, true),
-        with: {
-          category: true,
-          pricingTiers: true,
-        },
-        orderBy: [asc(unitModels.name)],
-      }),
+      db
+        .select()
+        .from(branches)
+        .where(eq(branches.isActive, true))
+        .orderBy(asc(branches.id))
+        .then(hydrateBranches),
+      db
+        .select()
+        .from(unitModels)
+        .where(eq(unitModels.isActive, true))
+        .orderBy(asc(unitModels.name))
+        .then(hydrateUnitModels),
       db
         .select({
           branchId: units.branchId,
@@ -273,16 +277,13 @@ export async function buildCustomerLiveOrdersMarkdown(
 
   const [orderRows, [urlSetting], [crmStatusRow], levelRows, purposeRows] =
     await Promise.all([
-      db.query.orders.findMany({
-        where: eq(orders.customerId, customer.id),
-        with: {
-          status: true,
-          branch: { with: { location: true } },
-          items: { with: { unit: { with: { unitModel: true } } } },
-        },
-        orderBy: [desc(orders.id)],
-        limit: 20,
-      }),
+      db
+        .select()
+        .from(orders)
+        .where(eq(orders.customerId, customer.id))
+        .orderBy(desc(orders.id))
+        .limit(20)
+        .then(hydrateOrders),
       db
         .select({ value: appSettings.value })
         .from(appSettings)

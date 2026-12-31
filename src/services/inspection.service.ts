@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { saveChatMediaBuffer } from "@/lib/media-storage";
 import { assertPositiveInt } from "@/lib/validation";
+import { hydrateOrders } from "./db-hydrate.service";
 import { phone08ToWaJid } from "@/lib/whatsapp-format";
 import {
   sendWaMediaMessage,
@@ -70,15 +71,12 @@ export async function createOrderInspection(params: {
 }): Promise<OrderInspectionDto[]> {
   const orderId = assertPositiveInt(params.rawOrderId, "ID transaksi");
 
-  const order = await db.query.orders.findFirst({
-    where: eq(orders.id, orderId),
-    with: {
-      customer: true,
-      items: {
-        with: { unit: { with: { unitModel: true } } },
-      },
-    },
-  });
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.id, orderId))
+    .limit(1)
+    .then(hydrateOrders);
   if (!order) {
     throw new Error("Transaksi tidak ditemukan.");
   }

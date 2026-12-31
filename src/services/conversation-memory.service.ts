@@ -9,6 +9,7 @@ import {
 } from "@/lib/conversation-memory";
 import { isWaGroupJid } from "@/lib/route-slugs";
 import { assertPositiveInt } from "@/lib/validation";
+import { hydrateConversations } from "./db-hydrate.service";
 import { getGeminiConfig, runGeminiPromptWithFailover } from "./gemini.service";
 
 const inflightMemoryUpdates = new Set<number>();
@@ -66,10 +67,12 @@ export async function refreshConversationMemory(
   const id = assertPositiveInt(conversationId, "ID percakapan");
   const force = Boolean(options?.force);
 
-  const conv = await db.query.waConversations.findFirst({
-    where: eq(waConversations.id, id),
-    with: { customer: true },
-  });
+  const [conv] = await db
+    .select()
+    .from(waConversations)
+    .where(eq(waConversations.id, id))
+    .limit(1)
+    .then(hydrateConversations);
 
   if (!conv) {
     throw new Error("Percakapan WhatsApp tidak ditemukan.");

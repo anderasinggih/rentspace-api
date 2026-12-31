@@ -18,6 +18,7 @@ import {
 } from "@/lib/chat-grouping";
 import { formatRupiah } from "@/lib/format";
 import { evaluatePromoDiscount } from "@/lib/promo-engine";
+import { hydrateUnits } from "../db-hydrate.service";
 import { matchRentalPurposeCode } from "@/lib/rental-purpose";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import { findBusyUnitIds } from "../availability.service";
@@ -46,18 +47,17 @@ export async function handleCheckUnitAvailability(
       ? input.args.modelQuery.trim().toLowerCase()
       : "";
 
-  const candidateUnits = await db.query.units.findMany({
-    where: and(
-      eq(units.branchId, branch.id),
-      eq(units.operationalStatus, "available")
-    ),
-    with: {
-      unitModel: {
-        with: { pricingTiers: true },
-      },
-    },
-    orderBy: [asc(units.unitCode)],
-  });
+  const candidateUnits = await db
+    .select()
+    .from(units)
+    .where(
+      and(
+        eq(units.branchId, branch.id),
+        eq(units.operationalStatus, "available")
+      )
+    )
+    .orderBy(asc(units.unitCode))
+    .then(hydrateUnits);
 
   const filteredUnits = modelQuery
     ? candidateUnits.filter((unit) =>

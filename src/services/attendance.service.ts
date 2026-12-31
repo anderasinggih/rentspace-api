@@ -6,6 +6,7 @@ import {
   branches,
   employeeAttendances,
   employeeSchedules,
+  roles,
 } from "@/db/schema";
 import {
   assertTimeHm,
@@ -25,6 +26,7 @@ import {
 import { getRequiredSetting } from "@/lib/settings";
 import { assertPositiveInt } from "@/lib/validation";
 import { recordActivity } from "./activity.service";
+import { hydrateAdminUsers } from "./db-hydrate.service";
 
 export interface AttendanceBranchOption {
   id: number;
@@ -183,58 +185,70 @@ export async function getAttendanceWorkspaceData(input: {
             )
             .orderBy(asc(branches.id));
 
-  const myTodaySchedules = await db.query.employeeSchedules.findMany({
-    where: and(
-      eq(employeeSchedules.userId, input.userId),
-      eq(employeeSchedules.dayOfWeek, nowInfo.dayOfWeek)
-    ),
-    with: {
-      branch: {
-        columns: { id: true, code: true, name: true },
-      },
-    },
-    limit: 1,
-  });
+  const [todayScheduleRow] = await db
+    .select({
+      dayOfWeek: employeeSchedules.dayOfWeek,
+      branchId: employeeSchedules.branchId,
+      branchCode: branches.code,
+      branchName: branches.name,
+      startTime: employeeSchedules.startTime,
+      endTime: employeeSchedules.endTime,
+      isOff: employeeSchedules.isOff,
+      toleranceMinutes: employeeSchedules.toleranceMinutes,
+    })
+    .from(employeeSchedules)
+    .innerJoin(branches, eq(employeeSchedules.branchId, branches.id))
+    .where(
+      and(
+        eq(employeeSchedules.userId, input.userId),
+        eq(employeeSchedules.dayOfWeek, nowInfo.dayOfWeek)
+      )
+    )
+    .limit(1);
 
-  const todayScheduleRow = myTodaySchedules[0] ?? null;
   const todaySchedule: EmployeeDayScheduleView | null = todayScheduleRow
-    ? {
-        dayOfWeek: todayScheduleRow.dayOfWeek,
-        branchId: todayScheduleRow.branchId,
-        branchCode: todayScheduleRow.branch.code,
-        branchName: todayScheduleRow.branch.name,
-        startTime: todayScheduleRow.startTime,
-        endTime: todayScheduleRow.endTime,
-        isOff: todayScheduleRow.isOff,
-        toleranceMinutes: todayScheduleRow.toleranceMinutes,
-      }
+    ? todayScheduleRow
     : null;
 
-  const myTodayRecordRow = await db.query.employeeAttendances.findFirst({
-    where: and(
-      eq(employeeAttendances.userId, input.userId),
-      eq(employeeAttendances.workDate, nowInfo.workDate)
-    ),
-    with: {
-      user: {
-        columns: { id: true, displayName: true },
-        with: { role: { columns: { name: true } } },
-      },
-      branch: {
-        columns: { id: true, code: true, name: true },
-      },
-    },
-  });
+  const [myTodayRecordRow] = await db
+    .select({
+      id: employeeAttendances.id,
+      userId: employeeAttendances.userId,
+      userName: adminUsers.displayName,
+      roleName: roles.name,
+      branchId: employeeAttendances.branchId,
+      branchCode: branches.code,
+      branchName: branches.name,
+      workDate: employeeAttendances.workDate,
+      scheduledStart: employeeAttendances.scheduledStart,
+      scheduledEnd: employeeAttendances.scheduledEnd,
+      clockInAt: employeeAttendances.clockInAt,
+      clockOutAt: employeeAttendances.clockOutAt,
+      status: employeeAttendances.status,
+      lateMinutes: employeeAttendances.lateMinutes,
+      notes: employeeAttendances.notes,
+    })
+    .from(employeeAttendances)
+    .innerJoin(adminUsers, eq(employeeAttendances.userId, adminUsers.id))
+    .innerJoin(roles, eq(adminUsers.roleId, roles.id))
+    .innerJoin(branches, eq(employeeAttendances.branchId, branches.id))
+    .where(
+      and(
+        eq(employeeAttendances.userId, input.userId),
+        eq(employeeAttendances.workDate, nowInfo.workDate)
+      )
+    )
+    .limit(1);
 
   const todayRecord: AttendanceRecordView | null = myTodayRecordRow
     ? {
         id: myTodayRecordRow.id,
         userId: myTodayRecordRow.userId,
-        userName: myTodayRecordRow.user.displayName,
-        roleName: myTodayRecordRow.user.role.name,
+        userName: myTodayRecordRow.userName,
+        roleName: myTodayRecordRow.roleName,
         branchId: myTodayRecordRow.branchId,
-        branchCode: myTodayRecordRow.branch.code,
-        branchName: myTodayRecordRow.branch.name,
+        branchCode: myTodayRecordRow.branchCode,
+        branchName: myTodayRecordRow.branchName,
         workDate: myTodayRecordRow.workDate,
         scheduledStart: myTodayRecordRow.scheduledStart,
         scheduledEnd: myTodayRecordRow.scheduledEnd,
@@ -278,32 +292,43 @@ export async function getAttendanceWorkspaceData(input: {
 
   const rawRecords = hasEmptyBranchScope
     ? []
-    : await db.query.employeeAttendances.findMany({
-        where: and(...conditions),
-        with: {
-          user: {
-            columns: { id: true, displayName: true },
-            with: { role: { columns: { name: true } } },
-          },
-          branch: {
-            columns: { id: true, code: true, name: true },
-          },
-        },
-        orderBy: [
+    : await db
+        .select({
+          id: employeeAttendances.id,
+          userId: employeeAttendances.userId,
+          userName: adminUsers.displayName,
+          roleName: roles.name,
+          branchId: employeeAttendances.branchId,
+          branchCode: branches.code,
+          branchName: branches.name,
+          workDate: employeeAttendances.workDate,
+          scheduledStart: employeeAttendances.scheduledStart,
+          scheduledEnd: employeeAttendances.scheduledEnd,
+          clockInAt: employeeAttendances.clockInAt,
+          clockOutAt: employeeAttendances.clockOutAt,
+          status: employeeAttendances.status,
+          lateMinutes: employeeAttendances.lateMinutes,
+          notes: employeeAttendances.notes,
+        })
+        .from(employeeAttendances)
+        .innerJoin(adminUsers, eq(employeeAttendances.userId, adminUsers.id))
+        .innerJoin(roles, eq(adminUsers.roleId, roles.id))
+        .innerJoin(branches, eq(employeeAttendances.branchId, branches.id))
+        .where(and(...conditions))
+        .orderBy(
           desc(employeeAttendances.workDate),
           desc(employeeAttendances.clockInAt),
-          desc(employeeAttendances.id),
-        ],
-      });
+          desc(employeeAttendances.id)
+        );
 
   const records: AttendanceRecordView[] = rawRecords.map((row) => ({
     id: row.id,
     userId: row.userId,
-    userName: row.user.displayName,
-    roleName: row.user.role.name,
+    userName: row.userName,
+    roleName: row.roleName,
     branchId: row.branchId,
-    branchCode: row.branch.code,
-    branchName: row.branch.name,
+    branchCode: row.branchCode,
+    branchName: row.branchName,
     workDate: row.workDate,
     scheduledStart: row.scheduledStart,
     scheduledEnd: row.scheduledEnd,
@@ -352,23 +377,45 @@ export async function getAttendanceWorkspaceData(input: {
 
   let employees: EmployeeScheduleDirectoryItem[] = [];
   if (input.canManage && !hasEmptyBranchScope) {
-    const userRows = await db.query.adminUsers.findMany({
-      where: eq(adminUsers.isActive, true),
-      with: {
-        role: { columns: { name: true } },
-        assignedBranches: {
-          with: {
-            branch: { columns: { id: true, code: true, name: true } },
-          },
-        },
-        schedules: {
-          with: {
-            branch: { columns: { id: true, code: true, name: true } },
-          },
-        },
-      },
-      orderBy: [asc(adminUsers.displayName)],
-    });
+    const [rawUserRows, scheduleRows] = await Promise.all([
+      db
+        .select()
+        .from(adminUsers)
+        .where(eq(adminUsers.isActive, true))
+        .orderBy(asc(adminUsers.displayName)),
+      db
+        .select({
+          userId: employeeSchedules.userId,
+          dayOfWeek: employeeSchedules.dayOfWeek,
+          branchId: employeeSchedules.branchId,
+          branchCode: branches.code,
+          branchName: branches.name,
+          startTime: employeeSchedules.startTime,
+          endTime: employeeSchedules.endTime,
+          isOff: employeeSchedules.isOff,
+          toleranceMinutes: employeeSchedules.toleranceMinutes,
+        })
+        .from(employeeSchedules)
+        .innerJoin(branches, eq(employeeSchedules.branchId, branches.id))
+        .orderBy(asc(employeeSchedules.dayOfWeek)),
+    ]);
+
+    const userRows = await hydrateAdminUsers(rawUserRows);
+    const schedulesByUser = new Map<number, EmployeeDayScheduleView[]>();
+    for (const s of scheduleRows) {
+      const list = schedulesByUser.get(s.userId) ?? [];
+      list.push({
+        dayOfWeek: s.dayOfWeek,
+        branchId: s.branchId,
+        branchCode: s.branchCode,
+        branchName: s.branchName,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        isOff: s.isOff,
+        toleranceMinutes: s.toleranceMinutes,
+      });
+      schedulesByUser.set(s.userId, list);
+    }
 
     const allowedSet =
       input.allowedBranchIds !== null ? new Set(input.allowedBranchIds) : null;
@@ -387,18 +434,7 @@ export async function getAttendanceWorkspaceData(input: {
         const sortedAssigned = [...user.assignedBranches].sort(
           (a, b) => a.branchId - b.branchId
         );
-        const sortedSchedules = [...user.schedules]
-          .sort((a, b) => a.dayOfWeek - b.dayOfWeek)
-          .map((item) => ({
-            dayOfWeek: item.dayOfWeek,
-            branchId: item.branchId,
-            branchCode: item.branch.code,
-            branchName: item.branch.name,
-            startTime: item.startTime,
-            endTime: item.endTime,
-            isOff: item.isOff,
-            toleranceMinutes: item.toleranceMinutes,
-          }));
+        const sortedSchedules = schedulesByUser.get(user.id) ?? [];
         return {
           userId: user.id,
           username: user.username,
@@ -630,12 +666,12 @@ export async function saveEmployeeWeeklySchedule(input: {
     throw new Error("Jadwal mingguan wajib berisi tepat 7 hari (Minggu-Sabtu).");
   }
 
-  const targetUser = await db.query.adminUsers.findFirst({
-    where: eq(adminUsers.id, targetUserId),
-    with: {
-      assignedBranches: true,
-    },
-  });
+  const rawTarget = await db
+    .select()
+    .from(adminUsers)
+    .where(eq(adminUsers.id, targetUserId))
+    .limit(1);
+  const [targetUser] = await hydrateAdminUsers(rawTarget);
 
   if (!targetUser || !targetUser.isActive) {
     throw new Error("Akun karyawan tidak ditemukan atau tidak aktif.");
@@ -775,16 +811,24 @@ export async function getPendingClockInBanner(
   const timeZone = await getRequiredSetting("timezone");
   const local = getLocalDateAndMinutes(new Date(), timeZone);
 
-  const [todaySchedule, todayRecord] = await Promise.all([
-    db.query.employeeSchedules.findFirst({
-      where: and(
-        eq(employeeSchedules.userId, userId),
-        eq(employeeSchedules.dayOfWeek, local.dayOfWeek)
-      ),
-      with: {
-        branch: { columns: { id: true, code: true } },
-      },
-    }),
+  const [[todaySchedule], todayRecord] = await Promise.all([
+    db
+      .select({
+        isOff: employeeSchedules.isOff,
+        branchId: employeeSchedules.branchId,
+        branchCode: branches.code,
+        startTime: employeeSchedules.startTime,
+        endTime: employeeSchedules.endTime,
+      })
+      .from(employeeSchedules)
+      .innerJoin(branches, eq(employeeSchedules.branchId, branches.id))
+      .where(
+        and(
+          eq(employeeSchedules.userId, userId),
+          eq(employeeSchedules.dayOfWeek, local.dayOfWeek)
+        )
+      )
+      .limit(1),
     db
       .select({ id: employeeAttendances.id })
       .from(employeeAttendances)
@@ -812,7 +856,7 @@ export async function getPendingClockInBanner(
     workDate: local.workDate,
     needsClockIn: true,
     branchId: todaySchedule.branchId,
-    branchCode: todaySchedule.branch.code,
+    branchCode: todaySchedule.branchCode,
     startTime: todaySchedule.startTime,
     endTime: todaySchedule.endTime,
   };

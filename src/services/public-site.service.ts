@@ -11,6 +11,7 @@ import {
   units,
 } from "@/db/schema";
 import { slugifySeo } from "@/lib/seo";
+import { hydrateBranches, hydrateUnitModels } from "./db-hydrate.service";
 
 export interface PublicBusinessInfo {
   name: string;
@@ -142,19 +143,18 @@ export async function getPublicSiteData(): Promise<PublicSiteData> {
           "late_fee_per_hour",
         ])
       ),
-    db.query.branches.findMany({
-      where: eq(branches.isActive, true),
-      with: { location: true },
-      orderBy: [asc(branches.id)],
-    }),
-    db.query.unitModels.findMany({
-      where: eq(unitModels.isActive, true),
-      with: {
-        category: true,
-        pricingTiers: true,
-      },
-      orderBy: [asc(unitModels.name)],
-    }),
+    db
+      .select()
+      .from(branches)
+      .where(eq(branches.isActive, true))
+      .orderBy(asc(branches.id))
+      .then(hydrateBranches),
+    db
+      .select()
+      .from(unitModels)
+      .where(eq(unitModels.isActive, true))
+      .orderBy(asc(unitModels.name))
+      .then(hydrateUnitModels),
     db
       .select({
         id: units.id,

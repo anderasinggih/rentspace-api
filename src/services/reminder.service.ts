@@ -19,6 +19,7 @@ import {
   phone08ToWaJid,
   renderReminderTemplate,
 } from "@/lib/whatsapp-format";
+import { hydrateOrders } from "./db-hydrate.service";
 import { cancelOrderProcess } from "./order-process.service";
 import { sendWaTextMessage } from "./wa-gateway.service";
 import { sendGroupNotification } from "./wa-notification.service";
@@ -163,9 +164,10 @@ export async function processDueReminders(): Promise<ReminderRunSummary> {
     pickupHoursBefore > 0 &&
     pickupCandidateStatusIds.length > 0
   ) {
-    const upcomingOrders = await db.query.orders.findMany({
-      where: inArray(orders.statusId, pickupCandidateStatusIds),
-    });
+    const upcomingOrders = await db
+      .select()
+      .from(orders)
+      .where(inArray(orders.statusId, pickupCandidateStatusIds));
 
     for (const order of upcomingOrders) {
       const msUntilStart = order.startAt.getTime() - now.getTime();
@@ -206,16 +208,11 @@ export async function processDueReminders(): Promise<ReminderRunSummary> {
   }
 
   if (rentStatusId && (isBeforeActive || isOverdueActive)) {
-    const activeRentOrders = await db.query.orders.findMany({
-      where: eq(orders.statusId, rentStatusId),
-      with: {
-        customer: true,
-        branch: true,
-        items: {
-          with: { unit: { with: { unitModel: true } } },
-        },
-      },
-    });
+    const activeRentOrders = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.statusId, rentStatusId))
+      .then(hydrateOrders);
 
     for (const order of activeRentOrders) {
       const existingReminders = await db
@@ -274,23 +271,31 @@ export async function processDueReminders(): Promise<ReminderRunSummary> {
     }
   }
 
-  const pendingReminders = await db.query.waScheduledReminders.findMany({
-    where: and(
-      eq(waScheduledReminders.status, "pending"),
-      lte(waScheduledReminders.scheduledFor, now)
-    ),
-    with: {
-      order: {
-        with: {
-          customer: true,
-          branch: { with: { location: true } },
-          items: {
-            with: { unit: { with: { unitModel: true } } },
-          },
-        },
-      },
-    },
-  });
+  const pendingRows = await db
+    .select()
+    .from(waScheduledReminders)
+    .where(
+      and(
+        eq(waScheduledReminders.status, "pending"),
+        lte(waScheduledReminders.scheduledFor, now)
+      )
+    );
+
+  const pendingOrderIds = Array.from(
+    new Set(pendingRows.map((r) => r.orderId))
+  );
+  const pendingOrderList =
+    pendingOrderIds.length > 0
+      ? await db
+          .select()
+          .from(orders)
+          .where(inArray(orders.id, pendingOrderIds))
+          .then(hydrateOrders)
+      : [];
+  const pendingOrderMap = new Map(pendingOrderList.map((o) => [o.id, o]));
+  const pendingReminders = pendingRows
+    .map((r) => ({ ...r, order: pendingOrderMap.get(r.orderId)! }))
+    .filter((r) => Boolean(r.order));
 
   let sent = 0;
   let failed = 0;

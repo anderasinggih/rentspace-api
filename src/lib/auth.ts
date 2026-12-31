@@ -3,7 +3,12 @@ import { count, eq } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { adminUsers } from "@/db/schema";
+import {
+  adminUserBranches,
+  adminUsers,
+  rolePermissions,
+  roles,
+} from "@/db/schema";
 import {
   resolvePreferredBranchIdForActor,
   type BranchScopeMode,
@@ -60,19 +65,29 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
     return null;
   }
 
-  const user = await db.query.adminUsers.findFirst({
-    where: eq(adminUsers.id, session.userId),
-    with: {
-      role: {
-        with: {
-          permissions: true,
-        },
-      },
-      assignedBranches: true,
-    },
-  });
+  const [user] = await db
+    .select()
+    .from(adminUsers)
+    .where(eq(adminUsers.id, session.userId))
+    .limit(1);
 
-  if (!user || !user.isActive || !user.role) {
+  if (!user || !user.isActive) {
+    return null;
+  }
+
+  const [[role], permRows, assignedRows] = await Promise.all([
+    db.select().from(roles).where(eq(roles.id, user.roleId)).limit(1),
+    db
+      .select({ permissionKey: rolePermissions.permissionKey })
+      .from(rolePermissions)
+      .where(eq(rolePermissions.roleId, user.roleId)),
+    db
+      .select({ branchId: adminUserBranches.branchId })
+      .from(adminUserBranches)
+      .where(eq(adminUserBranches.userId, user.id)),
+  ]);
+
+  if (!role) {
     return null;
   }
 
@@ -85,9 +100,9 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
   const allowedBranchIds =
     branchScope === "all"
       ? null
-      : Array.from(
-          new Set(user.assignedBranches.map((item) => item.branchId))
-        ).sort((a, b) => a - b);
+      : Array.from(new Set(assignedRows.map((item) => item.branchId))).sort(
+          (a, b) => a - b
+        );
 
   const actor = { branchScope, allowedBranchIds };
 
@@ -95,14 +110,12 @@ export async function getAuthenticatedUserContext(): Promise<AuthenticatedUserCo
     userId: user.id,
     username: user.username,
     displayName: user.displayName,
-    roleId: user.role.id,
-    roleCode: user.role.code,
-    roleName: user.role.name,
+    roleId: role.id,
+    roleCode: role.code,
+    roleName: role.name,
     branchScope,
     allowedBranchIds,
-    permissions: user.role.permissions.map(
-      (item) => item.permissionKey as PermissionKey
-    ),
+    permissions: permRows.map((item) => item.permissionKey as PermissionKey),
     preferences: {
       chatFontSize: user.chatFontSize,
       themePreference: user.themePreference,

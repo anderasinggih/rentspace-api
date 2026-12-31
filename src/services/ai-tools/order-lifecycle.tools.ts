@@ -18,6 +18,7 @@ import {
   assertValidEmail,
 } from "@/lib/validation";
 import { getOrderInvoiceData } from "../invoice.service";
+import { hydrateOrders } from "../db-hydrate.service";
 import {
   cancelOrderProcess,
   reopenOrderProcess,
@@ -502,10 +503,12 @@ export async function handleReopenMyBooking(
     | null = null;
 
   if (rawCode) {
-    const matched = await db.query.orders.findFirst({
-      where: eq(orders.bookingCode, rawCode),
-      with: { status: true },
-    });
+    const [matched] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.bookingCode, rawCode))
+      .limit(1)
+      .then(hydrateOrders);
     if (
       matched &&
       input.conversationId &&
@@ -519,12 +522,13 @@ export async function handleReopenMyBooking(
     }
     targetOrder = matched ?? null;
   } else if (conversationCustomerId) {
-    const recentOrders = await db.query.orders.findMany({
-      where: eq(orders.customerId, conversationCustomerId),
-      with: { status: true },
-      orderBy: [desc(orders.id)],
-      limit: 5,
-    });
+    const recentOrders = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.customerId, conversationCustomerId))
+      .orderBy(desc(orders.id))
+      .limit(5)
+      .then(hydrateOrders);
     targetOrder =
       recentOrders.find((ord) => ord.status.code === "cancel") ?? null;
   }

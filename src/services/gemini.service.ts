@@ -78,24 +78,38 @@ export async function getGeminiConfig(): Promise<GeminiConfigView> {
 }
 
 export async function listRecentAiLogs(limit = 30): Promise<AiLogView[]> {
-  const rows = await db.query.aiLogs.findMany({
-    with: { apiKey: true },
-    orderBy: [desc(aiLogs.id)],
-    limit,
-  });
+  const rows = await db
+    .select()
+    .from(aiLogs)
+    .orderBy(desc(aiLogs.id))
+    .limit(limit);
 
-  return rows.map((row) => ({
-    id: row.id,
-    modelName: row.modelName,
-    slotOrder: row.apiKey?.slotOrder ?? null,
-    keyLabel: row.apiKey?.label ?? null,
-    promptTokens: row.promptTokens,
-    completionTokens: row.completionTokens,
-    latencyMs: row.latencyMs,
-    status: row.status,
-    errorMessage: row.errorMessage,
-    createdAt: row.createdAt.toISOString(),
-  }));
+  const keyIds = Array.from(
+    new Set(
+      rows.map((r) => r.apiKeyId).filter((id): id is number => id !== null)
+    )
+  );
+  const keyRows =
+    keyIds.length > 0
+      ? await db.select().from(aiApiKeys).where(inArray(aiApiKeys.id, keyIds))
+      : [];
+  const keyMap = new Map(keyRows.map((k) => [k.id, k]));
+
+  return rows.map((row) => {
+    const apiKey = row.apiKeyId ? keyMap.get(row.apiKeyId) : undefined;
+    return {
+      id: row.id,
+      modelName: row.modelName,
+      slotOrder: apiKey?.slotOrder ?? null,
+      keyLabel: apiKey?.label ?? null,
+      promptTokens: row.promptTokens,
+      completionTokens: row.completionTokens,
+      latencyMs: row.latencyMs,
+      status: row.status,
+      errorMessage: row.errorMessage,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
 }
 
 async function loadFailoverKeyCandidates(): Promise<FailoverKeyCandidate[]> {

@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { adminUsers, roles } from "@/db/schema";
+import { adminUsers, rolePermissions, roles } from "@/db/schema";
 import { hasAnyAdminUser, setAdminSessionCookie } from "@/lib/auth";
 import { hashPassword, verifyPassword } from "@/lib/crypto";
 import { resolveAllowedLandingPath } from "@/lib/rbac";
@@ -25,16 +25,11 @@ export async function loginAdmin(body: Record<string, unknown>): Promise<{
   const username = assertNonEmpty(body.username, "Username").toLowerCase();
   const password = assertNonEmpty(body.password, "Kata sandi");
 
-  const user = await db.query.adminUsers.findFirst({
-    where: eq(adminUsers.username, username),
-    with: {
-      role: {
-        with: {
-          permissions: true,
-        },
-      },
-    },
-  });
+  const [user] = await db
+    .select()
+    .from(adminUsers)
+    .where(eq(adminUsers.username, username))
+    .limit(1);
 
   if (!user) {
     throw new AuthServiceError("Username atau kata sandi salah.", 401);
@@ -51,6 +46,11 @@ export async function loginAdmin(body: Record<string, unknown>): Promise<{
   if (!valid) {
     throw new AuthServiceError("Username atau kata sandi salah.", 401);
   }
+
+  const permRows = await db
+    .select({ permissionKey: rolePermissions.permissionKey })
+    .from(rolePermissions)
+    .where(eq(rolePermissions.roleId, user.roleId));
 
   await setAdminSessionCookie({
     id: user.id,
@@ -71,9 +71,7 @@ export async function loginAdmin(body: Record<string, unknown>): Promise<{
     summary: `${user.displayName} (${user.username}) masuk ke dashboard`,
   });
 
-  const permissions = (user.role?.permissions ?? []).map(
-    (item) => item.permissionKey
-  );
+  const permissions = permRows.map((item) => item.permissionKey);
   const redirectTo = resolveAllowedLandingPath(
     user.defaultLandingPath,
     permissions

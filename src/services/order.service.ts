@@ -11,12 +11,14 @@ import {
   orderItems,
   orders,
   orderStatuses,
+  paymentMethods,
   promoScopes,
   promoUsages,
   promos,
   unitPricingTiers,
   units,
 } from "@/db/schema";
+import { hydrateOrders, hydrateUnits } from "./db-hydrate.service";
 import { calculateTierPriceForHours } from "@/lib/pricing";
 import { evaluatePromoDiscount, type PromoSnapshot } from "@/lib/promo-engine";
 
@@ -522,35 +524,18 @@ export async function listOrdersWithRelations(
     await Promise.all([
       scopedIds && scopedIds.length === 0
         ? Promise.resolve([])
-        : db.query.orders.findMany({
-            where: scopedIds ? inArray(orders.branchId, scopedIds) : undefined,
-            with: {
-              customer: true,
-              branch: true,
-              status: true,
-              promo: true,
-              rentalPurpose: true,
-              agreement: true,
-              promoUsages: true,
-              items: {
-                with: {
-                  unit: { with: { unitModel: true } },
-                },
-              },
-              payments: {
-                with: { paymentMethod: true },
-              },
-              histories: {
-                orderBy: [desc(orderHistories.createdAt)],
-              },
-            },
-            orderBy: [desc(orders.id)],
-          }),
+        : db
+            .select()
+            .from(orders)
+            .where(scopedIds ? inArray(orders.branchId, scopedIds) : undefined)
+            .orderBy(desc(orders.id))
+            .then(hydrateOrders),
       db.select().from(orderStatuses).orderBy(asc(orderStatuses.sortOrder)),
-      db.query.paymentMethods.findMany({
-        where: (pm, { eq: eqOp }) => eqOp(pm.isActive, true),
-        orderBy: (pm, { asc: ascOp }) => [ascOp(pm.sortOrder)],
-      }),
+      db
+        .select()
+        .from(paymentMethods)
+        .where(eq(paymentMethods.isActive, true))
+        .orderBy(asc(paymentMethods.sortOrder)),
       listRentalPurposes(false),
     ]);
 
@@ -581,15 +566,12 @@ export async function getOrdersWorkspaceData(
             .orderBy(asc(branches.id)),
       emptyScope
         ? Promise.resolve([])
-        : db.query.units.findMany({
-            where: scopedIds ? inArray(units.branchId, scopedIds) : undefined,
-            with: {
-              unitModel: {
-                with: { pricingTiers: true },
-              },
-            },
-            orderBy: [asc(units.unitCode)],
-          }),
+        : db
+            .select()
+            .from(units)
+            .where(scopedIds ? inArray(units.branchId, scopedIds) : undefined)
+            .orderBy(asc(units.unitCode))
+            .then(hydrateUnits),
       db.select().from(promos).where(eq(promos.isActive, true)),
     ]);
 

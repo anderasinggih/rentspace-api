@@ -3,6 +3,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { branches, customers, orders, waConversations } from "@/db/schema";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
+import { hydrateOrders } from "../db-hydrate.service";
 
 export interface QrisAttachment {
   orderId: number;
@@ -98,10 +99,12 @@ export async function resolveOwnedOrder(input: {
   const rawCode = (input.bookingCode ?? "").trim().toUpperCase();
 
   if (rawCode) {
-    const matched = await db.query.orders.findFirst({
-      where: eq(orders.bookingCode, rawCode),
-      with: { status: true, items: true },
-    });
+    const [matched] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.bookingCode, rawCode))
+      .limit(1)
+      .then(hydrateOrders);
     if (
       matched &&
       input.conversationId &&
@@ -118,12 +121,13 @@ export async function resolveOwnedOrder(input: {
     return null;
   }
 
-  const customerOrders = await db.query.orders.findMany({
-    where: eq(orders.customerId, conversationCustomerId),
-    with: { status: true, items: true },
-    orderBy: [desc(orders.id)],
-    limit: 5,
-  });
+  const customerOrders = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.customerId, conversationCustomerId))
+    .orderBy(desc(orders.id))
+    .limit(5)
+    .then(hydrateOrders);
 
   return (
     customerOrders.find(

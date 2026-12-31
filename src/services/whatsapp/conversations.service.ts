@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  branches,
   orders,
   waConversationLabels,
   waConversations,
@@ -12,6 +13,7 @@ import { saveChatMediaBuffer } from "@/lib/media-storage";
 import { isWaGroupJid } from "@/lib/route-slugs";
 import { assertNonEmpty, assertPositiveInt } from "@/lib/validation";
 import { updateConversationMemoryManual } from "../conversation-memory.service";
+import { hydrateConversations, hydrateOrders } from "../db-hydrate.service";
 import { fetchWaProfilePicture } from "../wa-gateway.service";
 import {
   formatMessagePreview,
@@ -147,27 +149,46 @@ export async function listWaConversations(
           )
         : isNull(waConversations.branchId);
 
-  const rows = await db.query.waConversations.findMany({
-    where: whereClause,
-    with: {
-      customer: true,
-      branch: true,
-      labels: {
-        with: { label: true },
-      },
-      messages: {
-        orderBy: [desc(waMessages.createdAt), desc(waMessages.id)],
-        limit: 1,
-      },
-    },
-    orderBy: [
+  const rawRows = await db
+    .select()
+    .from(waConversations)
+    .where(whereClause)
+    .orderBy(
       desc(waConversations.isPinned),
       desc(waConversations.lastMessageAt),
-      desc(waConversations.id),
-    ],
-  });
+      desc(waConversations.id)
+    );
 
-  return rows.map((row) => ({
+  const hydrated = await hydrateConversations(rawRows);
+  const convIds = hydrated.map((r) => r.id);
+  const branchIds = Array.from(
+    new Set(
+      hydrated
+        .map((r) => r.branchId)
+        .filter((id): id is number => id !== null)
+    )
+  );
+  const [branchRows, allConvMessages] = await Promise.all([
+    branchIds.length > 0
+      ? db.select().from(branches).where(inArray(branches.id, branchIds))
+      : Promise.resolve([]),
+    convIds.length > 0
+      ? db
+          .select()
+          .from(waMessages)
+          .where(inArray(waMessages.conversationId, convIds))
+          .orderBy(desc(waMessages.createdAt), desc(waMessages.id))
+      : Promise.resolve([]),
+  ]);
+  const branchMap = new Map(branchRows.map((b) => [b.id, b]));
+  const lastMessageByConv = new Map<number, (typeof allConvMessages)[number]>();
+  for (const msg of allConvMessages) {
+    if (!lastMessageByConv.has(msg.conversationId)) {
+      lastMessageByConv.set(msg.conversationId, msg);
+    }
+  }
+
+  return hydrated.map((row) => ({
     id: row.id,
     waJid: row.waJid,
     isGroup: isWaGroupJid(row.waJid),
@@ -177,7 +198,9 @@ export async function listWaConversations(
     customerId: row.customerId,
     customerName: row.customer?.fullNameKtp ?? null,
     branchId: row.branchId ?? null,
-    branchName: row.branch?.name ?? null,
+    branchName: row.branchId
+      ? (branchMap.get(row.branchId)?.name ?? null)
+      : null,
     mode: row.mode,
     humanTakeoverUntil: row.humanTakeoverUntil
       ? row.humanTakeoverUntil.toISOString()
@@ -197,7 +220,7 @@ export async function listWaConversations(
     })),
     lastMessageAt: row.lastMessageAt.toISOString(),
     unreadCount: row.unreadCount,
-    lastMessagePreview: formatMessagePreview(row.messages[0]),
+    lastMessagePreview: formatMessagePreview(lastMessageByConv.get(row.id)),
   }));
 }
 
@@ -208,23 +231,38 @@ export async function getWaConversationDetail(
   const id = assertPositiveInt(conversationId, "ID percakapan");
   await expireStaleHumanTakeovers();
 
-  const row = await db.query.waConversations.findFirst({
-    where: eq(waConversations.id, id),
-    with: {
-      customer: true,
-      branch: true,
-      labels: {
-        with: { label: true },
-      },
-      messages: {
-        orderBy: [asc(waMessages.createdAt), asc(waMessages.id)],
-      },
-    },
-  });
+  const [baseConv] = await db
+    .select()
+    .from(waConversations)
+    .where(eq(waConversations.id, id))
+    .limit(1)
+    .then(hydrateConversations);
 
-  if (!row) {
+  if (!baseConv) {
     throw new Error("Percakapan WhatsApp tidak ditemukan.");
   }
+
+  const [branchRow, msgRows] = await Promise.all([
+    baseConv.branchId
+      ? db
+          .select()
+          .from(branches)
+          .where(eq(branches.id, baseConv.branchId))
+          .limit(1)
+          .then((r) => r[0] ?? null)
+      : Promise.resolve(null),
+    db
+      .select()
+      .from(waMessages)
+      .where(eq(waMessages.conversationId, id))
+      .orderBy(asc(waMessages.createdAt), asc(waMessages.id)),
+  ]);
+
+  const row = {
+    ...baseConv,
+    branch: branchRow,
+    messages: msgRows,
+  };
 
   if (markAsRead && (row.unreadCount > 0 || row.isMarkedUnread)) {
     await db
@@ -234,12 +272,13 @@ export async function getWaConversationDetail(
   }
 
   const customerOrders = row.customerId
-    ? await db.query.orders.findMany({
-        where: eq(orders.customerId, row.customerId),
-        with: { status: true },
-        orderBy: [desc(orders.id)],
-        limit: 10,
-      })
+    ? await db
+        .select()
+        .from(orders)
+        .where(eq(orders.customerId, row.customerId))
+        .orderBy(desc(orders.id))
+        .limit(10)
+        .then(hydrateOrders)
     : [];
 
   const messageMap = new Map(row.messages.map((msg) => [msg.id, msg]));

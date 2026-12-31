@@ -26,6 +26,7 @@ import {
   listCrmStatuses,
   listRentalPurposes,
 } from "./crm-config.service";
+import { hydrateConversations, hydrateOrders } from "./db-hydrate.service";
 import type { CustomerPersonalizationView } from "./personalization.service";
 import { listWaLabels, type WaLabelView } from "./whatsapp.service";
 
@@ -151,13 +152,12 @@ export async function getCustomerFullProfile(input: {
 
   if (input.conversationId) {
     const convId = assertPositiveInt(input.conversationId, "ID percakapan");
-    const foundConv = await db.query.waConversations.findFirst({
-      where: eq(waConversations.id, convId),
-      with: {
-        customer: true,
-        labels: { with: { label: true } },
-      },
-    });
+    const [foundConv] = await db
+      .select()
+      .from(waConversations)
+      .where(eq(waConversations.id, convId))
+      .limit(1)
+      .then(hydrateConversations);
     if (!foundConv) {
       throw new Error("Percakapan WhatsApp tidak ditemukan.");
     }
@@ -186,24 +186,24 @@ export async function getCustomerFullProfile(input: {
     }
     customerRow = foundCust;
 
-    const linkedConv = await db.query.waConversations.findFirst({
-      where: eq(waConversations.customerId, custId),
-      with: {
-        labels: { with: { label: true } },
-      },
-      orderBy: [desc(waConversations.lastMessageAt)],
-    });
+    const [linkedConv] = await db
+      .select()
+      .from(waConversations)
+      .where(eq(waConversations.customerId, custId))
+      .orderBy(desc(waConversations.lastMessageAt))
+      .limit(1)
+      .then(hydrateConversations);
 
     if (linkedConv) {
       conversationRow = linkedConv;
     } else {
-      const phoneConv = await db.query.waConversations.findFirst({
-        where: eq(waConversations.phone, foundCust.phone),
-        with: {
-          labels: { with: { label: true } },
-        },
-        orderBy: [desc(waConversations.lastMessageAt)],
-      });
+      const [phoneConv] = await db
+        .select()
+        .from(waConversations)
+        .where(eq(waConversations.phone, foundCust.phone))
+        .orderBy(desc(waConversations.lastMessageAt))
+        .limit(1)
+        .then(hydrateConversations);
       conversationRow = phoneConv ?? null;
     }
   } else {
@@ -225,25 +225,20 @@ export async function getCustomerFullProfile(input: {
 
   const orderRows =
     customerRow && (scopedBranchIds === null || scopedBranchIds.length > 0)
-      ? await db.query.orders.findMany({
-          where: scopedBranchIds
-            ? and(
-                eq(orders.customerId, customerRow.id),
-                inArray(orders.branchId, scopedBranchIds)
-              )
-            : eq(orders.customerId, customerRow.id),
-          with: {
-            status: true,
-            branch: true,
-            items: {
-              with: {
-                unit: { with: { unitModel: true } },
-              },
-            },
-          },
-          orderBy: [desc(orders.id)],
-          limit: 50,
-        })
+      ? await db
+          .select()
+          .from(orders)
+          .where(
+            scopedBranchIds
+              ? and(
+                  eq(orders.customerId, customerRow.id),
+                  inArray(orders.branchId, scopedBranchIds)
+                )
+              : eq(orders.customerId, customerRow.id)
+          )
+          .orderBy(desc(orders.id))
+          .limit(50)
+          .then(hydrateOrders)
       : [];
 
   let completedOrders = 0;
