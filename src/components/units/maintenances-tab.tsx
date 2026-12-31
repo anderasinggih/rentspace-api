@@ -89,23 +89,23 @@ export function MaintenancesTab({
   }
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-      <div className="flex items-center justify-between border-b border-zinc-200 pb-4 dark:border-zinc-800">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between border-b border-zinc-200/90 pb-3.5 dark:border-zinc-800/90">
         <h2 className="text-sm font-semibold">
-          Riwayat & Jadwal Maintenance ({maintenances.length})
+          Servis ({maintenances.length})
         </h2>
         <Button
           type="button"
           isDisabled={units.length === 0}
           onPress={() => setSheetOpen(true)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
         >
-          <Plus className="h-4 w-4" />
-          <span>Jadwalkan Maintenance</span>
+          <Plus className="h-3.5 w-3.5" />
+          <span>Jadwalkan</span>
         </Button>
       </div>
 
-      <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+      <div className="divide-y divide-zinc-200/90 dark:divide-zinc-800/90">
         {maintenances.map((row) => (
           <div
             key={row.id}

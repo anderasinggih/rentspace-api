@@ -184,77 +184,106 @@ export function FinanceWorkspace({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/90 pb-4 dark:border-zinc-800/90">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          {data.branches.length > 1 && (
-            <select
-              aria-label="Filter cabang keuangan"
-              value={branchFilter}
-              onChange={(event) => {
-                const next = event.target.value;
-                setBranchFilter(next);
-                void applyFilter(next, startDateFilter, endDateFilter);
-              }}
-              className="h-9 cursor-pointer rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
-            >
-              <option value="all">Semua Cabang</option>
-              {data.branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.code} · {branch.name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <input
-            type="date"
-            aria-label="Tanggal mulai"
-            value={startDateFilter}
-            onChange={(event) => setStartDateFilter(event.target.value)}
-            className="h-9 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
-          />
-
-          <input
-            type="date"
-            aria-label="Tanggal selesai"
-            value={endDateFilter}
-            onChange={(event) => setEndDateFilter(event.target.value)}
-            className="h-9 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
-          />
-
-          <Button
-            type="button"
-            isDisabled={loadingFilter}
-            onPress={() => {
-              void applyFilter();
-            }}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950"
-          >
+      <div className="space-y-3 border-b border-zinc-200/90 pb-4 dark:border-zinc-800/90">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {data.branches.length > 1 ? (
+              <select
+                aria-label="Filter cabang keuangan"
+                value={branchFilter}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setBranchFilter(next);
+                  void applyFilter(next, startDateFilter, endDateFilter);
+                }}
+                className="h-9 min-w-0 max-w-[180px] cursor-pointer truncate rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:max-w-none"
+              >
+                <option value="all">Semua Cabang</option>
+                {data.branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.code} · {branch.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                Keuangan
+              </span>
+            )}
             {loadingFilter && <IosSpinner size="sm" />}
-            <span>Terapkan</span>
-          </Button>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {canExport && (
+              <a
+                href={`/api/finance/export${buildFilterQuery()}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-zinc-200 px-3 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>CSV</span>
+              </a>
+            )}
+
+            {canWrite && (
+              <Button
+                type="button"
+                onPress={() => setSheetOpen(true)}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Catat Kas</span>
+              </Button>
+            )}
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {canExport && (
-            <a
-              href={`/api/finance/export${buildFilterQuery()}`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>CSV</span>
-            </a>
-          )}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end">
+          <div className="flex flex-col gap-1">
+            <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Dari
+            </label>
+            <input
+              type="date"
+              aria-label="Tanggal mulai"
+              value={startDateFilter}
+              onChange={(event) => {
+                const nextStart = event.target.value;
+                setStartDateFilter(nextStart);
+                void applyFilter(branchFilter, nextStart, endDateFilter);
+              }}
+              className="h-9 w-full rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:w-40"
+            />
+          </div>
 
-          {canWrite && (
-            <Button
+          <div className="flex flex-col gap-1">
+            <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Sampai
+            </label>
+            <input
+              type="date"
+              aria-label="Tanggal selesai"
+              value={endDateFilter}
+              onChange={(event) => {
+                const nextEnd = event.target.value;
+                setEndDateFilter(nextEnd);
+                void applyFilter(branchFilter, startDateFilter, nextEnd);
+              }}
+              className="h-9 w-full rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:w-40"
+            />
+          </div>
+
+          {(startDateFilter || endDateFilter) && (
+            <button
               type="button"
-              onPress={() => setSheetOpen(true)}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+              onClick={() => {
+                setStartDateFilter("");
+                setEndDateFilter("");
+                void applyFilter(branchFilter, "", "");
+              }}
+              className="col-span-2 h-9 cursor-pointer rounded-xl bg-zinc-200 px-3 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 sm:col-span-1"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Catat Kas</span>
-            </Button>
+              Reset Tanggal
+            </button>
           )}
         </div>
       </div>

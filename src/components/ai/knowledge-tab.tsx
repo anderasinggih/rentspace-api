@@ -197,11 +197,11 @@ export function KnowledgeTab({
         </div>
       </div>
 
-      <div className="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+      <div className="divide-y divide-zinc-200/90 border-t border-zinc-200/90 dark:divide-zinc-800/90 dark:border-zinc-800/90">
         {docs.map((doc) => (
           <div
             key={doc.id}
-            className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-start"
+            className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-start"
           >
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">

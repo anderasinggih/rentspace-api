@@ -154,51 +154,51 @@ export function ActivityWorkspace({ initialData }: ActivityWorkspaceProps) {
   const grouped = groupActivitiesByDate(items, data.timeZone);
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-        <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4">
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-zinc-200/90 pb-4 dark:border-zinc-800/90 lg:grid-cols-4">
+        <div className="min-w-0">
           <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-            Total Log Tercatat
+            Total Log
           </p>
-          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg">
+          <p className="mt-0.5 truncate text-xl font-bold tabular-nums">
             {data.summary.totalFiltered}
           </p>
         </div>
-        <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4">
+        <div className="min-w-0">
           <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-            Aktivitas Hari Ini
+            Hari Ini
           </p>
-          <p className="mt-1 truncate text-base font-semibold tabular-nums text-[#007aff] dark:text-[#0a84ff] sm:text-lg">
+          <p className="mt-0.5 truncate text-xl font-bold tabular-nums text-[#007aff] dark:text-[#0a84ff]">
             {data.summary.todayCount}
           </p>
         </div>
-        <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4">
+        <div className="min-w-0">
           <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-            Perubahan Admin
+            Admin
           </p>
-          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg">
+          <p className="mt-0.5 truncate text-xl font-bold tabular-nums">
             {data.summary.adminCount}
           </p>
         </div>
-        <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4">
+        <div className="min-w-0">
           <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-            Aksi AI & Sistem
+            AI & Sistem
           </p>
-          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg">
+          <p className="mt-0.5 truncate text-xl font-bold tabular-nums">
             {data.summary.aiSystemCount}
           </p>
         </div>
       </div>
 
       {errorText && (
-        <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+        <p className="rounded-xl bg-red-500/12 px-3.5 py-2.5 text-xs font-medium text-red-600 dark:text-red-400">
           {errorText}
         </p>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 p-2.5 dark:border-zinc-800 sm:p-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      <div className="space-y-4">
+        <div className="space-y-2.5 border-b border-zinc-200/90 pb-4 dark:border-zinc-800/90">
+          <div className="flex items-center gap-2">
             <FilterSearchInput
               value={search}
               onChange={(event) => {
@@ -206,10 +206,25 @@ export function ActivityWorkspace({ initialData }: ActivityWorkspaceProps) {
                 setSearch(value);
                 void fetchActivities({ search: value, page: 1 });
               }}
-              placeholder="Cari ringkasan, pelaku, kode..."
-              className="w-full sm:w-52"
+              placeholder="Cari aktivitas..."
+              className="min-w-0 flex-1 sm:max-w-xs"
             />
+            <Button
+              type="button"
+              isDisabled={loading}
+              onPress={() => {
+                void fetchActivities({ page: 1 });
+              }}
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-zinc-100 dark:text-zinc-950"
+            >
+              <RefreshCw
+                className={loading ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
+              />
+              <span>Refresh</span>
+            </Button>
+          </div>
 
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
             <FilterSelect
               aria-label="Filter modul aktivitas"
               value={moduleFilter}
@@ -242,49 +257,46 @@ export function ActivityWorkspace({ initialData }: ActivityWorkspaceProps) {
               <option value="system">Sistem</option>
             </FilterSelect>
 
-            <FilterDateInput
-              aria-label="Tanggal mulai"
-              value={startDate}
-              onChange={(event) => {
-                const value = event.target.value;
-                setStartDate(value);
-                void fetchActivities({ startDate: value, page: 1 });
-              }}
-            />
-            <FilterDateInput
-              aria-label="Tanggal selesai"
-              value={endDate}
-              onChange={(event) => {
-                const value = event.target.value;
-                setEndDate(value);
-                void fetchActivities({ endDate: value, page: 1 });
-              }}
-            />
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Dari
+              </label>
+              <FilterDateInput
+                aria-label="Tanggal mulai"
+                value={startDate}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setStartDate(value);
+                  void fetchActivities({ startDate: value, page: 1 });
+                }}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Sampai
+              </label>
+              <FilterDateInput
+                aria-label="Tanggal selesai"
+                value={endDate}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setEndDate(value);
+                  void fetchActivities({ endDate: value, page: 1 });
+                }}
+              />
+            </div>
 
             {hasActiveFilter && (
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="h-8 cursor-pointer rounded-lg bg-zinc-200 px-2.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                className="col-span-2 h-8 cursor-pointer rounded-xl bg-zinc-200 px-3 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 sm:col-span-1"
               >
                 Reset
               </button>
             )}
           </div>
-
-          <Button
-            type="button"
-            isDisabled={loading}
-            onPress={() => {
-              void fetchActivities({ page: 1 });
-            }}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-900 px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-zinc-100 dark:text-zinc-950"
-          >
-            <RefreshCw
-              className={loading ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
-            />
-            <span>Refresh</span>
-          </Button>
         </div>
 
         {grouped.length === 0 ? (

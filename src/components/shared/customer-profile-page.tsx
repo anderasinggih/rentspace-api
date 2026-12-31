@@ -453,15 +453,15 @@ export function CustomerProfilePage({
         <p
           className={
             feedback.type === "error"
-              ? "rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
-              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+              ? "rounded-xl bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-600 dark:text-red-400"
+              : "rounded-xl bg-emerald-500/12 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
           }
         >
           {feedback.text}
         </p>
       )}
 
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+      <div className="border-b border-zinc-200/90 pb-5 dark:border-zinc-800/90">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
             {profile.conversation?.avatarUrl ? (
@@ -590,8 +590,8 @@ export function CustomerProfilePage({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+        <div className="space-y-6 lg:col-span-2">
+          <div className="border-b border-zinc-200/90 pb-5 dark:border-zinc-800/90">
             <div className="mb-3 flex items-center justify-between gap-2">
               <p className="text-xs font-semibold">Data CRM Penyewa</p>
               {canEditCustomer && (
@@ -749,10 +749,10 @@ export function CustomerProfilePage({
         <div className="space-y-4">
           {profile.conversation && (
             <>
-              <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+              <div className="border-b border-zinc-200/90 pb-5 dark:border-zinc-800/90">
                 <p className="mb-2.5 inline-flex items-center gap-1.5 text-xs font-semibold">
                   <Tag className="h-3.5 w-3.5" />
-                  <span>Marking Grup & Label</span>
+                  <span>Grup & Label</span>
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {profile.availableLabels.map((lbl) => {
@@ -845,8 +845,8 @@ export function CustomerProfilePage({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+      <div className="space-y-3 border-t border-zinc-200/90 pt-5 dark:border-zinc-800/90">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/90 pb-3 dark:border-zinc-800/90">
           <div className="flex items-center gap-1.5 overflow-x-auto">
             {(
               [

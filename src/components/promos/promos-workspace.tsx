@@ -203,32 +203,32 @@ export function PromosWorkspace({
         <p
           className={
             message.type === "error"
-              ? "rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
-              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+              ? "rounded-xl bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-600 dark:text-red-400"
+              : "rounded-xl bg-emerald-500/12 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
           }
         >
           {message.text}
         </p>
       )}
 
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/90 pb-3.5 dark:border-zinc-800/90">
           <h2 className="text-sm font-semibold">
-            Daftar Voucher & Promo ({promos.length})
+            Promo ({promos.length})
           </h2>
           {canWrite && (
             <Button
               type="button"
               onPress={openCreate}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               <span>Buat Voucher</span>
             </Button>
           )}
         </div>
 
-        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <div className="divide-y divide-zinc-200/90 dark:divide-zinc-800/90">
           {promos.map((promo) => (
             <div
               key={promo.id}

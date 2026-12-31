@@ -216,7 +216,7 @@ export function CustomerPersonalizationCard({
       : "zinc";
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+    <div className="border-b border-zinc-200/90 pb-5 dark:border-zinc-800/90">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-semibold">Personalisasi</p>
 

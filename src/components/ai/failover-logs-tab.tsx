@@ -61,8 +61,8 @@ export function FailoverLogsTab({
   const configuredSlots = slots.filter((slot) => slot.isConfigured);
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+    <div className="space-y-6">
+      <div className="space-y-3 border-b border-zinc-200/90 pb-5 dark:border-zinc-800/90">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">
             10 Kunci Gemini API
@@ -81,13 +81,13 @@ export function FailoverLogsTab({
             Belum ada Gemini API Key terpasang. Tambahkan kunci di menu Pengaturan &gt; Gemini AI.
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="divide-y divide-zinc-200/90 dark:divide-zinc-800/90">
             {configuredSlots.map((slot) => {
               const inCooldown = slot.isInCooldown;
               return (
                 <div
                   key={slot.slotOrder}
-                  className="flex flex-col justify-between gap-2 rounded-xl border border-zinc-200 p-3.5 text-xs dark:border-zinc-800"
+                  className="flex flex-col justify-between gap-1.5 py-3 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -146,18 +146,16 @@ export function FailoverLogsTab({
         )}
       </div>
 
-      <div className="rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold">
-            Riwayat Eksekusi & Failover ({logs.length} terakhir)
-          </h2>
-        </div>
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold">
+          Riwayat Eksekusi ({logs.length} terakhir)
+        </h2>
 
-        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <div className="divide-y divide-zinc-200/90 border-t border-zinc-200/90 dark:divide-zinc-800/90 dark:border-zinc-800/90">
           {logs.map((log) => (
             <div
               key={log.id}
-              className="flex flex-col justify-between gap-2 px-5 py-3.5 text-xs sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-2 py-3 text-xs sm:flex-row sm:items-center"
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">

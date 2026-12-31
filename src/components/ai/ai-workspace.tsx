@@ -50,77 +50,71 @@ export function AiWorkspace({
         <p
           className={
             notice.type === "error"
-              ? "rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
-              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+              ? "rounded-xl bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-600 dark:text-red-400"
+              : "rounded-xl bg-emerald-500/12 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
           }
         >
           {notice.text}
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-        <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-3.5">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-zinc-200/90 pb-4 dark:border-zinc-800/90 md:grid-cols-4">
+        <div>
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Model</p>
-          <p className="mt-1 truncate font-mono text-xs font-semibold sm:text-sm">
+          <p className="mt-0.5 truncate font-mono text-sm font-bold">
             {initialConfig.modelName ?? "Belum Diatur"}
           </p>
           <Link
             href="/settings/ai"
-            className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-[#007aff] dark:text-[#0a84ff]"
+            className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#007aff] dark:text-[#0a84ff]"
           >
             <Settings2 className="h-3 w-3" />
             <span>Ubah</span>
           </Link>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-3.5">
+        <div>
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
             API Key Aktif
           </p>
-          <p className="mt-1 text-base font-semibold tabular-nums sm:text-lg">
+          <p className="mt-0.5 text-lg font-bold tabular-nums">
             {activeKeyCount} / 10
-          </p>
-          <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400 sm:text-[11px]">
-            Failover otomatis
           </p>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-3.5">
+        <div>
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
             Rules .md
           </p>
-          <p className="mt-1 text-base font-semibold tabular-nums sm:text-lg">
-            {activeDocCount} aktif
-          </p>
-          <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400 sm:text-[11px]">
-            Total {docs.length} file
+          <p className="mt-0.5 text-lg font-bold tabular-nums">
+            {activeDocCount} / {docs.length}
           </p>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-3.5">
+        <div>
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
             Auto-Reply WA
           </p>
-          <p className="mt-1 text-xs font-semibold sm:text-sm">
+          <p className="mt-0.5 text-sm font-bold">
             {initialConfig.autoReplyEnabled ? "Aktif" : "Nonaktif"}
           </p>
           <Link
             href="/settings/ai"
-            className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-[#007aff] dark:text-[#0a84ff]"
+            className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#007aff] dark:text-[#0a84ff]"
           >
             <span>Atur</span>
           </Link>
         </div>
       </div>
 
-      <div className="flex w-full gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:inline-flex sm:w-auto">
+      <div className="rp-no-scrollbar flex w-full gap-1.5 overflow-x-auto border-b border-zinc-200/90 pb-3 dark:border-zinc-800/90">
         <Button
           type="button"
           onPress={() => setActiveTab("knowledge")}
           className={
             activeTab === "knowledge"
-              ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950 sm:text-xs"
-              : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:text-xs"
+              ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+              : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-200/75 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-300 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
           }
         >
           <BookOpenText className="h-3.5 w-3.5" />
@@ -132,8 +126,8 @@ export function AiWorkspace({
           onPress={() => setActiveTab("playground")}
           className={
             activeTab === "playground"
-              ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950 sm:text-xs"
-              : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:text-xs"
+              ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+              : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-200/75 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-300 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
           }
         >
           <Sparkles className="h-3.5 w-3.5" />
@@ -145,8 +139,8 @@ export function AiWorkspace({
           onPress={() => setActiveTab("logs")}
           className={
             activeTab === "logs"
-              ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950 sm:text-xs"
-              : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:text-xs"
+              ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+              : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-200/75 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-300 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
           }
         >
           <Activity className="h-3.5 w-3.5" />

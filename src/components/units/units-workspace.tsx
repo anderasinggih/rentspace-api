@@ -47,8 +47,8 @@ export function UnitsWorkspace({ initialData }: UnitsWorkspaceProps) {
         <p
           className={
             message.type === "error"
-              ? "rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
-              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+              ? "rounded-xl bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-600 dark:text-red-400"
+              : "rounded-xl bg-emerald-500/12 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
           }
         >
           {message.text}
@@ -58,29 +58,29 @@ export function UnitsWorkspace({ initialData }: UnitsWorkspaceProps) {
       <Tabs defaultSelectedKey="inventory" className="space-y-4">
         <TabList
           aria-label="Manajemen unit dan cabang"
-          className="flex w-full gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:inline-flex sm:w-auto"
+          className="rp-no-scrollbar flex w-full gap-1.5 overflow-x-auto border-b border-zinc-200/90 pb-3 dark:border-zinc-800/90"
         >
           <Tab
             id="inventory"
-            className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950 sm:text-xs"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl bg-zinc-200/75 px-3 py-1.5 text-xs font-semibold text-zinc-700 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:bg-zinc-900 dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950"
           >
             Unit ({data.units.length})
           </Tab>
           <Tab
             id="models"
-            className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950 sm:text-xs"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl bg-zinc-200/75 px-3 py-1.5 text-xs font-semibold text-zinc-700 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:bg-zinc-900 dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950"
           >
             Model & Tarif ({data.models.length})
           </Tab>
           <Tab
             id="branches"
-            className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950 sm:text-xs"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl bg-zinc-200/75 px-3 py-1.5 text-xs font-semibold text-zinc-700 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:bg-zinc-900 dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950"
           >
             Cabang ({data.branches.length})
           </Tab>
           <Tab
             id="maintenances"
-            className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950 sm:text-xs"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-xl bg-zinc-200/75 px-3 py-1.5 text-xs font-semibold text-zinc-700 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:bg-zinc-900 dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950"
           >
             Servis ({data.maintenances.length})
           </Tab>

@@ -193,22 +193,17 @@ export function ModelsTiersTab({
   const branchNameById = new Map(branches.map((b) => [b.id, b.name]));
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/90 pb-3.5 dark:border-zinc-800/90">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-sm font-semibold">
-            Katalog Model & Tarif ({models.length})
+            Model & Tarif ({models.length})
           </h2>
-          <div className="flex flex-wrap gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-            {categories.map((cat) => (
-              <span
-                key={cat.id}
-                className="rounded-lg border border-zinc-200 px-2 py-0.5 dark:border-zinc-700"
-              >
-                {cat.name}
-              </span>
-            ))}
-          </div>
+          {categories.length > 0 && (
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+              · {categories.map((cat) => cat.name).join(", ")}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -279,22 +274,24 @@ export function ModelsTiersTab({
               </div>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="divide-y divide-zinc-200/70 pl-2 dark:divide-zinc-800/70">
               {model.pricingTiers.map((tier) => (
                 <div
                   key={tier.id}
-                  className="flex items-center justify-between rounded-xl border border-zinc-200 px-3 py-2 text-xs dark:border-zinc-800"
+                  className="flex items-center justify-between gap-3 py-2 text-xs"
                 >
-                  <div>
-                    <p className="font-medium">
+                  <div className="min-w-0">
+                    <span className="font-semibold">
                       {tier.label} ({tier.durationHours} jam)
-                    </p>
-                    <p className="tabular-nums text-zinc-500 dark:text-zinc-400">
+                    </span>{" "}
+                    <span className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                       {formatRupiah(tier.price)}
+                    </span>
+                    <span className="text-zinc-500 dark:text-zinc-400">
                       {tier.branchId
                         ? ` · ${branchNameById.get(tier.branchId) ?? "Cabang"}`
                         : " · Semua Cabang"}
-                    </p>
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Button

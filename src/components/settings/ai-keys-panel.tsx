@@ -100,29 +100,24 @@ export function AiKeysPanel({ initialSlots }: AiKeysPanelProps) {
   return (
     <section className="space-y-3 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold">
-            Pool 10 API Key Gemini (Failover Otomatis)
-          </h2>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            {configuredCount} dari 10 slot aktif. Sistem otomatis berpindah ke slot berikutnya saat limit atau error transien.
-          </p>
-        </div>
+        <h2 className="text-sm font-semibold">
+          10 API Key Gemini ({configuredCount}/10 aktif)
+        </h2>
       </div>
 
       {message && (
         <p
           className={
             message.type === "error"
-              ? "rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
-              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+              ? "rounded-xl bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-600 dark:text-red-400"
+              : "rounded-xl bg-emerald-500/12 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
           }
         >
           {message.text}
         </p>
       )}
 
-      <div className="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#1c1c1e]">
+      <div className="divide-y divide-zinc-200/90 border-t border-zinc-200/90 dark:divide-zinc-800/90 dark:border-zinc-800/90">
         {slots.map((slot) => {
           const inCooldown =
             slot.cooldownUntil !== null &&
@@ -130,7 +125,7 @@ export function AiKeysPanel({ initialSlots }: AiKeysPanelProps) {
           return (
             <div
               key={slot.slotOrder}
-              className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-start gap-3">
                 <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-zinc-200 text-xs font-mono font-semibold dark:border-zinc-700">

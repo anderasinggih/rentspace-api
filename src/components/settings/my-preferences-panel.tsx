@@ -129,27 +129,19 @@ export function MyPreferencesPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <form
         onSubmit={handleSave}
-        className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-5"
+        className="space-y-5 border-b border-zinc-200/90 pb-6 dark:border-zinc-800/90"
       >
-        <div className="border-b border-zinc-200 pb-3 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold">
-            Preferensi Pribadi (Per Akun)
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            Setelan ini tersimpan khusus untuk akun Anda dan tidak memengaruhi
-            akun admin atau staff lain.
-          </p>
-        </div>
+        <h2 className="text-sm font-semibold">Preferensi Akun</h2>
 
         {feedback && (
           <p
             className={
               feedback.type === "error"
-                ? "rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
-                : "rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                ? "rounded-xl bg-red-500/12 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400"
+                : "rounded-xl bg-emerald-500/12 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400"
             }
           >
             {feedback.text}

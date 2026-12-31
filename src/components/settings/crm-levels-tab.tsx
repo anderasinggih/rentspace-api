@@ -154,8 +154,8 @@ export function CrmLevelsTab({
 
   return (
     <>
-      <div className="rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200 p-4 dark:border-zinc-800">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/90 pb-3.5 dark:border-zinc-800/90">
           <div className="flex flex-wrap items-center gap-1">
             {(
               [
@@ -215,11 +215,11 @@ export function CrmLevelsTab({
           )}
         </div>
 
-        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <div className="divide-y divide-zinc-200/90 dark:divide-zinc-800/90">
           {visibleLevels.map((lvl) => (
             <div
               key={lvl.id}
-              className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+              className="flex items-center justify-between gap-3 py-3 text-xs"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">

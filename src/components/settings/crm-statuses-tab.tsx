@@ -125,16 +125,16 @@ export function CrmStatusesTab({
 
   return (
     <>
-      <div className="rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex items-center justify-between gap-2 border-b border-zinc-200 p-4 dark:border-zinc-800">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Sesuaikan daftar status penyewa dan aturan blokir booking.
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-200/90 pb-3.5 dark:border-zinc-800/90">
+          <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Status CRM ({statuses.length})
           </p>
           {canWrite && (
             <Button
               type="button"
               onPress={openCreate}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Tambah Status</span>
@@ -142,11 +142,11 @@ export function CrmStatusesTab({
           )}
         </div>
 
-        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <div className="divide-y divide-zinc-200/90 dark:divide-zinc-800/90">
           {statuses.map((st) => (
             <div
               key={st.id}
-              className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+              className="flex items-center justify-between gap-3 py-3 text-xs"
             >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">

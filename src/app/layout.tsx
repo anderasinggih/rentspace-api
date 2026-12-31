@@ -40,7 +40,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const theme = await resolveInitialTheme();
 
   return (
-    <html lang="id" className={`${theme} antialiased`}>
+    <html lang="id" className={`${theme} antialiased`} suppressHydrationWarning>
       <body className="min-h-dvh flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] transition-colors">
         <MobileZoomGuard />
         {children}

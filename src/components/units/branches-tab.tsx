@@ -152,22 +152,22 @@ export function BranchesTab({
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200 pb-4 dark:border-zinc-800">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/90 pb-3.5 dark:border-zinc-800/90">
         <h2 className="text-sm font-semibold">
-          Daftar Cabang & Lokasi ({branches.length})
+          Cabang ({branches.length})
         </h2>
         <Button
           type="button"
           onPress={openCreate}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
           <span>Tambah Cabang</span>
         </Button>
       </div>
 
-      <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+      <div className="divide-y divide-zinc-200/90 dark:divide-zinc-800/90">
         {branches.map((branch) => (
           <div key={branch.id} className="py-4 space-y-2">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -212,23 +212,23 @@ export function BranchesTab({
             </div>
 
             {branch.location && (
-              <div className="rounded-xl border border-zinc-200 p-3 text-xs space-y-1 dark:border-zinc-800">
-                <p className="font-medium">
+              <div className="space-y-0.5 pt-1 text-xs text-zinc-600 dark:text-zinc-300">
+                <p>
                   {branch.location.city} — {branch.location.address}
                 </p>
                 <p className="text-zinc-500 dark:text-zinc-400">
-                  Jam: {parseHoursText(branch.location.operatingHoursJson)} ·{" "}
+                  {parseHoursText(branch.location.operatingHoursJson)} ·{" "}
                   {branch.location.pickupNotes}
                 </p>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3 pt-0.5">
                   <a
                     href={branch.location.mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#007aff] hover:underline dark:text-[#0a84ff]"
+                    className="inline-flex items-center gap-1 font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
                   >
                     <MapPin className="h-3.5 w-3.5" />
-                    Buka Google Maps
+                    Google Maps
                   </a>
                   {branch.location.latitude && branch.location.longitude && (
                     <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
