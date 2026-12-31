@@ -117,8 +117,11 @@ export function MaintenancesTab({
                 {row.title}
               </p>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                {formatDateTimeId(row.startAt)} s/d{" "}
-                {formatDateTimeId(row.endAt)} · {row.unit.branch.name}
+                <span className="font-bold text-zinc-800 dark:text-zinc-200">
+                  {row.unit.branch.code || row.unit.branch.name}
+                </span>{" "}
+                · {formatDateTimeId(row.startAt)} –{" "}
+                {formatDateTimeId(row.endAt)}
               </p>
               {row.notes && (
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -130,14 +133,14 @@ export function MaintenancesTab({
               <Button
                 type="button"
                 onPress={() => handleToggleResolved(row)}
-                className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                className="cursor-pointer rounded-xl bg-zinc-200/85 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
               >
-                {row.isResolved ? "Selesai (Buka Lagi)" : "Tandai Selesai"}
+                {row.isResolved ? "Buka Lagi" : "Selesai"}
               </Button>
               <Button
                 type="button"
                 onPress={() => handleDelete(row.id)}
-                className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs text-red-600 dark:border-zinc-700 dark:text-red-400"
+                className="cursor-pointer rounded-xl bg-red-600/12 px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-600 hover:text-white dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
               >
                 Hapus
               </Button>
@@ -166,7 +169,7 @@ export function MaintenancesTab({
           >
             {units.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.unitCode} — {u.unitModel.name} ({u.branch.name})
+                {u.branch.code} · {u.unitCode} — {u.unitModel.name}
               </option>
             ))}
           </select>

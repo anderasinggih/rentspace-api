@@ -148,8 +148,8 @@ export function MonitoringWorkspace({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/90 pb-3.5 dark:border-zinc-800/90">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
           {data.branches.length > 1 && (
             <select
               aria-label="Filter cabang"
@@ -164,7 +164,7 @@ export function MonitoringWorkspace({
                       : Number(event.target.value),
                 })
               }
-              className="h-9 cursor-pointer rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+              className="h-8 cursor-pointer rounded-xl bg-zinc-200/80 px-2.5 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
             >
               <option value="all">Semua Cabang</option>
               {data.branches.map((branch) => (
@@ -176,60 +176,43 @@ export function MonitoringWorkspace({
             </select>
           )}
 
+          <span className="text-zinc-500 dark:text-zinc-400">
+            Disewa{" "}
+            <strong className="font-bold tabular-nums text-[#007aff] dark:text-[#0a84ff]">
+              {grouped.returns.length}
+            </strong>
+          </span>
+          <span className="text-zinc-500 dark:text-zinc-400">
+            Ambil{" "}
+            <strong className="font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
+              {grouped.pickups.length}
+            </strong>
+          </span>
+          {grouped.overdueCount > 0 && (
+            <span className="text-zinc-500 dark:text-zinc-400">
+              Telat{" "}
+              <strong className="font-bold tabular-nums text-red-600 dark:text-red-400">
+                {grouped.overdueCount}
+              </strong>
+            </span>
+          )}
+          <span className="text-zinc-500 dark:text-zinc-400">
+            Siap{" "}
+            <strong className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              {availableUnitsCount}/{data.units.length}
+            </strong>
+          </span>
+
           {loading && <IosSpinner size="sm" label="Memuat" />}
         </div>
 
         <Link
-          href="/orders"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+          href="/orders?create=1"
+          className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>Order Baru</span>
         </Link>
-      </div>
-
-      <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-zinc-200/90 pb-4 sm:grid-cols-4 dark:border-zinc-800/90">
-        <div>
-          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Sedang Disewa
-          </p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums text-[#007aff] dark:text-[#0a84ff]">
-            {grouped.returns.length}
-          </p>
-        </div>
-        <div>
-          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Menunggu Ambil
-          </p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
-            {grouped.pickups.length}
-          </p>
-        </div>
-        <div>
-          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Telat Kembali
-          </p>
-          <p
-            className={
-              grouped.overdueCount > 0
-                ? "mt-0.5 text-2xl font-bold tabular-nums text-red-600 dark:text-red-400"
-                : "mt-0.5 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100"
-            }
-          >
-            {grouped.overdueCount}
-          </p>
-        </div>
-        <div>
-          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-            Unit Siap Sewa
-          </p>
-          <p className="mt-0.5 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-            {availableUnitsCount}{" "}
-            <span className="text-sm font-normal text-zinc-500 dark:text-zinc-400">
-              / {data.units.length}
-            </span>
-          </p>
-        </div>
       </div>
 
       <HorizontalTimeline

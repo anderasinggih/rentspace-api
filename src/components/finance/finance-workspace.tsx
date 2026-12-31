@@ -4,13 +4,8 @@ import { Download, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
-import {
-  FilterDateInput,
-  FilterPrimaryButton,
-  FilterSelect,
-  FilterToolbar,
-} from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
+import { IosSpinner } from "@/components/ui/ios-spinner";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import { getOrderInvoiceHref } from "@/lib/route-slugs";
 import type { FinanceOverviewData } from "@/services/finance.service";
@@ -174,48 +169,57 @@ export function FinanceWorkspace({
     }
   }
 
+  const isNetNegative = data.totals.net < 0;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6 pb-6">
       {error && (
-        <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
+        <p className="rounded-xl bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-600 dark:text-red-400">
           {error}
         </p>
       )}
       {feedback && (
-        <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+        <p className="rounded-xl bg-emerald-500/12 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
           {feedback}
         </p>
       )}
 
-      <FilterToolbar className="items-end">
-        <div className="flex min-w-0 flex-1 flex-wrap items-end gap-1.5">
-          <FilterSelect
-            aria-label="Filter cabang keuangan"
-            value={branchFilter}
-            onChange={(event) => {
-              const next = event.target.value;
-              setBranchFilter(next);
-              void applyFilter(next, startDateFilter, endDateFilter);
-            }}
-          >
-            <option value="all">Semua Cabang</option>
-            {data.branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </FilterSelect>
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/90 pb-4 dark:border-zinc-800/90">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          {data.branches.length > 1 && (
+            <select
+              aria-label="Filter cabang keuangan"
+              value={branchFilter}
+              onChange={(event) => {
+                const next = event.target.value;
+                setBranchFilter(next);
+                void applyFilter(next, startDateFilter, endDateFilter);
+              }}
+              className="h-9 cursor-pointer rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+            >
+              <option value="all">Semua Cabang</option>
+              {data.branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.code} · {branch.name}
+                </option>
+              ))}
+            </select>
+          )}
 
-          <FilterDateInput
+          <input
+            type="date"
             aria-label="Tanggal mulai"
             value={startDateFilter}
             onChange={(event) => setStartDateFilter(event.target.value)}
+            className="h-9 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
           />
 
-          <FilterDateInput
+          <input
+            type="date"
             aria-label="Tanggal selesai"
             value={endDateFilter}
             onChange={(event) => setEndDateFilter(event.target.value)}
+            className="h-9 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
           />
 
           <Button
@@ -224,17 +228,18 @@ export function FinanceWorkspace({
             onPress={() => {
               void applyFilter();
             }}
-            className="h-8 cursor-pointer rounded-lg border border-zinc-300 px-3 text-xs font-medium dark:border-zinc-700"
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950"
           >
-            {loadingFilter ? "..." : "Filter"}
+            {loadingFilter && <IosSpinner size="sm" />}
+            <span>Terapkan</span>
           </Button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {canExport && (
             <a
               href={`/api/finance/export${buildFilterQuery()}`}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-300 px-2.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               <Download className="h-3.5 w-3.5" />
               <span>CSV</span>
@@ -242,94 +247,111 @@ export function FinanceWorkspace({
           )}
 
           {canWrite && (
-            <FilterPrimaryButton onPress={() => setSheetOpen(true)}>
+            <Button
+              type="button"
+              onPress={() => setSheetOpen(true)}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+            >
               <Plus className="h-3.5 w-3.5" />
               <span>Catat Kas</span>
-            </FilterPrimaryButton>
+            </Button>
           )}
         </div>
-      </FilterToolbar>
+      </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <div className="rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            Pemasukan
-          </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-xl">
-            {formatRupiah(data.totals.income)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            Pengeluaran
-          </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-red-600 dark:text-red-400 sm:text-xl">
-            {formatRupiah(data.totals.expense)}
-          </p>
-        </div>
-        <div className="rounded-xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:rounded-2xl sm:p-4">
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+      <section className="flex flex-col justify-between gap-4 border-b border-zinc-200/90 pb-6 sm:flex-row sm:items-end dark:border-zinc-800/90">
+        <div>
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
             Saldo Bersih
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums sm:text-xl">
+          <p
+            className={
+              isNetNegative
+                ? "mt-1 text-4xl font-bold tracking-tight tabular-nums text-red-600 sm:text-5xl dark:text-red-400"
+                : "mt-1 text-4xl font-bold tracking-tight tabular-nums text-emerald-600 sm:text-5xl dark:text-emerald-400"
+            }
+          >
             {formatRupiah(data.totals.net)}
           </p>
         </div>
-      </div>
 
-      <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <h2 className="text-sm font-semibold">Ringkasan per Cabang</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {data.branchSummary.map((branch) => (
-            <div
-              key={branch.branchId}
-              className="rounded-xl border border-zinc-200 p-4 space-y-1.5 text-xs dark:border-zinc-800"
-            >
-              <p className="text-sm font-semibold">{branch.branchName}</p>
-              <div className="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-                <span>Pemasukan</span>
-                <span className="font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
-                  {formatRupiah(branch.income)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-                <span>Pengeluaran</span>
-                <span className="font-medium tabular-nums text-red-600 dark:text-red-400">
-                  {formatRupiah(branch.expense)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-1.5 font-semibold dark:border-zinc-800">
-                <span>Saldo Bersih</span>
-                <span className="tabular-nums">{formatRupiah(branch.net)}</span>
-              </div>
-            </div>
-          ))}
+        <div className="flex flex-wrap items-center gap-6">
+          <div>
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Uang Masuk
+            </p>
+            <p className="mt-0.5 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              +{formatRupiah(data.totals.income)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              Uang Keluar
+            </p>
+            <p className="mt-0.5 text-lg font-bold tabular-nums text-red-600 dark:text-red-400">
+              -{formatRupiah(data.totals.expense)}
+            </p>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div className="rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold">
-            Buku Kas ({data.entries.length} mutasi)
+      {data.branchSummary.length > 1 && (
+        <section className="space-y-2 border-b border-zinc-200/90 pb-6 dark:border-zinc-800/90">
+          <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            Per Cabang
           </h2>
-        </div>
+          <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+            {data.branchSummary.map((branch) => (
+              <div
+                key={branch.branchId}
+                className="flex items-baseline justify-between gap-3 border-t border-zinc-200/70 pt-2.5 text-xs dark:border-zinc-800/70"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-zinc-950 dark:text-white">
+                    {branch.branchCode} · {branch.branchName}
+                  </p>
+                  <p className="mt-0.5 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                    +{formatRupiah(branch.income)} · -{formatRupiah(branch.expense)}
+                  </p>
+                </div>
+                <p
+                  className={
+                    branch.net < 0
+                      ? "shrink-0 text-sm font-bold tabular-nums text-red-600 dark:text-red-400"
+                      : "shrink-0 text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400"
+                  }
+                >
+                  {formatRupiah(branch.net)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
-        <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+      <section className="space-y-1">
+        <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+          Buku Kas ({data.entries.length} mutasi)
+        </h2>
+
+        <div className="divide-y divide-zinc-200/90 border-t border-zinc-200/90 dark:divide-zinc-800/90 dark:border-zinc-800/90">
           {data.entries.map((entry) => (
             <div
               key={entry.id}
-              className="flex items-start justify-between gap-3 px-4 py-3.5 sm:items-center sm:px-5"
+              className="flex items-start justify-between gap-3 py-3.5 sm:items-center"
             >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                  <span className="font-semibold">{entry.categoryName}</span>
-                  <span className="text-zinc-500 dark:text-zinc-400">
-                    · {entry.branchName}
+                  <span className="font-semibold text-zinc-950 dark:text-white">
+                    {entry.categoryName}
+                  </span>
+                  <span className="font-bold text-zinc-600 dark:text-zinc-300">
+                    {entry.branchCode}
                   </span>
                   {entry.orderId && entry.bookingCode && (
                     <Link
                       href={getOrderInvoiceHref(entry.bookingCode)}
-                      className="font-mono text-[11px] font-medium text-[#007aff] hover:underline dark:text-[#0a84ff]"
+                      className="text-[11px] font-semibold text-[#007aff] hover:underline dark:text-[#0a84ff]"
                     >
                       {entry.bookingCode}
                     </Link>
@@ -338,7 +360,7 @@ export function FinanceWorkspace({
                 <p className="text-xs text-zinc-600 dark:text-zinc-300">
                   {entry.description}
                 </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                   {formatDateTimeId(entry.transactionDate)}
                 </p>
               </div>
@@ -347,8 +369,8 @@ export function FinanceWorkspace({
                 <span
                   className={
                     entry.direction === "income"
-                      ? "text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-sm"
-                      : "text-xs font-semibold tabular-nums text-red-600 dark:text-red-400 sm:text-sm"
+                      ? "text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400"
+                      : "text-sm font-bold tabular-nums text-red-600 dark:text-red-400"
                   }
                 >
                   {entry.direction === "income" ? "+" : "-"}
@@ -363,7 +385,7 @@ export function FinanceWorkspace({
                       void handleDeleteEntry(entry.id);
                     }}
                     aria-label="Hapus mutasi manual"
-                    className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 text-zinc-500 hover:text-red-600 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-red-400"
+                    className="cursor-pointer rounded-xl bg-zinc-200/85 p-2 text-zinc-600 transition-colors hover:bg-red-600 hover:text-white dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-red-600 dark:hover:text-white"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -378,7 +400,7 @@ export function FinanceWorkspace({
             </p>
           )}
         </div>
-      </div>
+      </section>
 
       <FormSheet
         isOpen={sheetOpen}
@@ -400,7 +422,7 @@ export function FinanceWorkspace({
               >
                 {data.branches.map((branch) => (
                   <option key={branch.id} value={branch.id}>
-                    {branch.name}
+                    {branch.code} · {branch.name}
                   </option>
                 ))}
               </select>
@@ -474,14 +496,14 @@ export function FinanceWorkspace({
             <Button
               type="button"
               onPress={() => setSheetOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
               isDisabled={saving}
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
             >
               {saving ? "Menyimpan..." : "Simpan Mutasi"}
             </Button>

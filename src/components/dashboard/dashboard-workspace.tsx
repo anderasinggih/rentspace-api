@@ -1,11 +1,9 @@
 "use client";
 
 import {
-  CalendarRange,
   ChevronDown,
   ChevronUp,
   Download,
-  MessageCircle,
   Plus,
   Wallet,
 } from "lucide-react";
@@ -306,51 +304,24 @@ export function DashboardWorkspace({
           {loading && <IosSpinner size="sm" label="Memuat" />}
         </div>
 
-        <div className="rp-no-scrollbar flex max-w-full items-center gap-2 overflow-x-auto">
+        <div className="flex items-center gap-2">
           <Link
-            href="/orders"
+            href="/orders?create=1"
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Order Baru</span>
           </Link>
-          <Link
-            href="/monitoring"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-          >
-            <CalendarRange className="h-3.5 w-3.5" />
-            <span>Jadwal</span>
-          </Link>
-          {canWriteFinance ? (
+          {canWriteFinance && (
             <button
               type="button"
               onClick={() => setQuickCashOpen(true)}
-              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
             >
               <Wallet className="h-3.5 w-3.5" />
               <span>Catat Kas</span>
             </button>
-          ) : (
-            <Link
-              href="/finance"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-            >
-              <Wallet className="h-3.5 w-3.5" />
-              <span>Keuangan</span>
-            </Link>
           )}
-          <Link
-            href="/chat"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-          >
-            <MessageCircle className="h-3.5 w-3.5" />
-            <span>
-              Chat WA
-              {operations.unreadWaMessages > 0
-                ? ` (${operations.unreadWaMessages})`
-                : ""}
-            </span>
-          </Link>
         </div>
       </div>
 

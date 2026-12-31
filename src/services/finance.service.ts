@@ -27,6 +27,7 @@ export interface FinanceOverviewData {
   };
   branchSummary: Array<{
     branchId: number;
+    branchCode: string;
     branchName: string;
     income: number;
     expense: number;
@@ -35,6 +36,7 @@ export interface FinanceOverviewData {
   entries: Array<
     FinanceLedgerExportRow & {
       branchId: number;
+      branchCode: string;
       categoryId: number;
       categoryCode: string;
       orderId: number | null;
@@ -126,12 +128,19 @@ export async function getFinanceOverviewData(
   let totalExpense = 0;
   const branchSummaryMap = new Map<
     number,
-    { branchId: number; branchName: string; income: number; expense: number }
+    {
+      branchId: number;
+      branchCode: string;
+      branchName: string;
+      income: number;
+      expense: number;
+    }
   >();
 
   for (const branch of scopedBranches) {
     branchSummaryMap.set(branch.id, {
       branchId: branch.id,
+      branchCode: branch.code,
       branchName: branch.name,
       income: 0,
       expense: 0,
@@ -166,6 +175,7 @@ export async function getFinanceOverviewData(
 
     const summary = branchSummaryMap.get(row.branchId) ?? {
       branchId: row.branchId,
+      branchCode: row.branch.code,
       branchName: row.branch.name,
       income: 0,
       expense: 0,
@@ -180,6 +190,7 @@ export async function getFinanceOverviewData(
     return {
       id: row.id,
       branchId: row.branchId,
+      branchCode: row.branch.code,
       branchName: row.branch.name,
       categoryId: row.categoryId,
       categoryCode: row.financialCategory.code,

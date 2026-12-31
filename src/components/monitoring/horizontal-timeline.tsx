@@ -221,7 +221,7 @@ export function HorizontalTimeline({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <div className="inline-flex items-center gap-1">
             <Button
               type="button"
@@ -248,45 +248,31 @@ export function HorizontalTimeline({
             </Button>
           </div>
 
-          <div className="inline-flex items-center gap-0.5 rounded-xl bg-zinc-200/80 p-0.5 dark:bg-zinc-900">
-            {([7, 14, 30] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => onChangeDaysCount(d)}
-                className={
-                  daysCount === d
-                    ? "h-7 cursor-pointer rounded-lg bg-zinc-900 px-2.5 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400"
-                }
-              >
-                {d}H
-              </button>
-            ))}
-          </div>
+          <select
+            aria-label="Rentang hari"
+            value={daysCount}
+            onChange={(event) =>
+              onChangeDaysCount(Number(event.target.value) as 7 | 14 | 30)
+            }
+            className="h-8 cursor-pointer rounded-xl bg-zinc-200/80 px-2.5 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+          >
+            <option value={7}>7 Hari</option>
+            <option value={14}>14 Hari</option>
+            <option value={30}>30 Hari</option>
+          </select>
 
-          <div className="inline-flex items-center gap-0.5 rounded-xl bg-zinc-200/80 p-0.5 dark:bg-zinc-900">
-            {(
-              [
-                { id: "all", label: "Semua" },
-                { id: "ready", label: "Siap" },
-                { id: "busy", label: "Disewa" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setStatusFilter(opt.id)}
-                className={
-                  statusFilter === opt.id
-                    ? "h-7 cursor-pointer rounded-lg bg-zinc-900 px-2.5 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400"
-                }
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <select
+            aria-label="Filter status unit"
+            value={statusFilter}
+            onChange={(event) =>
+              setStatusFilter(event.target.value as "all" | "ready" | "busy")
+            }
+            className="h-8 cursor-pointer rounded-xl bg-zinc-200/80 px-2.5 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+          >
+            <option value="all">Semua Unit</option>
+            <option value="ready">Siap Sewa</option>
+            <option value="busy">Sedang Disewa</option>
+          </select>
         </div>
 
         <div className="relative w-full sm:w-52">
@@ -359,32 +345,19 @@ export function HorizontalTimeline({
                 const isAvailable = unit.operationalStatus === "available";
 
                 return (
-                  <div key={unit.id} className="flex min-h-[56px]">
-                    <div className="sticky left-0 z-20 flex w-[148px] shrink-0 flex-col justify-center border-r border-zinc-200/90 bg-[#f5f5f7] px-2.5 py-2 sm:w-[172px] dark:border-zinc-800/90 dark:bg-black">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span
-                            className={`h-2 w-2 shrink-0 rounded-full ${
-                              !isAvailable
-                                ? "bg-zinc-400"
-                                : isRentedNow
-                                  ? "bg-[#007aff] dark:bg-[#0a84ff]"
-                                  : "bg-emerald-500"
-                            }`}
-                          />
-                          <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                            {unit.unitModel.name}
-                          </p>
-                        </div>
-                        {isAvailable && (
-                          <Link
-                            href={`/orders?create=1&branchId=${unit.branchId}&unitId=${unit.id}&date=${anchorDate}`}
-                            className="shrink-0 rounded-md bg-zinc-200/90 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-900 transition-colors hover:bg-[#007aff] hover:text-white dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-[#0a84ff]"
-                          >
-                            +Sewa
-                          </Link>
-                        )}
-                      </div>
+                  <div key={unit.id} className="flex min-h-[54px]">
+                    <div className="sticky left-0 z-20 flex w-[144px] shrink-0 flex-col justify-center border-r border-zinc-200/90 bg-[#f5f5f7] px-2.5 py-2 sm:w-[168px] dark:border-zinc-800/90 dark:bg-black">
+                      <p
+                        className={`truncate text-xs font-semibold ${
+                          !isAvailable
+                            ? "text-zinc-400 dark:text-zinc-500"
+                            : isRentedNow
+                              ? "text-[#007aff] dark:text-[#0a84ff]"
+                              : "text-zinc-900 dark:text-zinc-100"
+                        }`}
+                      >
+                        {unit.unitModel.name}
+                      </p>
                       <p className="mt-0.5 truncate text-[10px] text-zinc-500 dark:text-zinc-400">
                         {unit.branch.code ? `${unit.branch.code} · ` : ""}
                         {unit.unitCode} · {unit.unitModel.storageSpec}

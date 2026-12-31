@@ -188,7 +188,10 @@ export function UnitsInventoryTab({
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                {unit.branch.name} · {unit.color}
+                <span className="font-bold text-zinc-800 dark:text-zinc-200">
+                  {unit.branch.code}
+                </span>{" "}
+                · {unit.color}
                 {unit.batteryHealth !== null ? ` · BH ${unit.batteryHealth}%` : ""}
                 {unit.imei ? ` · IMEI ${unit.imei}` : ""}
               </p>
@@ -206,14 +209,14 @@ export function UnitsInventoryTab({
               <Button
                 type="button"
                 onPress={() => openEdit(unit)}
-                className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                className="cursor-pointer rounded-xl bg-zinc-200/85 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
               >
                 Edit
               </Button>
               <Button
                 type="button"
                 onPress={() => handleDelete(unit.id)}
-                className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs text-red-600 dark:border-zinc-700 dark:text-red-400"
+                className="cursor-pointer rounded-xl bg-red-600/12 px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-600 hover:text-white dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
               >
                 Hapus
               </Button>

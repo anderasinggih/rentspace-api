@@ -86,7 +86,7 @@ export interface UnitMaintenanceDto {
   unit: {
     id: number;
     unitCode: string;
-    branch: { id: number; name: string };
+    branch: { id: number; code?: string; name: string };
     unitModel: { id: number; name: string; storageSpec: string };
   };
 }
