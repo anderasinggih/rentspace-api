@@ -186,7 +186,7 @@ export function FinanceWorkspace({
 
       <div className="space-y-3 border-b border-zinc-200/90 pb-4 dark:border-zinc-800/90">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             {data.branches.length > 1 ? (
               <select
                 aria-label="Filter cabang keuangan"
@@ -196,7 +196,7 @@ export function FinanceWorkspace({
                   setBranchFilter(next);
                   void applyFilter(next, startDateFilter, endDateFilter);
                 }}
-                className="h-9 min-w-0 max-w-[180px] cursor-pointer truncate rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:max-w-none"
+                className="h-9 w-full min-w-0 cursor-pointer truncate rounded-xl bg-zinc-200/80 px-2.5 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:w-auto sm:px-3"
               >
                 <option value="all">Semua Cabang</option>
                 {data.branches.map((branch) => (
@@ -213,11 +213,11 @@ export function FinanceWorkspace({
             {loadingFilter && <IosSpinner size="sm" />}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {canExport && (
               <a
                 href={`/api/finance/export${buildFilterQuery()}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-zinc-200 px-3 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                className="inline-flex h-9 items-center gap-1 rounded-xl bg-zinc-200 px-2.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 sm:gap-1.5 sm:px-3"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>CSV</span>
@@ -228,7 +228,7 @@ export function FinanceWorkspace({
               <Button
                 type="button"
                 onPress={() => setSheetOpen(true)}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+                className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff] sm:gap-1.5 sm:px-3.5"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Catat Kas</span>
@@ -238,7 +238,7 @@ export function FinanceWorkspace({
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end">
-          <div className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Dari
             </label>
@@ -251,11 +251,11 @@ export function FinanceWorkspace({
                 setStartDateFilter(nextStart);
                 void applyFilter(branchFilter, nextStart, endDateFilter);
               }}
-              className="h-9 w-full rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:w-40"
+              className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-2.5 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:w-40 sm:px-3"
             />
           </div>
 
-          <div className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Sampai
             </label>
@@ -268,7 +268,7 @@ export function FinanceWorkspace({
                 setEndDateFilter(nextEnd);
                 void applyFilter(branchFilter, startDateFilter, nextEnd);
               }}
-              className="h-9 w-full rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:w-40"
+              className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-2.5 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:w-40 sm:px-3"
             />
           </div>
 

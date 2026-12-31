@@ -257,13 +257,14 @@ export function ActivityWorkspace({ initialData }: ActivityWorkspaceProps) {
               <option value="system">Sistem</option>
             </FilterSelect>
 
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Dari
               </label>
               <FilterDateInput
                 aria-label="Tanggal mulai"
                 value={startDate}
+                className="w-full min-w-0 sm:w-auto"
                 onChange={(event) => {
                   const value = event.target.value;
                   setStartDate(value);
@@ -272,13 +273,14 @@ export function ActivityWorkspace({ initialData }: ActivityWorkspaceProps) {
               />
             </div>
 
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                 Sampai
               </label>
               <FilterDateInput
                 aria-label="Tanggal selesai"
                 value={endDate}
+                className="w-full min-w-0 sm:w-auto"
                 onChange={(event) => {
                   const value = event.target.value;
                   setEndDate(value);
