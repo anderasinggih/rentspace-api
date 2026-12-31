@@ -2,16 +2,19 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import sharp from "sharp";
+import {
+  BRAND_STORAGE_DIR,
+  resolveBrandSourcePath,
+} from "@/lib/brand-assets";
 
 interface BrandRouteContext {
   params: Promise<{ filename: string }>;
 }
 
-const BRAND_STORAGE_DIR = path.join(process.cwd(), "storage", "logo");
-
 type BrandAssetKey =
   | "WHITE.png"
   | "BLACK.png"
+  | "ICON.png"
   | "icon-192.png"
   | "icon-512.png"
   | "apple-touch-icon.png";
@@ -19,12 +22,13 @@ type BrandAssetKey =
 const ALLOWED_ASSETS = new Set<string>([
   "WHITE.png",
   "BLACK.png",
+  "ICON.png",
   "icon-192.png",
   "icon-512.png",
   "apple-touch-icon.png",
 ]);
 
-const renderedCache = new Map<string, { mtimeMs: number; buffer: Buffer }>();
+const renderedCache = new Map<string, { cacheKey: string; buffer: Buffer }>();
 
 async function renderTrimmedLogo(sourcePath: string): Promise<Buffer> {
   return sharp(sourcePath)
@@ -43,8 +47,22 @@ async function renderTrimmedLogo(sourcePath: string): Promise<Buffer> {
 
 async function renderSquareAppIcon(
   sourcePath: string,
-  size: number
+  size: number,
+  isCustomSquareIcon: boolean
 ): Promise<Buffer> {
+  if (isCustomSquareIcon) {
+    return sharp(sourcePath)
+      .ensureAlpha()
+      .resize({
+        width: size,
+        height: size,
+        fit: "contain",
+        background: { r: 9, g: 9, b: 11, alpha: 1 },
+      })
+      .png()
+      .toBuffer();
+  }
+
   const paddingX = Math.round(size * 0.11);
   const maxWidth = size - paddingX * 2;
   const maxHeight = Math.round(size * 0.56);
@@ -75,27 +93,41 @@ async function renderSquareAppIcon(
 }
 
 async function resolveBrandAsset(asset: BrandAssetKey): Promise<Buffer> {
-  const sourceFile = asset === "BLACK.png" ? "BLACK.png" : "WHITE.png";
-  const sourcePath = path.join(BRAND_STORAGE_DIR, sourceFile);
-  const stat = await fs.stat(sourcePath);
+  const slot =
+    asset === "BLACK.png"
+      ? "BLACK"
+      : asset === "WHITE.png"
+        ? "WHITE"
+        : "ICON";
+  const sourcePath = resolveBrandSourcePath(slot);
+  if (!sourcePath) {
+    throw new Error("Aset logo tidak ditemukan.");
+  }
 
+  const stat = await fs.stat(sourcePath);
+  const cacheKey = `${sourcePath}:${stat.mtimeMs}`;
   const cached = renderedCache.get(asset);
-  if (cached && cached.mtimeMs === stat.mtimeMs) {
+  if (cached && cached.cacheKey === cacheKey) {
     return cached.buffer;
   }
+
+  const isCustomSquareIcon =
+    sourcePath === path.join(BRAND_STORAGE_DIR, "ICON.png");
 
   let buffer: Buffer;
   if (asset === "WHITE.png" || asset === "BLACK.png") {
     buffer = await renderTrimmedLogo(sourcePath);
+  } else if (asset === "ICON.png") {
+    buffer = await renderSquareAppIcon(sourcePath, 256, isCustomSquareIcon);
   } else if (asset === "icon-192.png") {
-    buffer = await renderSquareAppIcon(sourcePath, 192);
+    buffer = await renderSquareAppIcon(sourcePath, 192, isCustomSquareIcon);
   } else if (asset === "icon-512.png") {
-    buffer = await renderSquareAppIcon(sourcePath, 512);
+    buffer = await renderSquareAppIcon(sourcePath, 512, isCustomSquareIcon);
   } else {
-    buffer = await renderSquareAppIcon(sourcePath, 180);
+    buffer = await renderSquareAppIcon(sourcePath, 180, isCustomSquareIcon);
   }
 
-  renderedCache.set(asset, { mtimeMs: stat.mtimeMs, buffer });
+  renderedCache.set(asset, { cacheKey, buffer });
   return buffer;
 }
 
@@ -115,12 +147,12 @@ export async function GET(_request: Request, context: BrandRouteContext) {
       headers: {
         "Content-Type": "image/png",
         "Content-Length": String(buffer.length),
-        "Cache-Control": "public, max-age=86400, must-revalidate",
+        "Cache-Control": "public, max-age=60, must-revalidate",
       },
     });
   } catch {
     return NextResponse.json(
-      { error: "File logo di storage/logo tidak ditemukan." },
+      { error: "File logo tidak ditemukan." },
       { status: 404 }
     );
   }

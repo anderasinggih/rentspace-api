@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { AccessDeniedView } from "@/components/ui/access-denied";
 import { requirePagePermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import { listSettingsByGroup, type SettingGroup } from "@/lib/settings";
 import { resolveInitialTheme } from "@/lib/theme";
 import { SettingsGroupForm } from "./settings-group-form";
@@ -53,8 +54,11 @@ export async function SettingsGroupPage({
       initialTheme={initialTheme}
     >
       <SettingsTabsNav permissions={user.permissions} />
-      <div className="space-y-4">
-        <SettingsGroupForm items={items} />
+      <div className="space-y-6 pb-8">
+        <SettingsGroupForm
+          items={items}
+          canWrite={hasPermission(user.permissions, "settings.write")}
+        />
         {extraContent}
       </div>
     </AppShell>

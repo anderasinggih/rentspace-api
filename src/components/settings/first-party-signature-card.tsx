@@ -17,7 +17,7 @@ export function FirstPartySignatureCard({
 }: FirstPartySignatureCardProps) {
   const [hasSignature, setHasSignature] = useState(initialHasSignature);
   const [previewVersion, setPreviewVersion] = useState(1);
-  const [editing, setEditing] = useState(!initialHasSignature);
+  const [editing, setEditing] = useState(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -90,7 +90,7 @@ export function FirstPartySignatureCard({
         return;
       }
       setHasSignature(false);
-      setEditing(true);
+      setEditing(false);
       setFeedback({ type: "ok", text: "Tanda tangan Pihak Pertama dihapus." });
     } finally {
       setSaving(false);
@@ -98,12 +98,12 @@ export function FirstPartySignatureCard({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+    <section className="space-y-3 border-t border-zinc-200/90 pt-6 dark:border-zinc-800/90">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5">
             <FileSignature className="h-4 w-4 text-[#007aff] dark:text-[#0a84ff]" />
-            <h2 className="text-sm font-semibold">
+            <h2 className="text-sm font-bold text-zinc-950 dark:text-white">
               Tanda Tangan Pihak Pertama (Surat Perjanjian)
             </h2>
           </div>
@@ -113,26 +113,28 @@ export function FirstPartySignatureCard({
           </p>
         </div>
 
-        {canWrite && hasSignature && !editing && (
+        {canWrite && !editing && (
           <div className="flex items-center gap-1.5">
             <Button
               type="button"
               onPress={() => setEditing(true)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              className="cursor-pointer rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
             >
-              Ganti TTD
+              {hasSignature ? "Ganti TTD" : "Buat / Upload TTD"}
             </Button>
-            <Button
-              type="button"
-              isDisabled={saving}
-              onPress={() => {
-                void handleDelete();
-              }}
-              aria-label="Hapus tanda tangan"
-              className="cursor-pointer rounded-xl border border-zinc-300 p-1.5 text-red-600 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/30"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            {hasSignature && (
+              <Button
+                type="button"
+                isDisabled={saving}
+                onPress={() => {
+                  void handleDelete();
+                }}
+                aria-label="Hapus tanda tangan"
+                className="cursor-pointer rounded-xl bg-red-600/12 p-2 text-red-600 transition-colors hover:bg-red-600 hover:text-white dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            )}
           </div>
         )}
       </div>

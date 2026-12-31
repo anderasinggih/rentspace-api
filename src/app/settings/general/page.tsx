@@ -1,48 +1,26 @@
-import { AppShell } from "@/components/app-shell";
-import { SettingsGroupForm } from "@/components/settings/settings-group-form";
-import { SettingsTabsNav } from "@/components/settings/settings-tabs-nav";
-import { AccessDeniedView } from "@/components/ui/access-denied";
+import { BrandLogoCard } from "@/components/settings/brand-logo-card";
+import { SettingsGroupPage } from "@/components/settings/settings-page-layout";
 import { requirePagePermission } from "@/lib/auth";
-import { listSettingsByGroup } from "@/lib/settings";
-import { resolveInitialTheme } from "@/lib/theme";
+import { getBrandCustomStatus } from "@/lib/brand-assets";
+import { hasPermission } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsGeneralPage() {
-  const { user, allowed } = await requirePagePermission("settings.view");
-  const initialTheme = await resolveInitialTheme(
-    user.preferences.themePreference
-  );
-
-  if (!allowed) {
-    return (
-      <AppShell
-        title="Pengaturan"
-        subtitle="Profil usaha, link publik, & sapaan WA."
-        adminName={user.displayName}
-        roleName={user.roleName}
-        permissions={user.permissions}
-        initialTheme={initialTheme}
-      >
-        <SettingsTabsNav permissions={user.permissions} />
-        <AccessDeniedView />
-      </AppShell>
-    );
-  }
-
-  const items = await listSettingsByGroup("general");
+  const { user } = await requirePagePermission("settings.view");
+  const brandStatus = getBrandCustomStatus();
 
   return (
-    <AppShell
+    <SettingsGroupPage
+      group="general"
       title="Pengaturan"
-      subtitle="Profil usaha, link publik, & sapaan WA."
-      adminName={user.displayName}
-      roleName={user.roleName}
-      permissions={user.permissions}
-      initialTheme={initialTheme}
-    >
-      <SettingsTabsNav permissions={user.permissions} />
-      <SettingsGroupForm items={items} />
-    </AppShell>
+      subtitle="Profil usaha, logo, ikon aplikasi, & sapaan WA."
+      extraContent={
+        <BrandLogoCard
+          initialStatus={brandStatus}
+          canWrite={hasPermission(user.permissions, "settings.write")}
+        />
+      }
+    />
   );
 }

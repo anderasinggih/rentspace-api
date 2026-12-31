@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { sanitizePdfText } from "@/lib/agreement";
+import { resolveBrandSourcePath } from "@/lib/brand-assets";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 
 export interface AgreementPdfInput {
@@ -156,8 +157,8 @@ export async function generateAgreementPdfBuffer(
   };
 
   let drewLogo = false;
-  const logoPath = path.join(process.cwd(), "storage", "logo", "BLACK.png");
-  if (fs.existsSync(logoPath)) {
+  const logoPath = resolveBrandSourcePath("BLACK");
+  if (logoPath && fs.existsSync(logoPath)) {
     try {
       const logoBytes = fs.readFileSync(logoPath);
       const logoImage = await pdfDoc.embedPng(logoBytes);

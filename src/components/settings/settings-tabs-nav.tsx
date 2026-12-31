@@ -13,10 +13,10 @@ const SETTINGS_TABS: Array<{
   label: string;
   anyOf?: PermissionKey[];
 }> = [
-  { href: "/settings/preferences", label: "Preferensi Saya" },
+  { href: "/settings/preferences", label: "Preferensi" },
   {
     href: "/settings/general",
-    label: "Profil Usaha",
+    label: "Profil & Logo",
     anyOf: ["settings.view"],
   },
   {
@@ -36,7 +36,7 @@ const SETTINGS_TABS: Array<{
   },
   {
     href: "/settings/crm",
-    label: "CRM & Level",
+    label: "Pelanggan & Level",
     anyOf: ["settings.view"],
   },
   {
@@ -64,7 +64,7 @@ export function SettingsTabsNav({ permissions }: SettingsTabsNavProps) {
   return (
     <nav
       aria-label="Kategori pengaturan"
-      className="mb-4 flex w-full gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:inline-flex sm:w-auto"
+      className="rp-no-scrollbar mb-5 flex w-full gap-1.5 overflow-x-auto border-b border-zinc-200/90 pb-3 dark:border-zinc-800/90"
     >
       {visibleTabs.map((tab) => {
         const active = pathname === tab.href;
@@ -74,8 +74,8 @@ export function SettingsTabsNav({ permissions }: SettingsTabsNavProps) {
             href={tab.href}
             className={
               active
-                ? "shrink-0 whitespace-nowrap rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-medium text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950 sm:text-xs"
-                : "shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white sm:text-xs"
+                ? "shrink-0 whitespace-nowrap rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
+                : "shrink-0 whitespace-nowrap rounded-xl bg-zinc-200/75 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-300/80 hover:text-zinc-950 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
             }
           >
             {tab.label}

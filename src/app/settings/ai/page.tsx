@@ -49,8 +49,11 @@ export default async function SettingsAiPage() {
       initialTheme={initialTheme}
     >
       <SettingsTabsNav permissions={user.permissions} />
-      <div className="space-y-8">
-        <SettingsGroupForm items={items} />
+      <div className="space-y-8 pb-8">
+        <SettingsGroupForm
+          items={items}
+          canWrite={hasPermission(user.permissions, "settings.write")}
+        />
         {canViewAi && <AiKeysPanel initialSlots={slots} />}
       </div>
     </AppShell>
