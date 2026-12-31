@@ -49,7 +49,16 @@ export function MonitoringWorkspace({
   initialData,
   canProcess = true,
 }: MonitoringWorkspaceProps) {
-  const [data, setData] = useState<MonitoringWorkspaceData>(initialData);
+  const [overrideData, setOverrideData] = useState<{
+    base: MonitoringWorkspaceData;
+    value: MonitoringWorkspaceData;
+  } | null>(null);
+  const data =
+    overrideData && overrideData.base === initialData
+      ? overrideData.value
+      : initialData;
+  const setData = (next: MonitoringWorkspaceData) =>
+    setOverrideData({ base: initialData, value: next });
   const [daysCount, setDaysCount] = useState<7 | 14 | 30>(() =>
     normalizeDaysCount(initialData.daysCount)
   );
@@ -304,7 +313,6 @@ export function MonitoringWorkspace({
           }
         }}
         title={selectedOrder ? selectedOrder.bookingCode : "Proses Order"}
-        subtitle="Pembayaran, serah terima, pengembalian, atau pembatalan."
       >
         {selectedOrder && (
           <OrderProcessPanel

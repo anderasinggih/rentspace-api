@@ -116,9 +116,6 @@ export function SettingsGroupForm({
                 <p className="text-xs font-semibold text-zinc-950 dark:text-white sm:text-sm">
                   {item.label}
                 </p>
-                <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {item.description}
-                </p>
               </div>
 
               <p
@@ -141,7 +138,6 @@ export function SettingsGroupForm({
         isOpen={editOpen}
         onOpenChange={setEditOpen}
         title="Ubah Pengaturan"
-        subtitle="Sesuaikan nilai lalu simpan perubahan."
         size="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -159,9 +155,11 @@ export function SettingsGroupForm({
                   <label className="block text-xs font-semibold text-zinc-950 dark:text-white">
                     {item.label}
                   </label>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {item.description}
-                  </p>
+                  {item.description.includes("{") && (
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {item.description}
+                    </p>
+                  )}
 
                   {item.inputMode === "switch" ? (
                     <Switch

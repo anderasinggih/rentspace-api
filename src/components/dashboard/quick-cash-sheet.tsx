@@ -99,8 +99,7 @@ export function QuickCashSheet({
     <FormSheet
       isOpen={open}
       onOpenChange={onOpenChange}
-      title="Catat Kas Cepat"
-      subtitle="Catat pengeluaran atau pemasukan toko langsung ke buku kas cabang."
+      title="Catat Kas"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-2">

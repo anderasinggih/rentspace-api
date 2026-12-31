@@ -157,8 +157,7 @@ export function MaintenancesTab({
       <FormSheet
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
-        title="Blokir Jadwal Maintenance"
-        subtitle="Unit yang sedang maintenance otomatis diblokir pada kalender timeline."
+        title="Jadwal Maintenance"
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <select

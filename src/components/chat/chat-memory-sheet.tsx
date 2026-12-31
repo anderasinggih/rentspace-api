@@ -141,8 +141,7 @@ export function ChatMemorySheet({
           onOpenChange(open);
         }
       }}
-      title="Memori Konteks AI"
-      subtitle="Catatan ringkas fakta diskusi per kontak yang selalu dibaca AI agar chat tetap nyambung."
+      title="Memori AI"
     >
       {conversation && (
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -181,10 +180,6 @@ export function ChatMemorySheet({
               placeholder={"- Minat unit: iPhone 12\n- Jadwal: siang hari\n- Bayar: cash\n- Tanya casing = tersedia"}
               className="w-full rounded-xl border border-zinc-300 bg-[#f5f5f7] px-3 py-2.5 font-mono text-xs leading-relaxed text-zinc-900 outline-none focus:border-[#007aff] dark:border-zinc-700 dark:bg-black dark:text-zinc-100 dark:focus:border-[#0a84ff]"
             />
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Otomatis diperbarui setiap ada diskusi baru (maks. 12 poin). Status
-              booking &amp; pembayaran tetap mengikuti data live database.
-            </p>
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">

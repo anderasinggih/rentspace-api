@@ -164,8 +164,8 @@ export function KnowledgeTab({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Dokumen Markdown aktif otomatis menjadi aturan sistem saat Gemini membalas pelanggan.
+        <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+          Dokumen Rules ({docs.length})
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -273,9 +273,8 @@ export function KnowledgeTab({
         isOpen={editorOpen}
         onOpenChange={setEditorOpen}
         title={
-          editingDoc ? `Edit ${editingDoc.slug}.md` : "Buat Dokumen Knowledge .md"
+          editingDoc ? `Edit ${editingDoc.slug}.md` : "Dokumen .md Baru"
         }
-        subtitle="Tulis SOP, gaya bahasa, aturan booking, atau FAQ dalam format Markdown."
       >
         <form onSubmit={handleSaveDoc} className="space-y-4">
           <div className="space-y-1">
@@ -339,8 +338,7 @@ export function KnowledgeTab({
       <FormSheet
         isOpen={importOpen}
         onOpenChange={setImportOpen}
-        title="Import File Knowledge (.md)"
-        subtitle="Pilih file Markdown dari komputer untuk membuat dokumen baru atau menimpa versi lama."
+        title="Import .md"
       >
         <form onSubmit={handleImportSubmit} className="space-y-4">
           <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 bg-[#f5f5f7] px-4 py-6 text-center transition-colors hover:border-[#007aff] dark:border-zinc-700 dark:bg-black">

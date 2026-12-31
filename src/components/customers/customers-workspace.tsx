@@ -593,8 +593,7 @@ export function CustomersWorkspace({
       <FormSheet
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
-        title={editingId ? "Edit Data Penyewa" : "Tambah Penyewa Baru"}
-        subtitle="Nama lengkap KTP, alamat, email, dan nomor telepon 08... wajib diisi."
+        title={editingId ? "Edit Pelanggan" : "Tambah Pelanggan"}
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="space-y-1">

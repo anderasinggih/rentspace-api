@@ -206,7 +206,6 @@ export function CrmStatusesTab({
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
         title={editingId ? "Edit Status CRM" : "Tambah Status CRM"}
-        subtitle="Status CRM digunakan untuk mengelompokkan dan mengontrol booking penyewa."
       >
         <form onSubmit={handleSave} className="space-y-3">
           {!editingId && (

@@ -64,14 +64,9 @@ export function FailoverLogsTab({
     <div className="space-y-5">
       <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold">
-              Status Pool 10 Kunci Gemini API
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Rotasi berjalan otomatis berurutan dari Slot #1 ke Slot #10 saat rate limit atau error 5xx.
-            </p>
-          </div>
+          <h2 className="text-sm font-semibold">
+            10 Kunci Gemini API
+          </h2>
           <Link
             href="/settings/ai"
             className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"

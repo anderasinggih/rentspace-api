@@ -405,8 +405,7 @@ export function FinanceWorkspace({
       <FormSheet
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
-        title="Catat Mutasi Kas Manual"
-        subtitle="Gunakan untuk biaya operasional cabang, perawatan unit, atau pemasukan non-order."
+        title="Catat Kas"
       >
         <form onSubmit={handleCreateEntry} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

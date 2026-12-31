@@ -198,7 +198,6 @@ export function CrmPurposesTab({
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
         title={editingId ? "Edit Tujuan Sewa" : "Tambah Tujuan Sewa"}
-        subtitle="Dipakai untuk grouping order, profil CRM, dan konteks rekomendasi AI."
       >
         <form onSubmit={handleSave} className="space-y-3">
           {!editingId && (

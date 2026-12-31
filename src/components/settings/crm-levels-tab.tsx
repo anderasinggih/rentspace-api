@@ -273,8 +273,7 @@ export function CrmLevelsTab({
       <FormSheet
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
-        title={`Atur Level ${levelNumber}`}
-        subtitle="Rentang total transaksi dibayar (Rp) harus berurutan dan tidak bertabrakan."
+        title={`Level ${levelNumber}`}
       >
         <form onSubmit={handleSave} className="space-y-3">
           <div className="grid grid-cols-2 gap-2.5">

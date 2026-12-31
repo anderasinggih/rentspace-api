@@ -34,7 +34,6 @@ export function ChatInvoiceSheet({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       title="Kirim Invoice & QRIS"
-      subtitle="Pilih order untuk mengirim ringkasan tagihan + gambar QRIS Dinamis."
     >
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-1">
@@ -101,7 +100,6 @@ export function ChatDeleteMessageSheet({
         }
       }}
       title="Hapus Pesan"
-      subtitle="Pilih apakah pesan hanya dihapus di dashboard atau juga ditarik dari WhatsApp pelanggan."
     >
       {target && (
         <div className="space-y-4">

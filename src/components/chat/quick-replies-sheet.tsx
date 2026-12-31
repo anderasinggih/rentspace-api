@@ -85,7 +85,6 @@ export function QuickRepliesSheet({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       title="Balasan Cepat (/)"
-      subtitle="Ketik / di kolom chat untuk memanggil template pesan ini secara instan."
     >
       <div className="space-y-4">
         {error && (

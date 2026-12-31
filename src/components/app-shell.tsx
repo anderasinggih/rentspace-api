@@ -33,15 +33,17 @@ import {
 import { QuickClockInBanner } from "@/components/attendance/quick-clock-in-banner";
 import { FloatingDock } from "@/components/nav/floating-dock";
 import { MobileMenuSheet } from "@/components/nav/mobile-menu-sheet";
+import { clearAdminCache, primeAdminCache } from "@/lib/client-cache";
 import type { PermissionKey } from "@/lib/rbac";
 
 interface AppShellProps {
-  title: string;
-  subtitle?: string;
+  title?: string;
   adminName: string;
   roleName?: string;
   permissions?: PermissionKey[];
   initialTheme: "dark" | "light";
+  defaultBranchId?: number | null;
+  defaultDashboardTimeframe?: string;
   fullViewport?: boolean;
   children: ReactNode;
 }
@@ -134,13 +136,38 @@ const SECONDARY_ITEMS: Array<{
   },
 ];
 
+function resolvePageTitle(pathname: string): string {
+  if (pathname.startsWith("/dashboard")) return "Dashboard";
+  if (pathname.startsWith("/monitoring")) return "Monitoring";
+  if (pathname.startsWith("/chat")) return "Live Chat";
+  if (pathname.startsWith("/units")) return "Unit & Cabang";
+  if (pathname.startsWith("/orders")) return "Transaksi";
+  if (pathname.startsWith("/attendance")) return "Absensi";
+  if (pathname.startsWith("/customers")) return "Pelanggan";
+  if (pathname.startsWith("/promos")) return "Promo";
+  if (pathname.startsWith("/finance")) return "Keuangan";
+  if (pathname.startsWith("/ai")) return "Gemini AI";
+  if (pathname.startsWith("/activity")) return "Aktivitas";
+  if (pathname.startsWith("/settings")) return "Pengaturan";
+  return "RentalPlus";
+}
+
+function isChatViewportPath(pathname: string): boolean {
+  if (pathname === "/chat") {
+    return true;
+  }
+  return pathname.startsWith("/chat/") && !pathname.endsWith("/profile");
+}
+
 export function AppShell({
   title,
   adminName,
   roleName,
   permissions,
   initialTheme,
-  fullViewport = false,
+  defaultBranchId = null,
+  defaultDashboardTimeframe = "30d",
+  fullViewport,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -148,13 +175,9 @@ export function AppShell({
   const [theme, setTheme] = useState<"dark" | "light">(initialTheme);
   const [hideMobileNav, setHideMobileNav] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [navTarget, setNavTarget] = useState<{
-    fromPath: string;
-    href: string;
-  } | null>(null);
-  const [showSlowProgress, setShowSlowProgress] = useState(false);
-  const pendingHref =
-    navTarget && navTarget.fromPath === pathname ? navTarget.href : null;
+
+  const isFullViewport = fullViewport ?? isChatViewportPath(pathname);
+  const resolvedTitle = title ?? resolvePageTitle(pathname);
 
   const canSee = (perm: PermissionKey | null) => {
     if (perm === null || !permissions) {
@@ -171,36 +194,75 @@ export function AppShell({
   );
 
   useEffect(() => {
-    for (const tab of PRIMARY_TABS) {
-      if (!permissions || permissions.includes(tab.permission)) {
-        router.prefetch(tab.href);
-      }
+    let cancelled = false;
+    const branchQs = defaultBranchId ? `branchId=${defaultBranchId}` : "";
+    const dashParams = new URLSearchParams();
+    dashParams.set("timeframe", defaultDashboardTimeframe);
+    if (defaultBranchId) {
+      dashParams.set("branchId", String(defaultBranchId));
     }
-    const timer = window.setTimeout(() => {
-      for (const item of SECONDARY_ITEMS) {
-        if (item.permission === null || !permissions || permissions.includes(item.permission)) {
-          router.prefetch(item.href);
+
+    const warmQueue: Array<{
+      perm: PermissionKey;
+      key: string;
+      url: string;
+    }> = [
+      {
+        perm: "dashboard.view",
+        key: `dashboard:${defaultDashboardTimeframe}:${defaultBranchId ?? "all"}`,
+        url: `/api/dashboard?${dashParams.toString()}`,
+      },
+      {
+        perm: "monitoring.view",
+        key: `monitoring:${defaultBranchId ?? "all"}`,
+        url: branchQs ? `/api/monitoring?${branchQs}` : "/api/monitoring",
+      },
+      {
+        perm: "units.view",
+        key: "units:overview",
+        url: "/api/units/overview",
+      },
+      {
+        perm: "orders.view",
+        key: "orders:workspace",
+        url: "/api/orders?workspace=1",
+      },
+      {
+        perm: "finance.view",
+        key: `finance:${defaultBranchId ?? "all"}`,
+        url: branchQs ? `/api/finance?${branchQs}` : "/api/finance",
+      },
+      {
+        perm: "customers.view",
+        key: "customers:workspace",
+        url: "/api/customers?workspace=1",
+      },
+    ];
+
+    const allowedTasks = warmQueue.filter(
+      (item) => !permissions || permissions.includes(item.perm)
+    );
+
+    const startTimer = window.setTimeout(() => {
+      void (async () => {
+        for (const task of allowedTasks) {
+          if (cancelled) {
+            return;
+          }
+          await primeAdminCache(task.key, task.url, 30_000);
+          await new Promise((resolve) => window.setTimeout(resolve, 180));
         }
-      }
+      })();
     }, 450);
-    return () => window.clearTimeout(timer);
-  }, [router, permissions]);
 
-  useEffect(() => {
-    if (!pendingHref) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setShowSlowProgress(true);
-    }, 260);
     return () => {
-      window.clearTimeout(timer);
-      setShowSlowProgress(false);
+      cancelled = true;
+      window.clearTimeout(startTimer);
     };
-  }, [pendingHref]);
+  }, [permissions, defaultBranchId, defaultDashboardTimeframe]);
 
   useEffect(() => {
-    if (!fullViewport) {
+    if (!isFullViewport) {
       return;
     }
     document.documentElement.classList.add("rp-lock-viewport");
@@ -215,7 +277,7 @@ export function AppShell({
       window.removeEventListener("rp:chat-thread", handleChatThread);
       setHideMobileNav(false);
     };
-  }, [fullViewport]);
+  }, [isFullViewport]);
 
   const isSecondaryActive = visibleSecondaryItems.some((item) => {
     const base = item.href.startsWith("/settings") ? "/settings" : item.href;
@@ -224,7 +286,6 @@ export function AppShell({
 
   function handleNavigate(href: string) {
     if (pathname !== href) {
-      setNavTarget({ fromPath: pathname, href });
       router.push(href);
     }
   }
@@ -243,6 +304,7 @@ export function AppShell({
   }
 
   async function handleLogout() {
+    clearAdminCache();
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/admin/login");
     router.refresh();
@@ -250,28 +312,22 @@ export function AppShell({
 
   return (
     <>
-      {pendingHref && showSlowProgress && (
-        <div aria-hidden="true" className="rp-nav-progress print:hidden">
-          <div className="rp-nav-progress-bar" />
-        </div>
-      )}
-
       <div
         className={
-          fullViewport
+          isFullViewport
             ? "fixed inset-0 flex flex-col overflow-hidden bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:static print:h-auto print:bg-white print:text-black"
             : "min-h-screen flex flex-col bg-[#f5f5f7] text-[#1c1c1e] dark:bg-black dark:text-[#f5f5f7] print:bg-white print:text-black"
         }
       >
         <main
-          aria-label={title}
+          aria-label={resolvedTitle}
           className={
-            fullViewport
+            isFullViewport
               ? "rp-safe-top flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pb-0 md:pb-[4.5rem] print:pb-0"
               : "rp-safe-main mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-3.5 sm:px-6 lg:px-10 xl:px-14 print:px-0 print:pt-0 print:pb-0"
           }
         >
-          {!fullViewport &&
+          {!isFullViewport &&
             canSee("attendance.view") &&
             !pathname.startsWith("/attendance") && <QuickClockInBanner />}
           {children}
@@ -282,7 +338,7 @@ export function AppShell({
         tabs={visiblePrimaryTabs}
         pathname={pathname}
         isSecondaryActive={isSecondaryActive}
-        hidden={fullViewport && hideMobileNav}
+        hidden={isFullViewport && hideMobileNav}
         onNavigate={handleNavigate}
         onOpenMenu={() => setMobileMenuOpen(true)}
       />
@@ -321,11 +377,6 @@ export function AppShell({
               <Link
                 key={tab.href}
                 href={tab.href}
-                onClick={() => {
-                  if (!pathname.startsWith(tab.href)) {
-                    setNavTarget({ fromPath: pathname, href: tab.href });
-                  }
-                }}
                 className={
                   active
                     ? "flex min-w-16 items-center justify-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-2 text-xs font-semibold leading-none text-white transition-colors dark:bg-zinc-100 dark:text-zinc-950"
@@ -408,9 +459,7 @@ export function AppShell({
                     <Moon className="h-4 w-4 shrink-0" />
                   )}
                   <span>
-                    {theme === "dark"
-                      ? "Aktifkan Mode Terang"
-                      : "Aktifkan Mode Gelap"}
+                    {theme === "dark" ? "Mode Terang" : "Mode Gelap"}
                   </span>
                 </MenuItem>
                 <MenuItem

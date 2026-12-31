@@ -7,11 +7,28 @@ import {
   summarizeCustomersOverview,
   updateCustomer,
 } from "@/services/customer.service";
+import {
+  listCrmStatuses,
+  listRentalPurposes,
+} from "@/services/crm-config.service";
+import { listWaLabels } from "@/services/whatsapp.service";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const { errorResponse } = await requireApiPermission("customers.view");
   if (errorResponse) {
     return errorResponse;
+  }
+  const workspaceMode =
+    request.nextUrl.searchParams.get("workspace") === "1";
+  if (workspaceMode) {
+    const [items, labels, statuses, purposes] = await Promise.all([
+      getCustomersOverviewData(),
+      listWaLabels(),
+      listCrmStatuses(false),
+      listRentalPurposes(false),
+    ]);
+    const summary = summarizeCustomersOverview(items);
+    return NextResponse.json({ items, summary, labels, statuses, purposes });
   }
   const items = await getCustomersOverviewData();
   const summary = summarizeCustomersOverview(items);

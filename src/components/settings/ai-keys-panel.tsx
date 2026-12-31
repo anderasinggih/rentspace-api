@@ -204,11 +204,8 @@ export function AiKeysPanel({ initialSlots }: AiKeysPanelProps) {
           }
         }}
         title={
-          activeSlot
-            ? `Atur API Key Gemini — Slot #${activeSlot.slotOrder}`
-            : ""
+          activeSlot ? `API Key · Slot #${activeSlot.slotOrder}` : ""
         }
-        subtitle="API Key disimpan terenkripsi AES-256-GCM di MySQL dan tidak ditampilkan ulang."
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="space-y-1.5">

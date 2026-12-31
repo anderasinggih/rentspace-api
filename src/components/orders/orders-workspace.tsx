@@ -610,7 +610,6 @@ export function OrdersWorkspace({
         isOpen={formOpen}
         onOpenChange={setFormOpen}
         title={editingId ? "Edit Transaksi" : "Order Baru"}
-        subtitle="Pilih pelanggan, unit, dan jadwal sewa."
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="space-y-1.5">
@@ -982,7 +981,6 @@ export function OrdersWorkspace({
             ? `Proses Transaksi · ${processOrder.bookingCode}`
             : "Proses Transaksi"
         }
-        subtitle="Validasi pembayaran, serah terima unit, pengembalian, atau pembatalan."
       >
         {processOrder && (
           <OrderProcessPanel

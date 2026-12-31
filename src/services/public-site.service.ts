@@ -115,7 +115,15 @@ async function resolvePublicBaseUrl(configuredRaw: string | undefined): Promise<
   return "";
 }
 
+const PUBLIC_SITE_CACHE_TTL_MS = 30_000;
+let cachedPublicSite: { data: PublicSiteData; expiresAt: number } | null = null;
+
 export async function getPublicSiteData(): Promise<PublicSiteData> {
+  const nowMs = Date.now();
+  if (cachedPublicSite && cachedPublicSite.expiresAt > nowMs) {
+    return cachedPublicSite.data;
+  }
+
   const now = new Date();
   const [
     settingRows,
@@ -317,7 +325,7 @@ export async function getPublicSiteData(): Promise<PublicSiteData> {
 
   const primaryCity = branchViews[0]?.city ?? "";
 
-  return {
+  const result: PublicSiteData = {
     business: {
       name: businessName,
       tagline: settingsMap.get("business_tagline")?.trim() ?? "",
@@ -346,6 +354,13 @@ export async function getPublicSiteData(): Promise<PublicSiteData> {
       allLowestPrices.length > 0 ? Math.min(...allLowestPrices) : null,
     totalAvailableUnits,
   };
+
+  cachedPublicSite = {
+    data: result,
+    expiresAt: Date.now() + PUBLIC_SITE_CACHE_TTL_MS,
+  };
+
+  return result;
 }
 
 export function findPublicModelBySlug(

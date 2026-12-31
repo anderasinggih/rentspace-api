@@ -218,12 +218,7 @@ export function CustomerPersonalizationCard({
   return (
     <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e]">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold">Personalisasi & Marketing</p>
-          <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-            Catatan karakter individu untuk komunikasi AI & penawaran yang pas.
-          </p>
-        </div>
+        <p className="text-xs font-semibold">Personalisasi</p>
 
         {canEdit && (
           <div className="flex items-center gap-1.5">
@@ -419,11 +414,7 @@ export function CustomerPersonalizationCard({
 
       {canEdit && (
         <div className="mt-4 border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
-          <p className="text-xs font-semibold">Draft Pesan Personal (AI)</p>
-          <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-            Susun pesan WhatsApp yang disesuaikan dengan profil penyewa ini
-            untuk ditinjau sebelum dikirim.
-          </p>
+          <p className="text-xs font-semibold">Draft Pesan AI</p>
 
           <form onSubmit={handleGenerateDraft} className="mt-2.5 space-y-2">
             <div className="flex flex-wrap gap-1.5">

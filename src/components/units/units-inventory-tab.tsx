@@ -233,8 +233,7 @@ export function UnitsInventoryTab({
       <FormSheet
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
-        title={editingId ? "Edit Unit Fisik" : "Tambah Unit Fisik"}
-        subtitle="Lengkapi identitas perangkat fisik dan cabang penempatannya."
+        title={editingId ? "Edit Unit" : "Tambah Unit"}
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

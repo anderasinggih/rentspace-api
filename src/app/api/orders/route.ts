@@ -14,6 +14,7 @@ import { recordActivity } from "@/services/activity.service";
 import { assertOrderBranchAccess } from "@/services/branch-guard.service";
 import {
   createOrder,
+  getOrdersWorkspaceData,
   listOrdersWithRelations,
   updateOrder,
 } from "@/services/order.service";
@@ -59,7 +60,11 @@ export async function GET(request: NextRequest) {
       scoped.selectedBranchId !== null
         ? [scoped.selectedBranchId]
         : scoped.allowedBranchIds;
-    const data = await listOrdersWithRelations(effectiveBranchIds);
+    const workspaceMode =
+      request.nextUrl.searchParams.get("workspace") === "1";
+    const data = workspaceMode
+      ? await getOrdersWorkspaceData(effectiveBranchIds)
+      : await listOrdersWithRelations(effectiveBranchIds);
     return NextResponse.json(data);
   } catch (error) {
     return NextResponse.json(

@@ -303,7 +303,6 @@ export function ScheduleEditorSheet({
         }
       }}
       title={employee ? `Atur Jadwal · ${employee.displayName}` : "Atur Jadwal"}
-      subtitle="Atur hari kerja, cabang tugas, jam masuk-pulang, dan toleransi telat."
       size="lg"
     >
       {employee && (

@@ -146,11 +146,8 @@ export function PlaygroundTab({
         <div className="min-h-64 max-h-[460px] space-y-3 overflow-y-auto pr-1">
           {messages.length === 0 && (
             <div className="flex h-56 flex-col items-center justify-center text-center text-xs text-zinc-500 dark:text-zinc-400">
-              <p className="font-medium text-zinc-700 dark:text-zinc-200">
-                Simulasi Balasan WhatsApp AI
-              </p>
-              <p className="mt-1 max-w-md">
-                Ketik pertanyaan layaknya calon penyewa untuk menguji aturan .md, data katalog real-time, serta rotasi failover 10 kunci API Gemini ({modelName ?? "Model belum diatur"}).
+              <p className="font-semibold text-zinc-700 dark:text-zinc-200">
+                Uji Balasan AI ({modelName ?? "Model belum diatur"})
               </p>
             </div>
           )}

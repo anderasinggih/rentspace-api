@@ -13,7 +13,16 @@ interface UnitsWorkspaceProps {
 }
 
 export function UnitsWorkspace({ initialData }: UnitsWorkspaceProps) {
-  const [data, setData] = useState<UnitsOverviewDto>(initialData);
+  const [overrideData, setOverrideData] = useState<{
+    base: UnitsOverviewDto;
+    value: UnitsOverviewDto;
+  } | null>(null);
+  const data =
+    overrideData && overrideData.base === initialData
+      ? overrideData.value
+      : initialData;
+  const setData = (next: UnitsOverviewDto) =>
+    setOverrideData({ base: initialData, value: next });
   const [message, setMessage] = useState<{
     type: "ok" | "error";
     text: string;

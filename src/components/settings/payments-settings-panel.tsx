@@ -407,9 +407,6 @@ export function PaymentsSettingsPanel({
                   {ocrAutoValidate ? "Auto-Validasi Aktif" : "Semi-Otomatis"}
                 </span>
               </div>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Bot membaca ID, Timestamp, Nominal, Merchant, serta skor forensik anti-edit (dHash duplikat, metadata editor, anomali warna latar) secara lokal. Bukti berisiko otomatis ditahan untuk /validate Admin.
-              </p>
             </div>
           </div>
 
@@ -547,7 +544,6 @@ export function PaymentsSettingsPanel({
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
         title="Tambah Metode Pembayaran"
-        subtitle="Tambahkan kanal pembayaran baru untuk invoice dan kasir."
       >
         <form onSubmit={handleAdd} className="space-y-4">
           <div className="space-y-1">
@@ -599,7 +595,6 @@ export function PaymentsSettingsPanel({
         isOpen={qrisSheetOpen}
         onOpenChange={setQrisSheetOpen}
         title="Atur QRIS Statis"
-        subtitle="Upload gambar QRIS statis (PNG/JPG/WEBP) atau tempel payload string EMVCo."
       >
         <form onSubmit={handleSaveStaticQris} className="space-y-4">
           <div className="space-y-2">

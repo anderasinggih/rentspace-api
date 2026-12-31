@@ -145,12 +145,7 @@ export function ChatLabelsSheet({
     <FormSheet
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      title="Grup & Label Pelanggan"
-      subtitle={
-        activeConversation
-          ? `Kelola tag untuk ${activeName} atau buat grup baru.`
-          : "Buat dan kelola grup pelanggan untuk filter chat."
-      }
+      title={activeConversation ? `Grup · ${activeName}` : "Grup Pelanggan"}
     >
       <div className="space-y-5">
         {activeConversation && (

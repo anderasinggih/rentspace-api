@@ -253,16 +253,9 @@ export function AccessRolesTab({
             className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#1c1c1e] lg:col-span-8"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-              <div>
-                <h3 className="text-sm font-semibold">
-                  Edit Role ·{" "}
-                  <span className="font-mono">{selectedRole.code}</span>
-                </h3>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Perubahan privilege berlaku instan untuk seluruh akun dengan
-                  role ini.
-                </p>
-              </div>
+              <h3 className="text-sm font-semibold">
+                Role · <span className="font-mono">{selectedRole.code}</span>
+              </h3>
 
               {!selectedRole.isSystem && (
                 <Button
@@ -495,7 +488,6 @@ export function AccessRolesTab({
         isOpen={newRoleSheetOpen}
         onOpenChange={setNewRoleSheetOpen}
         title="Buat Role Baru"
-        subtitle="Tambahkan peran khusus (mis. kasir, cs_wa, auditor) lalu atur privilegenya."
       >
         <form onSubmit={handleCreateRole} className="space-y-3">
           <div className="space-y-1">

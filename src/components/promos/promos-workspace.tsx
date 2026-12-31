@@ -304,8 +304,7 @@ export function PromosWorkspace({
       <FormSheet
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
-        title={editingId ? "Edit Voucher Promo" : "Buat Voucher Promo"}
-        subtitle="Voucher dikunci ke transaksi sebagai snapshot saat digunakan."
+        title={editingId ? "Edit Voucher" : "Buat Voucher"}
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">

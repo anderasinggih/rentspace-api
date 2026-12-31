@@ -104,13 +104,9 @@ export function FirstPartySignatureCard({
           <div className="flex items-center gap-1.5">
             <FileSignature className="h-4 w-4 text-[#007aff] dark:text-[#0a84ff]" />
             <h2 className="text-sm font-bold text-zinc-950 dark:text-white">
-              Tanda Tangan Pihak Pertama (Surat Perjanjian)
+              Tanda Tangan Pihak Pertama
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            Dicetak otomatis di kolom Pihak Pertama pada setiap PDF surat
-            perjanjian resmi.
-          </p>
         </div>
 
         {canWrite && !editing && (
@@ -163,8 +159,8 @@ export function FirstPartySignatureCard({
               className="h-20 w-auto object-contain"
             />
           </div>
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            Tanda tangan aktif dan siap dipakai pada surat perjanjian PDF.
+          <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+            Aktif
           </p>
         </div>
       ) : canWrite ? (

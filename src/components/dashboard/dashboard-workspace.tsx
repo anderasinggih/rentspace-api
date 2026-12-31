@@ -113,7 +113,16 @@ export function DashboardWorkspace({
   initialData,
   canWriteFinance = true,
 }: DashboardWorkspaceProps) {
-  const [data, setData] = useState<DashboardOverviewData>(initialData);
+  const [overrideData, setOverrideData] = useState<{
+    base: DashboardOverviewData;
+    value: DashboardOverviewData;
+  } | null>(null);
+  const data =
+    overrideData && overrideData.base === initialData
+      ? overrideData.value
+      : initialData;
+  const setData = (next: DashboardOverviewData) =>
+    setOverrideData({ base: initialData, value: next });
   const [chartTab, setChartTab] = useState<"net" | "orders">("net");
   const [sideTab, setSideTab] = useState<"ledger" | "active">("ledger");
   const [quickCashOpen, setQuickCashOpen] = useState(false);

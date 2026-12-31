@@ -259,8 +259,7 @@ export function AccessUsersTab({
       <FormSheet
         isOpen={sheetOpen}
         onOpenChange={setSheetOpen}
-        title={editingId ? "Edit Akun Pengguna" : "Tambah Akun Pengguna"}
-        subtitle="Atur role akses, cakupan cabang tugas, dan status aktif."
+        title={editingId ? "Edit Akun" : "Tambah Akun"}
       >
         <form onSubmit={handleSave} className="space-y-3.5">
           {!editingId && (

@@ -149,12 +149,8 @@ export function BrandLogoCard({
     <section className="space-y-2 border-t border-zinc-200/90 pt-6 dark:border-zinc-800/90">
       <div>
         <h2 className="text-sm font-bold text-zinc-950 dark:text-white">
-          Logo &amp; Ikon Aplikasi
+          Logo &amp; Ikon
         </h2>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Upload PNG/JPG/WebP (maks 2 MB). Perubahan langsung dipakai di web,
-          invoice, PDF, dan ikon PWA.
-        </p>
       </div>
 
       {feedback && (
@@ -209,9 +205,6 @@ export function BrandLogoCard({
                       {isCustom ? "Custom" : "Bawaan"}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {row.description}
-                  </p>
                 </div>
               </div>
 

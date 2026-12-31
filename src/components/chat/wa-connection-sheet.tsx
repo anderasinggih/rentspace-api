@@ -17,9 +17,9 @@ interface WaConnectionSheetProps {
 
 const STATUS_LABEL: Record<WaBotStatusView["status"], string> = {
   open: "Terhubung",
-  connecting: "Menunggu Scan QR / Menghubungkan",
+  connecting: "Scan QR",
   close: "Terputus",
-  offline: "Service wa-bot Offline",
+  offline: "Offline",
 };
 
 export function WaConnectionSheet({
@@ -107,8 +107,8 @@ export function WaConnectionSheet({
       onNotify(
         "ok",
         action === "logout"
-          ? "Sesi WhatsApp diputuskan. Refresh status untuk memindai QR baru."
-          : "Permintaan sambung ulang dikirim ke service wa-bot."
+          ? "Sesi diputuskan. Scan QR baru untuk menyambung."
+          : "Menyambung ulang WhatsApp..."
       );
     } finally {
       setBusy(false);
@@ -142,8 +142,7 @@ export function WaConnectionSheet({
     <FormSheet
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      title="Koneksi WhatsApp Bot Self-Hosted"
-      subtitle="Scan QR pairing dari aplikasi WhatsApp (Perangkat Tertaut) atau kelola sesi aktif."
+      title="Koneksi WhatsApp"
     >
       <div className="space-y-4">
         <div className="rounded-xl border border-zinc-200 bg-[#f5f5f7] p-4 text-xs space-y-1.5 dark:border-zinc-800 dark:bg-black">
@@ -197,30 +196,15 @@ export function WaConnectionSheet({
               className="h-56 w-56 object-contain"
             />
             <p className="mt-2 text-xs font-medium">
-              Buka WhatsApp &gt; Perangkat Tertaut &gt; Tautkan Perangkat
+              Scan lewat WhatsApp → Perangkat Tertaut
             </p>
           </div>
         ) : (
           botStatus.status === "offline" && (
-            <div className="rounded-xl border border-zinc-200 p-4 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 space-y-1">
-              <p className="font-semibold text-zinc-900 dark:text-zinc-100">
-                Menjalankan Service wa-bot
-              </p>
-              <p>
-                Jalankan service pendamping pada direktori{" "}
-                <code className="font-mono">wa-bot/</code> dengan perintah{" "}
-                <code className="font-mono">npm install &amp;&amp; npm start</code>{" "}
-                lalu klik Refresh Status.
-              </p>
-            </div>
+            <p className="rounded-xl bg-zinc-200/70 px-3.5 py-2.5 text-xs font-medium text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+              Bot WhatsApp sedang offline.
+            </p>
           )
-        )}
-
-        {botStatus.status === "open" && (
-          <div className="rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[11px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-400">
-            Ingin menarik seluruh chat lama dari WhatsApp seperti login WhatsApp
-            Web? Klik <strong className="text-zinc-900 dark:text-zinc-100">Sync Semua Chat (Scan QR)</strong> untuk menautkan ulang sekali — pesan lama otomatis masuk tanpa dibalas AI.
-          </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
