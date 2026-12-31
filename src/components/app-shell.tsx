@@ -30,6 +30,7 @@ import {
   Popover,
   Separator,
 } from "react-aria-components";
+import { QuickClockInBanner } from "@/components/attendance/quick-clock-in-banner";
 import { FloatingDock } from "@/components/nav/floating-dock";
 import { MobileMenuSheet } from "@/components/nav/mobile-menu-sheet";
 import type { PermissionKey } from "@/lib/rbac";
@@ -97,7 +98,7 @@ const SECONDARY_ITEMS: Array<{
   },
   {
     href: "/customers",
-    label: "CRM Penyewa",
+    label: "Pelanggan",
     icon: Users,
     permission: "customers.view",
   },
@@ -121,7 +122,7 @@ const SECONDARY_ITEMS: Array<{
   },
   {
     href: "/activity",
-    label: "Activity",
+    label: "Log Aktivitas",
     icon: History,
     permission: "activity.view",
   },
@@ -262,6 +263,9 @@ export function AppShell({
               : "rp-safe-main mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-3.5 sm:px-6 lg:px-10 xl:px-14 print:px-0 print:pt-0 print:pb-0"
           }
         >
+          {!fullViewport &&
+            canSee("attendance.view") &&
+            !pathname.startsWith("/attendance") && <QuickClockInBanner />}
           {children}
         </main>
       </div>

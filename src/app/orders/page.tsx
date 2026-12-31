@@ -83,6 +83,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
         rentalPurposes={data.rentalPurposes}
         initialCreateDraft={initialCreateDraft}
         canWrite={canWrite}
+        canWriteCustomer={hasPermission(user.permissions, "customers.write")}
         canProcess={hasPermission(user.permissions, "orders.process")}
       />
     </AppShell>

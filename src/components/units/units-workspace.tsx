@@ -73,7 +73,7 @@ export function UnitsWorkspace({ initialData }: UnitsWorkspaceProps) {
             id="maintenances"
             className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-medium text-zinc-600 outline-none transition-colors data-[selected]:bg-zinc-900 data-[selected]:text-white dark:text-zinc-300 dark:data-[selected]:bg-zinc-100 dark:data-[selected]:text-zinc-950 sm:text-xs"
           >
-            Maintenance ({data.maintenances.length})
+            Servis ({data.maintenances.length})
           </Tab>
         </TabList>
 

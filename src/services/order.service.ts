@@ -17,7 +17,10 @@ import {
   unitPricingTiers,
   units,
 } from "@/db/schema";
+import { calculateTierPriceForHours } from "@/lib/pricing";
 import { evaluatePromoDiscount, type PromoSnapshot } from "@/lib/promo-engine";
+
+export { calculateTierPriceForHours };
 import { assertUnitsAvailable, type DbExecutor } from "./availability.service";
 import {
   assertValidRentalPurposeCode,
@@ -25,43 +28,6 @@ import {
 } from "./crm-config.service";
 import { syncCustomerPrimaryPurpose } from "./personalization.service";
 import { notifyOrderLifecycleEvent } from "./wa-notification.service";
-
-export function calculateTierPriceForHours(
-  tiers: Array<{
-    id: number;
-    branchId: number | null;
-    durationHours: number;
-    price: number;
-    isActive: boolean;
-  }>,
-  branchId: number,
-  durationHours: number
-): { pricingTierId: number | null; unitPrice: number } {
-  const activeTiers = tiers.filter((t) => t.isActive);
-  const branchTiers = activeTiers.filter((t) => t.branchId === branchId);
-  const globalTiers = activeTiers.filter((t) => t.branchId === null);
-  const pool = branchTiers.length > 0 ? branchTiers : globalTiers;
-
-  if (pool.length === 0) {
-    throw new Error(
-      "Model unit belum memiliki paket harga aktif untuk cabang ini."
-    );
-  }
-
-  const exact = pool.find((t) => t.durationHours === durationHours);
-  if (exact) {
-    return { pricingTierId: exact.id, unitPrice: exact.price };
-  }
-
-  const sorted = [...pool].sort((a, b) => a.durationHours - b.durationHours);
-  const eligible = sorted.filter((t) => t.durationHours <= durationHours);
-  const baseTier = eligible.length > 0 ? eligible[eligible.length - 1] : sorted[0];
-  const hourlyRate = baseTier.price / baseTier.durationHours;
-  return {
-    pricingTierId: baseTier.id,
-    unitPrice: Math.round(hourlyRate * durationHours),
-  };
-}
 
 async function generateBookingCode(executor: DbExecutor): Promise<string> {
   const [prefixSetting] = await executor
@@ -617,7 +583,11 @@ export async function getOrdersWorkspaceData(
         ? Promise.resolve([])
         : db.query.units.findMany({
             where: scopedIds ? inArray(units.branchId, scopedIds) : undefined,
-            with: { unitModel: true },
+            with: {
+              unitModel: {
+                with: { pricingTiers: true },
+              },
+            },
             orderBy: [asc(units.unitCode)],
           }),
       db.select().from(promos).where(eq(promos.isActive, true)),

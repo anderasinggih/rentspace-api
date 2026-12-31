@@ -5,6 +5,7 @@ import {
   Pencil,
   Pin,
   Plus,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
@@ -12,15 +13,9 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
 import { CustomerAvatar } from "@/components/shared/customer-avatar";
-import {
-  FilterPrimaryButton,
-  FilterSearchInput,
-  FilterSelect,
-} from "@/components/ui/filter-controls";
 import { FormSheet } from "@/components/ui/form-sheet";
 import type { CustomersSummaryDto } from "@/services/customer.service";
 import {
-  CRM_STATUS_TONE_BADGE,
   type CrmStatusItem,
   type CrmStatusTone,
   type CustomerLevelProgress,
@@ -32,6 +27,15 @@ import {
   getCustomerProfileHref,
 } from "@/lib/route-slugs";
 import type { WaLabelView } from "@/services/whatsapp.service";
+
+const STATUS_TEXT_TONE: Record<CrmStatusTone, string> = {
+  zinc: "text-zinc-500 dark:text-zinc-400",
+  emerald: "text-emerald-600 dark:text-emerald-400",
+  amber: "text-amber-600 dark:text-amber-400",
+  red: "text-red-600 dark:text-red-400",
+  blue: "text-[#007aff] dark:text-[#0a84ff]",
+  violet: "text-violet-600 dark:text-violet-400",
+};
 
 export interface CustomerRowDto {
   id: number;
@@ -111,6 +115,8 @@ export function CustomersWorkspace({
   const [levelFilter, setLevelFilter] = useState<string>("all");
   const [labelFilter, setLabelFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("latest");
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -272,6 +278,7 @@ export function CustomersWorkspace({
 
   async function handleDelete(id: number) {
     setMessage(null);
+    setConfirmDeleteId(null);
     const response = await fetch(`/api/customers?id=${id}`, {
       method: "DELETE",
     });
@@ -279,90 +286,123 @@ export function CustomersWorkspace({
     if (!response.ok) {
       setMessage({
         type: "error",
-        text: data.error ?? "Gagal menghapus penyewa.",
+        text: data.error ?? "Gagal menghapus pelanggan.",
       });
       return;
     }
     await refresh();
-    setMessage({ type: "ok", text: "Data penyewa dihapus." });
+    setMessage({ type: "ok", text: "Data pelanggan dihapus." });
   }
 
+  const activeExtraFilterCount =
+    (purposeFilter !== "all" ? 1 : 0) +
+    (levelFilter !== "all" ? 1 : 0) +
+    (labelFilter !== "all" ? 1 : 0) +
+    (sortBy !== "latest" ? 1 : 0);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 pb-6">
       {message && (
         <p
           className={
             message.type === "error"
-              ? "rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
-              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+              ? "rounded-xl bg-red-500/12 px-4 py-2.5 text-xs font-medium text-red-600 dark:text-red-400"
+              : "rounded-xl bg-emerald-500/12 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
           }
         >
           {message.text}
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-        <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4">
-          <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-            Total Penyewa
-          </p>
-          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg">
-            {items.length}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/90 pb-3.5 dark:border-zinc-800/90">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+          <span className="text-zinc-500 dark:text-zinc-400">
+            Pelanggan{" "}
+            <strong className="font-bold tabular-nums text-zinc-950 dark:text-white">
+              {items.length}
+            </strong>
+          </span>
+          <span className="text-zinc-500 dark:text-zinc-400">
+            VIP{" "}
+            <strong className="font-bold tabular-nums text-amber-600 dark:text-amber-400">
+              {totalVip}
+            </strong>
+          </span>
+          <span className="text-zinc-500 dark:text-zinc-400">
+            Total Masuk{" "}
+            <strong className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              {formatRupiah(totalRevenue)}
+            </strong>
+          </span>
+          {totalUnpaid > 0 && (
+            <span className="text-zinc-500 dark:text-zinc-400">
+              Sisa Tagihan{" "}
+              <strong className="font-bold tabular-nums text-red-600 dark:text-red-400">
+                {formatRupiah(totalUnpaid)}
+              </strong>
+            </span>
+          )}
         </div>
-        <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4">
-          <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-            Pelanggan VIP
-          </p>
-          <p className="mt-1 truncate text-base font-semibold tabular-nums text-amber-600 dark:text-amber-400 sm:text-lg">
-            {totalVip}
-          </p>
-        </div>
-        <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4">
-          <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-            Total Belanja Masuk
-          </p>
-          <p className="mt-1 truncate text-base font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-lg">
-            {formatRupiah(totalRevenue)}
-          </p>
-        </div>
-        <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-[#1c1c1e] sm:px-4">
-          <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-            Sisa Tagihan Aktif
-          </p>
-          <p className="mt-1 truncate text-base font-semibold tabular-nums sm:text-lg">
-            {formatRupiah(totalUnpaid)}
-          </p>
-        </div>
+
+        {canWrite && (
+          <Button
+            type="button"
+            onPress={openCreate}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Pelanggan Baru</span>
+          </Button>
+        )}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#1c1c1e]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 p-2.5 dark:border-zinc-800 sm:p-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            <FilterSearchInput
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari nama, 08..., kode..."
-              className="w-full sm:w-48"
-            />
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Cari nama, 08..., kode..."
+            className="h-9 w-full rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none placeholder:text-zinc-500 focus:ring-2 focus:ring-[#007aff] dark:bg-zinc-900 dark:text-zinc-100 dark:focus:ring-[#0a84ff] sm:w-56"
+          />
 
-            <FilterSelect
-              aria-label="Filter status CRM"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-            >
-              <option value="all">Semua Status ({items.length})</option>
-              {initialStatuses.map((st) => (
-                <option key={st.code} value={st.code}>
-                  {st.label}
-                </option>
-              ))}
-            </FilterSelect>
+          <select
+            aria-label="Filter status pelanggan"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            className="h-9 cursor-pointer rounded-xl bg-zinc-200/80 px-3 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+          >
+            <option value="all">Semua Status ({items.length})</option>
+            {initialStatuses.map((st) => (
+              <option key={st.code} value={st.code}>
+                {st.label}
+              </option>
+            ))}
+          </select>
 
-            <FilterSelect
+          <button
+            type="button"
+            onClick={() => setShowMoreFilters((prev) => !prev)}
+            className={
+              showMoreFilters || activeExtraFilterCount > 0
+                ? "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                : "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-200/85 px-3 text-xs font-semibold text-zinc-900 hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            }
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>
+              Filter{activeExtraFilterCount > 0 ? ` (${activeExtraFilterCount})` : ""}
+            </span>
+          </button>
+        </div>
+
+        {showMoreFilters && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200/80 pt-2.5 dark:border-zinc-800/80">
+            <select
               aria-label="Filter tujuan sewa utama"
               value={purposeFilter}
               onChange={(event) => setPurposeFilter(event.target.value)}
+              className="h-8 cursor-pointer rounded-xl bg-zinc-200/80 px-2.5 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
             >
               <option value="all">Semua Tujuan</option>
               {initialPurposes.map((purpose) => (
@@ -371,23 +411,25 @@ export function CustomersWorkspace({
                 </option>
               ))}
               <option value="__untagged__">Belum Dikategorikan</option>
-            </FilterSelect>
+            </select>
 
-            <FilterSelect
-              aria-label="Filter level CRM"
+            <select
+              aria-label="Filter level pelanggan"
               value={levelFilter}
               onChange={(event) => setLevelFilter(event.target.value)}
+              className="h-8 cursor-pointer rounded-xl bg-zinc-200/80 px-2.5 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
             >
               <option value="all">Semua Level</option>
               <option value="leveled">Berlevel ({totalVip})</option>
               <option value="unleveled">Belum Berlevel</option>
-            </FilterSelect>
+            </select>
 
             {initialLabels.length > 0 && (
-              <FilterSelect
+              <select
                 aria-label="Filter grup WhatsApp"
                 value={labelFilter}
                 onChange={(event) => setLabelFilter(event.target.value)}
+                className="h-8 cursor-pointer rounded-xl bg-zinc-200/80 px-2.5 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
               >
                 <option value="all">Semua Grup</option>
                 {initialLabels.map((lbl) => (
@@ -395,84 +437,115 @@ export function CustomersWorkspace({
                     {lbl.name}
                   </option>
                 ))}
-              </FilterSelect>
+              </select>
             )}
 
-            <FilterSelect
-              aria-label="Urutkan penyewa"
+            <select
+              aria-label="Urutkan pelanggan"
               value={sortBy}
               onChange={(event) => setSortBy(event.target.value)}
+              className="h-8 cursor-pointer rounded-xl bg-zinc-200/80 px-2.5 text-xs font-semibold text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
             >
               <option value="latest">Terbaru</option>
               <option value="level">Level Tertinggi</option>
               <option value="spent">Belanja Tertinggi</option>
               <option value="orders">Order Terbanyak</option>
               <option value="name">Nama A-Z</option>
-            </FilterSelect>
+            </select>
           </div>
+        )}
+      </div>
 
-          {canWrite && (
-            <FilterPrimaryButton onPress={openCreate}>
-              <Plus className="h-3.5 w-3.5" />
-              <span>Tambah</span>
-            </FilterPrimaryButton>
-          )}
-        </div>
-
-        <div className="divide-y divide-zinc-200 dark:divide-zinc-800 md:hidden">
-          {filtered.map((customer) => (
-            <div
-              key={customer.id}
-              onClick={() =>
-                router.push(getCustomerProfileHref(customer.phone))
-              }
-              className="cursor-pointer space-y-2.5 px-4 py-3.5 text-xs transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <CustomerAvatar
-                    name={customer.fullNameKtp}
-                    avatarUrl={customer.avatarUrl}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {customer.isPinned && (
-                        <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
-                      )}
-                      <p className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
-                        {customer.fullNameKtp}
-                      </p>
-                      {customer.level.levelNumber !== null && (
-                        <span className="shrink-0 font-mono text-[10px] font-semibold text-[#007aff] dark:text-[#0a84ff]">
-                          Lv.{customer.level.levelNumber}
-                        </span>
-                      )}
-                      {customer.status !== defaultStatusCode && (
-                        <span
-                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${CRM_STATUS_TONE_BADGE[customer.statusMeta.colorTone]}`}
-                        >
-                          {customer.statusMeta.label}
-                        </span>
-                      )}
-                      {customer.primaryPurpose && (
-                        <span
-                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${CRM_STATUS_TONE_BADGE[customer.primaryPurpose.colorTone]}`}
-                        >
-                          {customer.primaryPurpose.label}
-                        </span>
-                      )}
-                    </div>
-                    <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {customer.phone}
-                    </p>
-                  </div>
+      <div className="divide-y divide-zinc-200/90 border-t border-zinc-200/90 dark:divide-zinc-800/90 dark:border-zinc-800/90">
+        {filtered.map((customer) => (
+          <div
+            key={customer.id}
+            onClick={() => router.push(getCustomerProfileHref(customer.phone))}
+            className="flex cursor-pointer flex-col gap-2.5 py-3.5 transition-opacity hover:opacity-90 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex min-w-0 items-start gap-3">
+              <CustomerAvatar
+                name={customer.fullNameKtp}
+                avatarUrl={customer.avatarUrl}
+                size="sm"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  {customer.isPinned && (
+                    <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
+                  )}
+                  <span className="truncate text-sm font-semibold text-zinc-950 dark:text-white">
+                    {customer.fullNameKtp}
+                  </span>
+                  {customer.level.levelNumber !== null && (
+                    <span className="text-xs font-semibold text-[#007aff] dark:text-[#0a84ff]">
+                      Lv.{customer.level.levelNumber}
+                    </span>
+                  )}
+                  {customer.status !== defaultStatusCode && (
+                    <span
+                      className={`text-xs font-semibold ${STATUS_TEXT_TONE[customer.statusMeta.colorTone]}`}
+                    >
+                      {customer.statusMeta.label}
+                    </span>
+                  )}
+                  {customer.primaryPurpose && (
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                      · {customer.primaryPurpose.label}
+                    </span>
+                  )}
                 </div>
 
-                <div
-                  className="flex shrink-0 items-center gap-1"
-                  onClick={(event) => event.stopPropagation()}
-                >
+                <p className="text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                  {customer.phone} · {customer.orderCount} order (
+                  {customer.completedCount} selesai)
+                  {customer.lastOrder
+                    ? ` · Terakhir ${formatDateTimeId(customer.lastOrder.startAt)}`
+                    : ""}
+                </p>
+
+                {customer.labels.length > 0 && (
+                  <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {customer.labels.map((lbl) => lbl.name).join(" · ")}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="flex shrink-0 items-center justify-between gap-4 sm:justify-end"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="text-left tabular-nums sm:text-right">
+                <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                  {formatRupiah(customer.totalSpent)}
+                </p>
+                {customer.unpaidAmount > 0 && (
+                  <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                    Sisa {formatRupiah(customer.unpaidAmount)}
+                  </p>
+                )}
+              </div>
+
+              {confirmDeleteId === customer.id ? (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    onPress={() => setConfirmDeleteId(null)}
+                    className="h-8 cursor-pointer rounded-xl bg-zinc-200 px-2.5 text-xs font-semibold text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="button"
+                    onPress={() => void handleDelete(customer.id)}
+                    className="h-8 cursor-pointer rounded-xl bg-red-600 px-2.5 text-xs font-semibold text-white"
+                  >
+                    Hapus
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5">
                   {customer.conversationId && (
                     <Link
                       href={getChatThreadHref({
@@ -480,7 +553,7 @@ export function CustomersWorkspace({
                         waJid: customer.conversationWaJid ?? "",
                       })}
                       aria-label={`Buka chat ${customer.fullNameKtp}`}
-                      className="inline-flex items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-[#007aff] dark:border-zinc-700 dark:text-[#0a84ff]"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-200/85 text-[#007aff] transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-[#0a84ff] dark:hover:bg-zinc-700"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                     </Link>
@@ -491,244 +564,30 @@ export function CustomersWorkspace({
                         type="button"
                         onPress={() => openEdit(customer)}
                         aria-label={`Edit ${customer.fullNameKtp}`}
-                        className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-zinc-200/85 text-zinc-700 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         type="button"
-                        onPress={() => {
-                          void handleDelete(customer.id);
-                        }}
+                        onPress={() => setConfirmDeleteId(customer.id)}
                         aria-label={`Hapus ${customer.fullNameKtp}`}
-                        className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-red-600 dark:border-zinc-700 dark:text-red-400"
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-red-600/12 text-red-600 transition-colors hover:bg-red-600 hover:text-white dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </>
                   )}
                 </div>
-              </div>
-
-              {customer.labels.length > 0 && (
-                <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Grup: {customer.labels.map((lbl) => lbl.name).join(", ")}
-                </p>
               )}
-
-              <div className="flex items-center justify-between gap-2 border-t border-zinc-200/70 pt-2 tabular-nums dark:border-zinc-800/70">
-                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {customer.orderCount} order · {customer.completedCount} selesai
-                </span>
-                <div className="text-right">
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    {formatRupiah(customer.totalSpent)}
-                  </span>
-                  {customer.unpaidAmount > 0 && (
-                    <span className="ml-2 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                      Sisa {formatRupiah(customer.unpaidAmount)}
-                    </span>
-                  )}
-                </div>
-              </div>
             </div>
-          ))}
-          {filtered.length === 0 && (
-            <p className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
-              Tidak ada data penyewa yang sesuai filter.
-            </p>
-          )}
-        </div>
-
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full min-w-[780px] border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-zinc-200 bg-[#f5f5f7] text-[11px] font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-black/60 dark:text-zinc-400">
-                <th className="px-4 py-3">Penyewa</th>
-                <th className="px-4 py-3">Kontak & Alamat</th>
-                <th className="px-4 py-3">Transaksi</th>
-                <th className="px-4 py-3">Order Terakhir</th>
-                <th className="px-4 py-3 text-right">Total Belanja</th>
-                <th className="px-4 py-3 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {filtered.map((customer) => (
-                <tr
-                  key={customer.id}
-                  onClick={() =>
-                    router.push(getCustomerProfileHref(customer.phone))
-                  }
-                  className="cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
-                >
-                  <td className="px-4 py-3 align-top">
-                    <div className="flex items-start gap-2.5">
-                      <CustomerAvatar
-                        name={customer.fullNameKtp}
-                        avatarUrl={customer.avatarUrl}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {customer.isPinned && (
-                            <Pin className="h-3 w-3 shrink-0 text-[#007aff] dark:text-[#0a84ff]" />
-                          )}
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                            {customer.fullNameKtp}
-                          </span>
-                          {customer.level.levelNumber !== null && (
-                            <span className="font-mono text-[10px] font-semibold text-[#007aff] dark:text-[#0a84ff]">
-                              Lv.{customer.level.levelNumber}
-                            </span>
-                          )}
-                          {customer.status !== defaultStatusCode && (
-                            <span
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${CRM_STATUS_TONE_BADGE[customer.statusMeta.colorTone]}`}
-                            >
-                              {customer.statusMeta.label}
-                            </span>
-                          )}
-                          {customer.primaryPurpose && (
-                            <span
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${CRM_STATUS_TONE_BADGE[customer.primaryPurpose.colorTone]}`}
-                            >
-                              {customer.primaryPurpose.label}
-                            </span>
-                          )}
-                        </div>
-
-                        {customer.labels.length > 0 && (
-                          <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                            {customer.labels.map((lbl) => lbl.name).join(" · ")}
-                          </p>
-                        )}
-
-                        {(customer.chatNotes || customer.notes) && (
-                          <p className="mt-0.5 line-clamp-1 max-w-xs text-[11px] text-zinc-500 dark:text-zinc-400">
-                            {customer.chatNotes ?? customer.notes}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="px-4 py-3 align-top">
-                    <p className="font-mono text-xs text-zinc-800 dark:text-zinc-200">
-                      {customer.phone}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {customer.email}
-                    </p>
-                    <p className="mt-0.5 line-clamp-1 max-w-xs text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {customer.address}
-                    </p>
-                  </td>
-
-                  <td className="px-4 py-3 align-top tabular-nums">
-                    <p className="font-semibold">
-                      {customer.orderCount} order
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {customer.completedCount} selesai · {customer.activeCount}{" "}
-                      aktif
-                      {customer.cancelledCount > 0
-                        ? ` · ${customer.cancelledCount} batal`
-                        : ""}
-                    </p>
-                  </td>
-
-                  <td className="px-4 py-3 align-top">
-                    {customer.lastOrder ? (
-                      <div>
-                        <p className="text-[11px]">
-                          <span className="font-mono font-semibold">
-                            {customer.lastOrder.bookingCode}
-                          </span>{" "}
-                          · {customer.lastOrder.statusLabel}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-zinc-700 dark:text-zinc-300">
-                          {customer.lastOrder.unitSummary}
-                        </p>
-                        <p className="text-[10px] text-zinc-500">
-                          {formatDateTimeId(customer.lastOrder.startAt)}
-                        </p>
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-zinc-400">
-                        Belum ada transaksi
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3 text-right align-top tabular-nums">
-                    <p className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      {formatRupiah(customer.totalSpent)}
-                    </p>
-                    {customer.unpaidAmount > 0 && (
-                      <p className="mt-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                        Sisa {formatRupiah(customer.unpaidAmount)}
-                      </p>
-                    )}
-                  </td>
-
-                  <td
-                    className="px-4 py-3 text-right align-top"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <div className="inline-flex items-center justify-end gap-1.5">
-                      {customer.conversationId && (
-                        <Link
-                          href={getChatThreadHref({
-                            phone: customer.conversationPhone ?? customer.phone,
-                            waJid: customer.conversationWaJid ?? "",
-                          })}
-                          aria-label={`Buka chat ${customer.fullNameKtp}`}
-                          className="inline-flex items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-[#007aff] hover:bg-zinc-100 dark:border-zinc-700 dark:text-[#0a84ff] dark:hover:bg-zinc-800"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                        </Link>
-                      )}
-
-                      {canWrite && (
-                        <>
-                          <Button
-                            type="button"
-                            onPress={() => openEdit(customer)}
-                            aria-label={`Edit ${customer.fullNameKtp}`}
-                            className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-
-                          <Button
-                            type="button"
-                            onPress={() => {
-                              void handleDelete(customer.id);
-                            }}
-                            aria-label={`Hapus ${customer.fullNameKtp}`}
-                            className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-zinc-300 p-1.5 text-red-600 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/40"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-12 text-center text-xs text-zinc-500 dark:text-zinc-400"
-                  >
-                    Tidak ada data penyewa yang sesuai filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+          </div>
+        ))}
+        {filtered.length === 0 && (
+          <p className="py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            Tidak ada data pelanggan yang sesuai filter.
+          </p>
+        )}
       </div>
 
       <FormSheet
@@ -830,20 +689,20 @@ export function CustomersWorkspace({
             <Button
               type="button"
               onPress={() => setSheetOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
               isDisabled={saving}
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
             >
               {saving
                 ? "Menyimpan..."
                 : editingId
                   ? "Simpan Perubahan"
-                  : "Simpan Penyewa"}
+                  : "Simpan Pelanggan"}
             </Button>
           </div>
         </form>

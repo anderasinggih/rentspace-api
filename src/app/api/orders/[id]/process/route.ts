@@ -12,6 +12,7 @@ import {
   cancelOrderProcess,
   completeReturnProcess,
   handoverUnitProcess,
+  payAndHandoverProcess,
   validatePaymentProcess,
 } from "@/services/order-process.service";
 
@@ -79,6 +80,57 @@ export async function POST(
         entityLabel: `Order #${orderId}`,
         entityHref: `/orders/${orderId}/invoice`,
         summary: `Memvalidasi pembayaran (${paymentType}) sebesar ${formatRupiah(amount)} untuk transaksi #${orderId}`,
+      });
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    if (action === "pay_and_handover") {
+      const paymentMethodId = assertPositiveInt(
+        body.paymentMethodId,
+        "Metode pembayaran"
+      );
+      const rawType = assertNonEmpty(
+        body.paymentType ?? "settlement",
+        "Tipe pembayaran"
+      );
+      if (rawType !== "dp" && rawType !== "settlement") {
+        return NextResponse.json(
+          { error: "Tipe pembayaran walk-in harus 'dp' atau 'settlement'." },
+          { status: 400 }
+        );
+      }
+      const amount = assertPositiveInt(body.amount, "Nominal pembayaran");
+      const referenceNumber =
+        typeof body.referenceNumber === "string" &&
+        body.referenceNumber.trim().length > 0
+          ? body.referenceNumber.trim()
+          : null;
+      const notes =
+        typeof body.notes === "string" && body.notes.trim().length > 0
+          ? body.notes.trim()
+          : null;
+
+      const result = await payAndHandoverProcess({
+        orderId,
+        paymentMethodId,
+        paymentType: rawType,
+        amount,
+        referenceNumber,
+        notes,
+        actorName: session.displayName,
+      });
+      await recordActivity({
+        actorType: "admin",
+        actorUserId: session.userId,
+        actorName: session.displayName,
+        branchId: orderBranchId,
+        module: "orders",
+        action: "order.pay_and_handover",
+        entityType: "order",
+        entityId: String(orderId),
+        entityLabel: `Order #${orderId}`,
+        entityHref: `/orders/${orderId}/invoice`,
+        summary: `Menerima bayar ${formatRupiah(amount)} dan langsung menyerahkan unit transaksi #${orderId}`,
       });
       return NextResponse.json({ ok: true, ...result });
     }

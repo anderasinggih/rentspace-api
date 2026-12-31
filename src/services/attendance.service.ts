@@ -759,3 +759,61 @@ export async function saveEmployeeWeeklySchedule(input: {
     summary: `Mengatur jadwal shift ${targetUser.displayName} (${activeShiftCount} hari masuk)`,
   });
 }
+
+export interface PendingClockInBannerData {
+  workDate: string;
+  needsClockIn: boolean;
+  branchId: number | null;
+  branchCode: string | null;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export async function getPendingClockInBanner(
+  userId: number
+): Promise<PendingClockInBannerData> {
+  const timeZone = await getRequiredSetting("timezone");
+  const local = getLocalDateAndMinutes(new Date(), timeZone);
+
+  const [todaySchedule, todayRecord] = await Promise.all([
+    db.query.employeeSchedules.findFirst({
+      where: and(
+        eq(employeeSchedules.userId, userId),
+        eq(employeeSchedules.dayOfWeek, local.dayOfWeek)
+      ),
+      with: {
+        branch: { columns: { id: true, code: true } },
+      },
+    }),
+    db
+      .select({ id: employeeAttendances.id })
+      .from(employeeAttendances)
+      .where(
+        and(
+          eq(employeeAttendances.userId, userId),
+          eq(employeeAttendances.workDate, local.workDate)
+        )
+      )
+      .limit(1),
+  ]);
+
+  if (!todaySchedule || todaySchedule.isOff || todayRecord.length > 0) {
+    return {
+      workDate: local.workDate,
+      needsClockIn: false,
+      branchId: null,
+      branchCode: null,
+      startTime: null,
+      endTime: null,
+    };
+  }
+
+  return {
+    workDate: local.workDate,
+    needsClockIn: true,
+    branchId: todaySchedule.branchId,
+    branchCode: todaySchedule.branch.code,
+    startTime: todaySchedule.startTime,
+    endTime: todaySchedule.endTime,
+  };
+}

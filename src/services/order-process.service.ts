@@ -244,6 +244,112 @@ export async function handoverUnitProcess(input: {
   });
 }
 
+export async function payAndHandoverProcess(input: {
+  orderId: number;
+  paymentMethodId: number;
+  paymentType: "dp" | "settlement";
+  amount: number;
+  referenceNumber?: string | null;
+  notes?: string | null;
+  actorName: string;
+}): Promise<{ newStatusCode: string; paidAmount: number }> {
+  if (!Number.isInteger(input.amount) || input.amount <= 0) {
+    throw new Error("Nominal pembayaran harus lebih dari 0.");
+  }
+
+  const result = await db.transaction(async (tx) => {
+    await tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.id, input.orderId))
+      .for("update");
+
+    const order = await tx.query.orders.findFirst({
+      where: eq(orders.id, input.orderId),
+      with: { status: true },
+    });
+
+    if (!order) {
+      throw new Error("Transaksi tidak ditemukan.");
+    }
+    if (order.status.code !== "pending" && order.status.code !== "paid") {
+      throw new Error(
+        `Bayar & Serahkan hanya tersedia saat status Menunggu Bayar atau Siap Ambil.`
+      );
+    }
+
+    const now = new Date();
+    const [insertedPayment] = await tx
+      .insert(payments)
+      .values({
+        orderId: order.id,
+        paymentMethodId: input.paymentMethodId,
+        paymentType: input.paymentType,
+        amount: input.amount,
+        referenceNumber: input.referenceNumber ?? null,
+        notes: input.notes ?? null,
+        paidAt: now,
+        createdAt: now,
+      })
+      .$returningId();
+
+    const finCat = await getFinancialCategoryByCode(tx, "rental_income");
+
+    await tx.insert(financialTransactions).values({
+      branchId: order.branchId,
+      categoryId: finCat.id,
+      orderId: order.id,
+      paymentId: insertedPayment.id,
+      direction: finCat.direction,
+      amount: input.amount,
+      description: `${finCat.name} (${order.bookingCode})`,
+      transactionDate: now,
+      createdAt: now,
+    });
+
+    const nextPaidAmount = order.paidAmount + input.amount;
+    const rentStatus = await getStatusByCode(tx, "rent");
+
+    await tx
+      .update(orders)
+      .set({
+        paidAmount: nextPaidAmount,
+        statusId: rentStatus.id,
+        handedOverAt: now,
+        notes: input.notes ?? order.notes,
+        updatedAt: now,
+      })
+      .where(eq(orders.id, order.id));
+
+    await tx.insert(orderHistories).values({
+      orderId: order.id,
+      actorType: "admin",
+      actorName: input.actorName,
+      action: "pay_and_handover",
+      diffJson: JSON.stringify({
+        paymentType: input.paymentType,
+        amount: input.amount,
+        previousStatus: order.status.code,
+        nextStatus: "rent",
+        paidAmount: nextPaidAmount,
+        handedOverAt: now.toISOString(),
+      }),
+      createdAt: now,
+    });
+
+    return { newStatusCode: "rent", paidAmount: nextPaidAmount };
+  });
+
+  void notifyOrderLifecycleEvent({
+    orderId: input.orderId,
+    event: "unit_handed_over",
+    amount: input.amount,
+    actorName: input.actorName,
+  });
+
+  return result;
+}
+
 export async function completeReturnProcess(input: {
   orderId: number;
   returnedAt: Date;

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, gt, inArray, lt, ne } from "drizzle-orm";
 import { db } from "@/db";
+import { formatDateTimeId } from "@/lib/format";
 import {
   orderItems,
   orders,
@@ -97,6 +98,8 @@ export async function assertUnitsAvailable(
   const orderConflicts = await executor
     .select({
       bookingCode: orders.bookingCode,
+      startAt: orders.startAt,
+      endAt: orders.endAt,
       unitCode: units.unitCode,
     })
     .from(orderItems)
@@ -107,8 +110,9 @@ export async function assertUnitsAvailable(
     .limit(1);
 
   if (orderConflicts.length > 0) {
+    const c = orderConflicts[0];
     throw new Error(
-      `Jadwal unit ${orderConflicts[0].unitCode} bentrok dengan transaksi ${orderConflicts[0].bookingCode}.`
+      `Unit ${c.unitCode} sudah dibooking (${c.bookingCode}) pada ${formatDateTimeId(c.startAt)} – ${formatDateTimeId(c.endAt)}. Pilih jam lain atau unit lain.`
     );
   }
 }

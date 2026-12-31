@@ -1,11 +1,16 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormSheet } from "@/components/ui/form-sheet";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import {
+  calculateTierPriceForHours,
+  resolveActiveTiersForBranch,
+  type PricingTierInput,
+} from "@/lib/pricing";
 import type { RentalPurposeItem } from "@/lib/rental-purpose";
 import { getOrderInvoiceHref } from "@/lib/route-slugs";
 import { OrderProcessPanel } from "./order-process-panel";
@@ -30,7 +35,11 @@ interface OrdersWorkspaceProps {
     branchId: number;
     unitCode: string;
     operationalStatus: string;
-    unitModel: { name: string; storageSpec: string };
+    unitModel: {
+      name: string;
+      storageSpec: string;
+      pricingTiers?: PricingTierInput[];
+    };
   }>;
   promos: Array<{ id: number; code: string; name: string }>;
   rentalPurposes: RentalPurposeItem[];
@@ -40,23 +49,41 @@ interface OrdersWorkspaceProps {
     date: string | null;
   } | null;
   canWrite?: boolean;
+  canWriteCustomer?: boolean;
   canProcess?: boolean;
 }
 
-function buildNextDayDateTime(dateIso: string): string {
-  const d = new Date(`${dateIso}T10:00:00`);
+function formatInputDateTime(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function buildNowRoundedInput(): string {
+  const d = new Date();
+  d.setSeconds(0, 0);
+  const rem = d.getMinutes() % 15;
+  if (rem > 0) {
+    d.setMinutes(d.getMinutes() + (15 - rem));
+  }
+  return formatInputDateTime(d);
+}
+
+function addHoursToInput(baseInput: string, hours: number): string {
+  const d = new Date(baseInput);
   if (Number.isNaN(d.getTime())) {
     return "";
   }
-  d.setDate(d.getDate() + 1);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T10:00`;
+  d.setTime(d.getTime() + hours * 3_600_000);
+  return formatInputDateTime(d);
+}
+
+function buildNextDayDateTime(dateIso: string): string {
+  return addHoursToInput(`${dateIso}T10:00`, 24);
 }
 
 function toInputDateTime(value: string | Date): string {
   const d = typeof value === "string" ? new Date(value) : value;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return formatInputDateTime(d);
 }
 
 export function OrdersWorkspace({
@@ -70,6 +97,7 @@ export function OrdersWorkspace({
   rentalPurposes,
   initialCreateDraft = null,
   canWrite = true,
+  canWriteCustomer = false,
   canProcess = true,
 }: OrdersWorkspaceProps) {
   const prefillUnit =
@@ -88,6 +116,7 @@ export function OrdersWorkspace({
       : branches[0]?.id ?? null);
 
   const [orders, setOrders] = useState<OrderRowDto[]>(initialOrders);
+  const [customerList, setCustomerList] = useState(customers);
   const [statusFilter, setStatusFilter] = useState("all");
   const [purposeFilter, setPurposeFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -100,19 +129,29 @@ export function OrdersWorkspace({
   const [customerId, setCustomerId] = useState<string>(
     customers[0] ? String(customers[0].id) : ""
   );
+  const [showNewCustomer, setShowNewCustomer] = useState(false);
+  const [newCustName, setNewCustName] = useState("");
+  const [newCustPhone, setNewCustPhone] = useState("");
+  const [newCustEmail, setNewCustEmail] = useState("");
+  const [newCustAddress, setNewCustAddress] = useState("");
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const [newCustError, setNewCustError] = useState<string | null>(null);
+  const [showAdvancedFields, setShowAdvancedFields] = useState(false);
   const [branchId, setBranchId] = useState<string>(
     prefillBranchId ? String(prefillBranchId) : ""
   );
   const [selectedUnitIds, setSelectedUnitIds] = useState<number[]>(
     prefillUnit ? [prefillUnit.id] : []
   );
-  const [startAt, setStartAt] = useState(
-    initialCreateDraft?.date ? `${initialCreateDraft.date}T10:00` : ""
+  const [startAt, setStartAt] = useState(() =>
+    initialCreateDraft?.date
+      ? `${initialCreateDraft.date}T10:00`
+      : buildNowRoundedInput()
   );
-  const [endAt, setEndAt] = useState(
+  const [endAt, setEndAt] = useState(() =>
     initialCreateDraft?.date
       ? buildNextDayDateTime(initialCreateDraft.date)
-      : ""
+      : addHoursToInput(buildNowRoundedInput(), 24)
   );
   const [promoAction, setPromoAction] = useState<"keep" | "apply" | "remove">(
     "keep"
@@ -132,6 +171,114 @@ export function OrdersWorkspace({
   const branchUnits = units.filter(
     (u) => String(u.branchId) === branchId && u.operationalStatus === "available"
   );
+
+  const numericBranchId = Number(branchId) || 0;
+  const selectedUnits = branchUnits.filter((u) =>
+    selectedUnitIds.includes(u.id)
+  );
+  const durationPresets = (() => {
+    const sourceUnits = selectedUnits.length > 0 ? selectedUnits : branchUnits;
+    const seen = new Map<number, string>();
+    for (const u of sourceUnits) {
+      const tiers = resolveActiveTiersForBranch(
+        u.unitModel.pricingTiers ?? [],
+        numericBranchId
+      );
+      for (const tier of tiers) {
+        if (!seen.has(tier.durationHours)) {
+          seen.set(
+            tier.durationHours,
+            tier.label?.trim() || `${tier.durationHours} Jam`
+          );
+        }
+      }
+    }
+    return Array.from(seen.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([hours, label]) => ({ hours, label }));
+  })();
+
+  const liveEstimate = (() => {
+    if (selectedUnits.length === 0 || !startAt || !endAt || !numericBranchId) {
+      return null;
+    }
+    const startMs = new Date(startAt).getTime();
+    const endMs = new Date(endAt).getTime();
+    if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
+      return null;
+    }
+    const hours = Math.max(1, Math.ceil((endMs - startMs) / 3_600_000));
+    let subtotal = 0;
+    for (const u of selectedUnits) {
+      try {
+        const calc = calculateTierPriceForHours(
+          u.unitModel.pricingTiers ?? [],
+          numericBranchId,
+          hours
+        );
+        subtotal += calc.unitPrice;
+      } catch {
+        return null;
+      }
+    }
+    const extra = Math.max(0, Number(extraFeeAmount || 0));
+    const penalty = Math.max(0, Number(penaltyAmount || 0));
+    return {
+      hours,
+      total: subtotal + extra + penalty,
+    };
+  })();
+
+  function applyDurationHours(hours: number) {
+    const base = startAt || buildNowRoundedInput();
+    if (!startAt) {
+      setStartAt(base);
+    }
+    setEndAt(addHoursToInput(base, hours));
+  }
+
+  async function handleQuickCreateCustomer() {
+    setNewCustError(null);
+    setSavingCustomer(true);
+    try {
+      const response = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullNameKtp: newCustName,
+          phone: newCustPhone,
+          email: newCustEmail,
+          address: newCustAddress,
+        }),
+      });
+      const payload = (await response.json()) as {
+        id?: number;
+        error?: string;
+      };
+      if (!response.ok || !payload.id) {
+        setNewCustError(payload.error ?? "Gagal menambah pelanggan baru.");
+        return;
+      }
+      const created = {
+        id: payload.id,
+        fullNameKtp: newCustName.trim(),
+        phone: newCustPhone.trim(),
+      };
+      setCustomerList((prev) =>
+        [...prev, created].sort((a, b) =>
+          a.fullNameKtp.localeCompare(b.fullNameKtp, "id")
+        )
+      );
+      setCustomerId(String(created.id));
+      setNewCustName("");
+      setNewCustPhone("");
+      setNewCustEmail("");
+      setNewCustAddress("");
+      setShowNewCustomer(false);
+    } finally {
+      setSavingCustomer(false);
+    }
+  }
 
   const filteredOrders = orders.filter((order) => {
     if (statusFilter !== "all" && order.status.code !== statusFilter) {
@@ -164,12 +311,16 @@ export function OrdersWorkspace({
     orders.find((order) => order.id === processOrderId) ?? null;
 
   function openCreate() {
+    const nowStart = buildNowRoundedInput();
     setEditingId(null);
-    setCustomerId(customers[0] ? String(customers[0].id) : "");
+    setCustomerId(customerList[0] ? String(customerList[0].id) : "");
+    setShowNewCustomer(false);
+    setNewCustError(null);
+    setShowAdvancedFields(false);
     setBranchId(branches[0] ? String(branches[0].id) : "");
     setSelectedUnitIds([]);
-    setStartAt("");
-    setEndAt("");
+    setStartAt(nowStart);
+    setEndAt(addHoursToInput(nowStart, 24));
     setPromoAction("keep");
     setPromoCode("");
     setExtraFeeAmount("0");
@@ -184,6 +335,17 @@ export function OrdersWorkspace({
     setProcessOrderId(null);
     setEditingId(order.id);
     setCustomerId(String(order.customerId));
+    setShowNewCustomer(false);
+    setNewCustError(null);
+    setShowAdvancedFields(
+      Boolean(
+        order.promoUsages[0] ||
+          order.rentalPurposeCode ||
+          order.extraFeeAmount > 0 ||
+          order.penaltyAmount > 0 ||
+          order.notes
+      )
+    );
     setBranchId(String(order.branchId));
     setSelectedUnitIds(order.items.map((item) => item.unitId));
     setStartAt(toInputDateTime(order.startAt));
@@ -448,57 +610,128 @@ export function OrdersWorkspace({
         isOpen={formOpen}
         onOpenChange={setFormOpen}
         title={editingId ? "Edit Transaksi" : "Order Baru"}
-        subtitle="Pilih penyewa, cabang, unit, dan jadwal sewa."
+        subtitle="Pilih pelanggan, unit, dan jadwal sewa."
       >
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="space-y-1">
-            <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Penyewa
-            </label>
-            <select
-              required
-              value={customerId}
-              onChange={(event) => setCustomerId(event.target.value)}
-              className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
-            >
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.fullNameKtp} ({c.phone})
-                </option>
-              ))}
-            </select>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Pelanggan
+              </label>
+              {canWriteCustomer && !editingId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNewCustomer((prev) => !prev);
+                    setNewCustError(null);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#007aff] hover:underline dark:text-[#0a84ff]"
+                >
+                  <UserPlus className="h-3 w-3" />
+                  <span>
+                    {showNewCustomer ? "Batal Tambah" : "+ Pelanggan Baru"}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {showNewCustomer ? (
+              <div className="space-y-2 rounded-xl bg-zinc-200/60 p-3 dark:bg-zinc-900">
+                {newCustError && (
+                  <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                    {newCustError}
+                  </p>
+                )}
+                <input
+                  type="text"
+                  value={newCustName}
+                  onChange={(e) => setNewCustName(e.target.value)}
+                  placeholder="Nama lengkap sesuai KTP"
+                  className="h-9 w-full rounded-lg bg-white px-2.5 text-xs text-zinc-900 outline-none dark:bg-black dark:text-zinc-100"
+                />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    type="tel"
+                    value={newCustPhone}
+                    onChange={(e) => setNewCustPhone(e.target.value)}
+                    placeholder="No WA (08...)"
+                    className="h-9 w-full rounded-lg bg-white px-2.5 text-xs tabular-nums text-zinc-900 outline-none dark:bg-black dark:text-zinc-100"
+                  />
+                  <input
+                    type="email"
+                    value={newCustEmail}
+                    onChange={(e) => setNewCustEmail(e.target.value)}
+                    placeholder="Email aktif"
+                    className="h-9 w-full rounded-lg bg-white px-2.5 text-xs text-zinc-900 outline-none dark:bg-black dark:text-zinc-100"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={newCustAddress}
+                  onChange={(e) => setNewCustAddress(e.target.value)}
+                  placeholder="Alamat lengkap sesuai KTP"
+                  className="h-9 w-full rounded-lg bg-white px-2.5 text-xs text-zinc-900 outline-none dark:bg-black dark:text-zinc-100"
+                />
+                <button
+                  type="button"
+                  disabled={savingCustomer}
+                  onClick={() => void handleQuickCreateCustomer()}
+                  className="w-full cursor-pointer rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {savingCustomer
+                    ? "Menyimpan..."
+                    : "Simpan & Pilih Pelanggan Ini"}
+                </button>
+              </div>
+            ) : (
+              <select
+                required
+                value={customerId}
+                onChange={(event) => setCustomerId(event.target.value)}
+                className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+              >
+                {customerList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.fullNameKtp} ({c.phone})
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Cabang
-            </label>
-            <select
-              required
-              value={branchId}
-              onChange={(event) => {
-                setBranchId(event.target.value);
-                setSelectedUnitIds([]);
-              }}
-              className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
-            >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          {branches.length > 1 && (
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Cabang
+              </label>
+              <select
+                required
+                value={branchId}
+                onChange={(event) => {
+                  setBranchId(event.target.value);
+                  setSelectedUnitIds([]);
+                }}
+                className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.code ? `${b.code} · ` : ""}
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="space-y-1">
             <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               Unit ({selectedUnitIds.length} dipilih)
             </label>
-            <div className="max-h-32 overflow-y-auto rounded-lg border border-zinc-300 bg-[#f5f5f7] p-1.5 space-y-0.5 dark:border-zinc-700 dark:bg-black">
+            <div className="max-h-36 space-y-0.5 overflow-y-auto rounded-xl bg-zinc-200/60 p-1.5 dark:bg-zinc-900">
               {branchUnits.map((u) => (
                 <label
                   key={u.id}
-                  className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+                  className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-zinc-200/80 dark:hover:bg-zinc-800"
                 >
                   <input
                     type="checkbox"
@@ -506,11 +739,11 @@ export function OrdersWorkspace({
                     onChange={() => toggleUnit(u.id)}
                     className="shrink-0"
                   />
-                  <span className="shrink-0 font-mono font-semibold">
-                    {u.unitCode}
+                  <span className="shrink-0 font-semibold text-zinc-950 dark:text-white">
+                    {u.unitModel.name}
                   </span>
-                  <span className="min-w-0 truncate text-zinc-600 dark:text-zinc-300">
-                    {u.unitModel.name} ({u.unitModel.storageSpec})
+                  <span className="min-w-0 truncate text-zinc-500 dark:text-zinc-400">
+                    {u.unitCode} · {u.unitModel.storageSpec}
                   </span>
                 </label>
               ))}
@@ -522,143 +755,197 @@ export function OrdersWorkspace({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className="min-w-0 space-y-1">
-              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Waktu Mulai
-              </label>
-              <input
-                type="datetime-local"
-                required
-                value={startAt}
-                onChange={(event) => setStartAt(event.target.value)}
-                className="h-9 w-full min-w-0 max-w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
-              />
-            </div>
-            <div className="min-w-0 space-y-1">
-              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Waktu Selesai
-              </label>
-              <input
-                type="datetime-local"
-                required
-                value={endAt}
-                onChange={(event) => setEndAt(event.target.value)}
-                className="h-9 w-full min-w-0 max-w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
-              />
-            </div>
-          </div>
-
-          {editingId && (
-            <div className="space-y-1">
-              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Voucher saat Edit
-              </label>
-              <select
-                value={promoAction}
-                onChange={(event) =>
-                  setPromoAction(
-                    event.target.value as "keep" | "apply" | "remove"
-                  )
-                }
-                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
-              >
-                <option value="keep">Pertahankan voucher sebelumnya</option>
-                <option value="apply">Ganti / hitung ulang voucher</option>
-                <option value="remove">Hapus voucher</option>
-              </select>
-            </div>
-          )}
-
-          {(!editingId || promoAction === "apply") && (
-            <div className="space-y-1">
-              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Voucher (Opsional)
-              </label>
-              <select
-                value={promoCode}
-                onChange={(event) => setPromoCode(event.target.value)}
-                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
-              >
-                <option value="">Tanpa voucher</option>
-                {promos.map((p) => (
-                  <option key={p.id} value={p.code}>
-                    {p.code} — {p.name}
-                  </option>
+          <div className="space-y-2">
+            {durationPresets.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {durationPresets.map((preset) => (
+                  <button
+                    key={preset.hours}
+                    type="button"
+                    onClick={() => applyDurationHours(preset.hours)}
+                    className={
+                      liveEstimate?.hours === preset.hours
+                        ? "cursor-pointer rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                        : "cursor-pointer rounded-lg bg-zinc-200/85 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                    }
+                  >
+                    {preset.label}
+                  </button>
                 ))}
-              </select>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className="min-w-0 space-y-1">
-              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Tujuan Sewa (Opsional)
-              </label>
-              <select
-                value={rentalPurposeCode}
-                onChange={(event) => setRentalPurposeCode(event.target.value)}
-                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
-              >
-                <option value="">Belum ditentukan</option>
-                {rentalPurposes.map((purpose) => (
-                  <option key={purpose.code} value={purpose.code}>
-                    {purpose.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="min-w-0 space-y-1">
-              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Detail Keperluan (Opsional)
-              </label>
-              <input
-                type="text"
-                maxLength={255}
-                value={rentalPurposeDetail}
-                onChange={(event) => setRentalPurposeDetail(event.target.value)}
-                placeholder="mis. Konser Day6 GBK"
-                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs dark:border-zinc-700 dark:bg-black"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className="min-w-0 space-y-1">
-              <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Biaya Tambahan (Rp)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={extraFeeAmount}
-                onChange={(event) => setExtraFeeAmount(event.target.value)}
-                className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-black"
-              />
-            </div>
-            {editingId && (
-              <div className="min-w-0 space-y-1">
-                <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                  Denda (Rp)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={penaltyAmount}
-                  onChange={(event) => setPenaltyAmount(event.target.value)}
-                  className="h-9 w-full min-w-0 rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 text-xs tabular-nums dark:border-zinc-700 dark:bg-black"
-                />
               </div>
             )}
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1">
+                <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  Waktu Mulai
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={startAt}
+                  onChange={(event) => setStartAt(event.target.value)}
+                  className="h-9 w-full min-w-0 max-w-full rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  Waktu Selesai
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={endAt}
+                  onChange={(event) => setEndAt(event.target.value)}
+                  className="h-9 w-full min-w-0 max-w-full rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                />
+              </div>
+            </div>
           </div>
 
-          <textarea
-            rows={2}
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            placeholder="Catatan transaksi"
-            className="w-full rounded-lg border border-zinc-300 bg-[#f5f5f7] px-2.5 py-2 text-xs dark:border-zinc-700 dark:bg-black"
-          />
+          <button
+            type="button"
+            onClick={() => setShowAdvancedFields((prev) => !prev)}
+            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+          >
+            {showAdvancedFields ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+            <span>Opsi Tambahan (Voucher, Tujuan, Biaya, Catatan)</span>
+          </button>
+
+          {showAdvancedFields && (
+            <div className="space-y-2.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              {editingId && (
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Voucher saat Edit
+                  </label>
+                  <select
+                    value={promoAction}
+                    onChange={(event) =>
+                      setPromoAction(
+                        event.target.value as "keep" | "apply" | "remove"
+                      )
+                    }
+                    className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                  >
+                    <option value="keep">Pertahankan voucher sebelumnya</option>
+                    <option value="apply">Ganti / hitung ulang voucher</option>
+                    <option value="remove">Hapus voucher</option>
+                  </select>
+                </div>
+              )}
+
+              {(!editingId || promoAction === "apply") && (
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Voucher
+                  </label>
+                  <select
+                    value={promoCode}
+                    onChange={(event) => setPromoCode(event.target.value)}
+                    className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                  >
+                    <option value="">Tanpa voucher</option>
+                    {promos.map((p) => (
+                      <option key={p.id} value={p.code}>
+                        {p.code} — {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="min-w-0 space-y-1">
+                  <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Tujuan Sewa
+                  </label>
+                  <select
+                    value={rentalPurposeCode}
+                    onChange={(event) =>
+                      setRentalPurposeCode(event.target.value)
+                    }
+                    className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                  >
+                    <option value="">Belum ditentukan</option>
+                    {rentalPurposes.map((purpose) => (
+                      <option key={purpose.code} value={purpose.code}>
+                        {purpose.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Detail Keperluan
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={255}
+                    value={rentalPurposeDetail}
+                    onChange={(event) =>
+                      setRentalPurposeDetail(event.target.value)
+                    }
+                    placeholder="mis. Konser / Liburan"
+                    className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-3 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="min-w-0 space-y-1">
+                  <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    Biaya Tambahan (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={extraFeeAmount}
+                    onChange={(event) => setExtraFeeAmount(event.target.value)}
+                    className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-3 text-xs tabular-nums text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                  />
+                </div>
+                {editingId && (
+                  <div className="min-w-0 space-y-1">
+                    <label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                      Denda (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={penaltyAmount}
+                      onChange={(event) => setPenaltyAmount(event.target.value)}
+                      className="h-9 w-full min-w-0 rounded-xl bg-zinc-200/75 px-3 text-xs tabular-nums text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Catatan transaksi"
+                className="w-full rounded-xl bg-zinc-200/75 px-3 py-2 text-xs text-zinc-900 outline-none dark:bg-zinc-900 dark:text-zinc-100"
+              />
+            </div>
+          )}
+
+          {liveEstimate && (
+            <div className="flex items-baseline justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                Estimasi Total ({liveEstimate.hours} jam)
+                {promoCode ? " · sebelum voucher" : ""}
+              </span>
+              <span className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                {formatRupiah(liveEstimate.total)}
+              </span>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button
