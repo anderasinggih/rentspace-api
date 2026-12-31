@@ -49,10 +49,10 @@ export default async function PublicCatalogPage() {
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-4xl">
+            <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">
               Katalog Sewa HP{citySuffix}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="mt-2 max-w-2xl text-sm text-zinc-600">
               Pilih tipe unit untuk melihat rincian tarif per durasi, warna yang
               tersedia, dan pesan langsung lewat WhatsApp.
             </p>
@@ -61,7 +61,7 @@ export default async function PublicCatalogPage() {
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#007aff] px-5 py-2.5 text-xs font-medium text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff] sm:text-sm"
+            className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#007aff] px-5 py-2.5 text-xs font-medium text-white transition-opacity hover:opacity-90 sm:text-sm"
           >
             <MessageCircle className="h-4 w-4" />
             <span>Tanya Stok via WA</span>

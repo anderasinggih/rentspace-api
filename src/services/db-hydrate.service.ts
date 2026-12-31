@@ -95,10 +95,12 @@ export async function hydrateAdminUsers(userRows: AdminUserRow[]) {
   return userRows.map((user) => {
     const role = roleMap.get(user.roleId)!;
     const permissions = permsByRole.get(user.roleId) ?? [];
-    const assignedBranches = (assignedByUser.get(user.id) ?? []).map((ab) => ({
-      ...ab,
-      branch: branchMap.get(ab.branchId)!,
-    }));
+    const assignedBranches = (assignedByUser.get(user.id) ?? [])
+      .filter((ab) => branchMap.has(ab.branchId))
+      .map((ab) => ({
+        ...ab,
+        branch: branchMap.get(ab.branchId)!,
+      }));
     return {
       ...user,
       role: {
@@ -239,8 +241,16 @@ export async function hydrateOrders(orderRows: OrderRow[]) {
       .select()
       .from(promoUsages)
       .where(inArray(promoUsages.orderId, orderIds)),
-    db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds)),
-    db.select().from(payments).where(inArray(payments.orderId, orderIds)),
+    db
+      .select()
+      .from(orderItems)
+      .where(inArray(orderItems.orderId, orderIds))
+      .orderBy(asc(orderItems.id)),
+    db
+      .select()
+      .from(payments)
+      .where(inArray(payments.orderId, orderIds))
+      .orderBy(asc(payments.paidAt), asc(payments.id)),
     db
       .select()
       .from(orderHistories)
@@ -429,10 +439,12 @@ export async function hydrateConversations(convRows: WaConversationRow[]) {
   const custMap = indexByKey(custRows, (c) => c.id);
   const labelMap = indexByKey(labelRows, (l) => l.id);
   const labelsByConv = groupByKey(
-    convLabelRows.map((cl) => ({
-      ...cl,
-      label: labelMap.get(cl.labelId)!,
-    })),
+    convLabelRows
+      .filter((cl) => labelMap.has(cl.labelId))
+      .map((cl) => ({
+        ...cl,
+        label: labelMap.get(cl.labelId)!,
+      })),
     (cl) => cl.conversationId
   );
 

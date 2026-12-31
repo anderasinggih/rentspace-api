@@ -16,6 +16,15 @@ export function resolveBrandFileName(slot: BrandSlot): string {
   return "WHITE.png";
 }
 
+function readStorageMtime(fileName: "WHITE.png" | "BLACK.png" | "ICON.png"): number {
+  const fullPath = path.join(BRAND_STORAGE_DIR, fileName);
+  try {
+    return Math.floor(fs.statSync(fullPath).mtimeMs);
+  } catch {
+    return 0;
+  }
+}
+
 export function resolveBrandSourcePath(slot: BrandSlot): string | null {
   const fileName = resolveBrandFileName(slot);
   const customPath = path.join(BRAND_STORAGE_DIR, fileName);
@@ -41,28 +50,15 @@ export function getBrandCustomStatus(): {
   hasCustomIcon: boolean;
   version: number;
 } {
-  const whitePath = path.join(BRAND_STORAGE_DIR, "WHITE.png");
-  const blackPath = path.join(BRAND_STORAGE_DIR, "BLACK.png");
-  const iconPath = path.join(BRAND_STORAGE_DIR, "ICON.png");
-
-  const hasCustomWhite = fs.existsSync(whitePath);
-  const hasCustomBlack = fs.existsSync(blackPath);
-  const hasCustomIcon = fs.existsSync(iconPath);
-
-  let maxMtime = 0;
-  for (const p of [whitePath, blackPath, iconPath]) {
-    if (fs.existsSync(p)) {
-      const mtime = Math.floor(fs.statSync(p).mtimeMs);
-      if (mtime > maxMtime) {
-        maxMtime = mtime;
-      }
-    }
-  }
+  const whiteMtime = readStorageMtime("WHITE.png");
+  const blackMtime = readStorageMtime("BLACK.png");
+  const iconMtime = readStorageMtime("ICON.png");
+  const maxMtime = Math.max(whiteMtime, blackMtime, iconMtime);
 
   return {
-    hasCustomWhite,
-    hasCustomBlack,
-    hasCustomIcon,
+    hasCustomWhite: whiteMtime > 0,
+    hasCustomBlack: blackMtime > 0,
+    hasCustomIcon: iconMtime > 0,
     version: maxMtime || 1,
   };
 }

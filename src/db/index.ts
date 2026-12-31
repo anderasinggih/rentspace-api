@@ -41,5 +41,5 @@ if (process.env.NODE_ENV !== "production") {
   globalForDb.rentalPlusPool = pool;
 }
 
-export const db = drizzle({ client: pool, schema, mode: "planetscale" });
+export const db = drizzle({ client: pool, schema, mode: "default" });
 export { pool };

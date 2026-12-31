@@ -1,6 +1,7 @@
 "use client";
 
 import { RotateCcw, Upload } from "lucide-react";
+import Image from "next/image";
 import { ChangeEvent, useRef, useState } from "react";
 import { IosSpinner } from "@/components/ui/ios-spinner";
 import type { BrandSlot } from "@/lib/brand-assets";
@@ -183,9 +184,12 @@ export function BrandLogoCard({
                     row.square ? "h-11 w-11 p-1.5" : "h-11 w-28 px-2.5 py-1.5"
                   } ${row.darkBg ? "bg-zinc-950" : "bg-white"}`}
                 >
-                  <img
+                  <Image
                     src={`${row.previewPath}?v=${status.version}`}
                     alt={row.title}
+                    width={row.square ? 44 : 112}
+                    height={44}
+                    unoptimized
                     className="h-full w-full object-contain"
                   />
                 </div>
