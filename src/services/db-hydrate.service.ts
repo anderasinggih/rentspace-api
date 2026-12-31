@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   adminUserBranches,
@@ -40,6 +40,15 @@ type MaintenanceRow = typeof unitMaintenances.$inferSelect;
 type FinancialTransactionRow = typeof financialTransactions.$inferSelect;
 type WaConversationRow = typeof waConversations.$inferSelect;
 
+export interface HydrateOrderOptions {
+  includeAgreements?: boolean;
+  includeBranchLocations?: boolean;
+  includeHistories?: boolean;
+  includePromos?: boolean;
+  includePayments?: boolean;
+  includeUnitTiers?: boolean;
+}
+
 function groupByKey<T, K>(items: T[], getKey: (item: T) => K): Map<K, T[]> {
   const map = new Map<K, T[]>();
   for (const item of items) {
@@ -76,31 +85,26 @@ export async function hydrateAdminUsers(userRows: AdminUserRow[]) {
       .from(rolePermissions)
       .where(inArray(rolePermissions.roleId, roleIds)),
     db
-      .select()
+      .select({
+        id: adminUserBranches.id,
+        userId: adminUserBranches.userId,
+        branchId: adminUserBranches.branchId,
+        createdAt: adminUserBranches.createdAt,
+        branch: branches,
+      })
       .from(adminUserBranches)
+      .innerJoin(branches, eq(adminUserBranches.branchId, branches.id))
       .where(inArray(adminUserBranches.userId, userIds)),
   ]);
 
-  const branchIds = Array.from(new Set(assignedRows.map((a) => a.branchId)));
-  const branchRows =
-    branchIds.length > 0
-      ? await db.select().from(branches).where(inArray(branches.id, branchIds))
-      : [];
-
   const roleMap = indexByKey(roleRows, (r) => r.id);
   const permsByRole = groupByKey(permRows, (p) => p.roleId);
-  const branchMap = indexByKey(branchRows, (b) => b.id);
   const assignedByUser = groupByKey(assignedRows, (a) => a.userId);
 
   return userRows.map((user) => {
     const role = roleMap.get(user.roleId)!;
     const permissions = permsByRole.get(user.roleId) ?? [];
-    const assignedBranches = (assignedByUser.get(user.id) ?? [])
-      .filter((ab) => branchMap.has(ab.branchId))
-      .map((ab) => ({
-        ...ab,
-        branch: branchMap.get(ab.branchId)!,
-      }));
+    const assignedBranches = assignedByUser.get(user.id) ?? [];
     return {
       ...user,
       role: {
@@ -158,21 +162,48 @@ export async function hydrateUnitModels(modelRows: UnitModelRow[]) {
   }));
 }
 
-export async function hydrateUnits(unitRows: UnitRow[]) {
+export async function hydrateUnits(
+  unitRows: UnitRow[],
+  options: { includeTiers?: boolean } = {}
+) {
   if (unitRows.length === 0) {
     return [];
   }
+  const includeTiers = options.includeTiers ?? true;
   const branchIds = Array.from(new Set(unitRows.map((u) => u.branchId)));
   const modelIds = Array.from(new Set(unitRows.map((u) => u.unitModelId)));
 
-  const [branchRows, rawModelRows] = await Promise.all([
+  const [branchRows, modelWithCatRows, tierRows] = await Promise.all([
     db.select().from(branches).where(inArray(branches.id, branchIds)),
-    db.select().from(unitModels).where(inArray(unitModels.id, modelIds)),
+    db
+      .select({
+        model: unitModels,
+        category: unitCategories,
+      })
+      .from(unitModels)
+      .innerJoin(unitCategories, eq(unitModels.categoryId, unitCategories.id))
+      .where(inArray(unitModels.id, modelIds)),
+    includeTiers
+      ? db
+          .select()
+          .from(unitPricingTiers)
+          .where(inArray(unitPricingTiers.unitModelId, modelIds))
+          .orderBy(asc(unitPricingTiers.durationHours))
+      : Promise.resolve([]),
   ]);
 
-  const hydratedModels = await hydrateUnitModels(rawModelRows);
   const branchMap = indexByKey(branchRows, (b) => b.id);
-  const modelMap = indexByKey(hydratedModels, (m) => m.id);
+  const tiersByModel = groupByKey(tierRows, (t) => t.unitModelId);
+  const modelMap = new Map(
+    modelWithCatRows.map(({ model, category }) => [
+      model.id,
+      {
+        ...model,
+        category,
+        pricingTiers: tiersByModel.get(model.id) ?? [],
+      },
+    ])
+  );
 
   return unitRows.map((u) => ({
     ...u,
@@ -181,21 +212,33 @@ export async function hydrateUnits(unitRows: UnitRow[]) {
   }));
 }
 
-export async function hydrateOrders(orderRows: OrderRow[]) {
+export async function hydrateOrders(
+  orderRows: OrderRow[],
+  options: HydrateOrderOptions = {}
+) {
   if (orderRows.length === 0) {
     return [];
   }
+  const includeAgreements = options.includeAgreements ?? true;
+  const includeBranchLocations = options.includeBranchLocations ?? true;
+  const includeHistories = options.includeHistories ?? true;
+  const includePromos = options.includePromos ?? true;
+  const includePayments = options.includePayments ?? true;
+  const includeUnitTiers = options.includeUnitTiers ?? false;
+
   const orderIds = orderRows.map((o) => o.id);
   const customerIds = Array.from(new Set(orderRows.map((o) => o.customerId)));
   const branchIds = Array.from(new Set(orderRows.map((o) => o.branchId)));
   const statusIds = Array.from(new Set(orderRows.map((o) => o.statusId)));
-  const promoIds = Array.from(
-    new Set(
-      orderRows
-        .map((o) => o.promoId)
-        .filter((id): id is number => id !== null)
-    )
-  );
+  const promoIds = includePromos
+    ? Array.from(
+        new Set(
+          orderRows
+            .map((o) => o.promoId)
+            .filter((id): id is number => id !== null)
+        )
+      )
+    : [];
   const purposeCodes = Array.from(
     new Set(
       orderRows
@@ -213,16 +256,18 @@ export async function hydrateOrders(orderRows: OrderRow[]) {
     purposeRows,
     agreementRows,
     promoUsageRows,
-    itemRows,
-    paymentRows,
+    itemWithUnitRows,
+    paymentWithMethodRows,
     historyRows,
   ] = await Promise.all([
     db.select().from(customers).where(inArray(customers.id, customerIds)),
     db.select().from(branches).where(inArray(branches.id, branchIds)),
-    db
-      .select()
-      .from(branchLocations)
-      .where(inArray(branchLocations.branchId, branchIds)),
+    includeBranchLocations
+      ? db
+          .select()
+          .from(branchLocations)
+          .where(inArray(branchLocations.branchId, branchIds))
+      : Promise.resolve([]),
     db.select().from(orderStatuses).where(inArray(orderStatuses.id, statusIds)),
     promoIds.length > 0
       ? db.select().from(promos).where(inArray(promos.id, promoIds))
@@ -233,47 +278,68 @@ export async function hydrateOrders(orderRows: OrderRow[]) {
           .from(rentalPurposes)
           .where(inArray(rentalPurposes.code, purposeCodes))
       : Promise.resolve([]),
-    db
-      .select()
-      .from(orderAgreements)
-      .where(inArray(orderAgreements.orderId, orderIds)),
-    db
-      .select()
-      .from(promoUsages)
-      .where(inArray(promoUsages.orderId, orderIds)),
-    db
-      .select()
-      .from(orderItems)
-      .where(inArray(orderItems.orderId, orderIds))
-      .orderBy(asc(orderItems.id)),
-    db
-      .select()
-      .from(payments)
-      .where(inArray(payments.orderId, orderIds))
-      .orderBy(asc(payments.paidAt), asc(payments.id)),
-    db
-      .select()
-      .from(orderHistories)
-      .where(inArray(orderHistories.orderId, orderIds))
-      .orderBy(desc(orderHistories.createdAt)),
-  ]);
-
-  const unitIds = Array.from(new Set(itemRows.map((i) => i.unitId)));
-  const pmIds = Array.from(new Set(paymentRows.map((p) => p.paymentMethodId)));
-
-  const [rawUnitRows, pmRows] = await Promise.all([
-    unitIds.length > 0
-      ? db.select().from(units).where(inArray(units.id, unitIds))
-      : Promise.resolve([]),
-    pmIds.length > 0
+    includeAgreements
       ? db
           .select()
-          .from(paymentMethods)
-          .where(inArray(paymentMethods.id, pmIds))
+          .from(orderAgreements)
+          .where(inArray(orderAgreements.orderId, orderIds))
+      : Promise.resolve([]),
+    includePromos
+      ? db
+          .select()
+          .from(promoUsages)
+          .where(inArray(promoUsages.orderId, orderIds))
+      : Promise.resolve([]),
+    db
+      .select({
+        item: orderItems,
+        unit: units,
+        unitBranch: branches,
+        unitModel: unitModels,
+        category: unitCategories,
+      })
+      .from(orderItems)
+      .innerJoin(units, eq(orderItems.unitId, units.id))
+      .innerJoin(branches, eq(units.branchId, branches.id))
+      .innerJoin(unitModels, eq(units.unitModelId, unitModels.id))
+      .innerJoin(unitCategories, eq(unitModels.categoryId, unitCategories.id))
+      .where(inArray(orderItems.orderId, orderIds))
+      .orderBy(asc(orderItems.id)),
+    includePayments
+      ? db
+          .select({
+            payment: payments,
+            paymentMethod: paymentMethods,
+          })
+          .from(payments)
+          .innerJoin(
+            paymentMethods,
+            eq(payments.paymentMethodId, paymentMethods.id)
+          )
+          .where(inArray(payments.orderId, orderIds))
+          .orderBy(asc(payments.paidAt), asc(payments.id))
+      : Promise.resolve([]),
+    includeHistories
+      ? db
+          .select()
+          .from(orderHistories)
+          .where(inArray(orderHistories.orderId, orderIds))
+          .orderBy(desc(orderHistories.createdAt))
       : Promise.resolve([]),
   ]);
 
-  const hydratedUnits = await hydrateUnits(rawUnitRows);
+  const modelIdsForTiers = includeUnitTiers
+    ? Array.from(new Set(itemWithUnitRows.map((r) => r.unitModel.id)))
+    : [];
+  const tierRows =
+    modelIdsForTiers.length > 0
+      ? await db
+          .select()
+          .from(unitPricingTiers)
+          .where(inArray(unitPricingTiers.unitModelId, modelIdsForTiers))
+          .orderBy(asc(unitPricingTiers.durationHours))
+      : [];
+  const tiersByModel = groupByKey(tierRows, (t) => t.unitModelId);
 
   const custMap = indexByKey(custRows, (c) => c.id);
   const branchLocMap = indexByKey(branchLocRows, (l) => l.branchId);
@@ -289,22 +355,28 @@ export async function hydrateOrders(orderRows: OrderRow[]) {
   const purposeMap = indexByKey(purposeRows, (p) => p.code);
   const agreementMap = indexByKey(agreementRows, (a) => a.orderId);
   const usagesByOrder = groupByKey(promoUsageRows, (u) => u.orderId);
-  const unitMap = indexByKey(hydratedUnits, (u) => u.id);
-  const pmMap = indexByKey(pmRows, (pm) => pm.id);
   const historiesByOrder = groupByKey(historyRows, (h) => h.orderId);
 
   const itemsByOrder = groupByKey(
-    itemRows.map((item) => ({
+    itemWithUnitRows.map(({ item, unit, unitBranch, unitModel, category }) => ({
       ...item,
-      unit: unitMap.get(item.unitId)!,
+      unit: {
+        ...unit,
+        branch: unitBranch,
+        unitModel: {
+          ...unitModel,
+          category,
+          pricingTiers: tiersByModel.get(unitModel.id) ?? [],
+        },
+      },
     })),
     (i) => i.orderId
   );
 
   const paymentsByOrder = groupByKey(
-    paymentRows.map((pay) => ({
-      ...pay,
-      paymentMethod: pmMap.get(pay.paymentMethodId)!,
+    paymentWithMethodRows.map(({ payment, paymentMethod }) => ({
+      ...payment,
+      paymentMethod,
     })),
     (p) => p.orderId
   );
@@ -335,7 +407,7 @@ export async function hydrateMaintenances(maintRows: MaintenanceRow[]) {
     .select()
     .from(units)
     .where(inArray(units.id, unitIds));
-  const hydratedUnits = await hydrateUnits(rawUnits);
+  const hydratedUnits = await hydrateUnits(rawUnits, { includeTiers: false });
   const unitMap = indexByKey(hydratedUnits, (u) => u.id);
 
   return maintRows.map((m) => ({
@@ -363,37 +435,38 @@ export async function hydrateFinancialTransactions(
     )
   );
 
-  const [branchRows, catRows, orderRows, paymentRows] = await Promise.all([
-    db.select().from(branches).where(inArray(branches.id, branchIds)),
-    db
-      .select()
-      .from(financialCategories)
-      .where(inArray(financialCategories.id, catIds)),
-    orderIds.length > 0
-      ? db.select().from(orders).where(inArray(orders.id, orderIds))
-      : Promise.resolve([]),
-    paymentIds.length > 0
-      ? db.select().from(payments).where(inArray(payments.id, paymentIds))
-      : Promise.resolve([]),
-  ]);
-
-  const pmIds = Array.from(new Set(paymentRows.map((p) => p.paymentMethodId)));
-  const pmRows =
-    pmIds.length > 0
-      ? await db
-          .select()
-          .from(paymentMethods)
-          .where(inArray(paymentMethods.id, pmIds))
-      : [];
+  const [branchRows, catRows, orderRows, paymentWithMethodRows] =
+    await Promise.all([
+      db.select().from(branches).where(inArray(branches.id, branchIds)),
+      db
+        .select()
+        .from(financialCategories)
+        .where(inArray(financialCategories.id, catIds)),
+      orderIds.length > 0
+        ? db.select().from(orders).where(inArray(orders.id, orderIds))
+        : Promise.resolve([]),
+      paymentIds.length > 0
+        ? db
+            .select({
+              payment: payments,
+              paymentMethod: paymentMethods,
+            })
+            .from(payments)
+            .innerJoin(
+              paymentMethods,
+              eq(payments.paymentMethodId, paymentMethods.id)
+            )
+            .where(inArray(payments.id, paymentIds))
+        : Promise.resolve([]),
+    ]);
 
   const branchMap = indexByKey(branchRows, (b) => b.id);
   const catMap = indexByKey(catRows, (c) => c.id);
   const orderMap = indexByKey(orderRows, (o) => o.id);
-  const pmMap = indexByKey(pmRows, (pm) => pm.id);
   const paymentMap = indexByKey(
-    paymentRows.map((p) => ({
-      ...p,
-      paymentMethod: pmMap.get(p.paymentMethodId)!,
+    paymentWithMethodRows.map(({ payment, paymentMethod }) => ({
+      ...payment,
+      paymentMethod,
     })),
     (p) => p.id
   );
@@ -425,28 +498,20 @@ export async function hydrateConversations(convRows: WaConversationRow[]) {
       ? db.select().from(customers).where(inArray(customers.id, customerIds))
       : Promise.resolve([]),
     db
-      .select()
+      .select({
+        id: waConversationLabels.id,
+        conversationId: waConversationLabels.conversationId,
+        labelId: waConversationLabels.labelId,
+        createdAt: waConversationLabels.createdAt,
+        label: waLabels,
+      })
       .from(waConversationLabels)
+      .innerJoin(waLabels, eq(waConversationLabels.labelId, waLabels.id))
       .where(inArray(waConversationLabels.conversationId, convIds)),
   ]);
 
-  const labelIds = Array.from(new Set(convLabelRows.map((cl) => cl.labelId)));
-  const labelRows =
-    labelIds.length > 0
-      ? await db.select().from(waLabels).where(inArray(waLabels.id, labelIds))
-      : [];
-
   const custMap = indexByKey(custRows, (c) => c.id);
-  const labelMap = indexByKey(labelRows, (l) => l.id);
-  const labelsByConv = groupByKey(
-    convLabelRows
-      .filter((cl) => labelMap.has(cl.labelId))
-      .map((cl) => ({
-        ...cl,
-        label: labelMap.get(cl.labelId)!,
-      })),
-    (cl) => cl.conversationId
-  );
+  const labelsByConv = groupByKey(convLabelRows, (cl) => cl.conversationId);
 
   return convRows.map((conv) => ({
     ...conv,

@@ -3,11 +3,9 @@ import { and, asc, eq, gt, inArray, lt } from "drizzle-orm";
 import { db } from "@/db";
 import {
   branches,
-  customers,
   orders,
   orderStatuses,
   paymentMethods,
-  promos,
   unitMaintenances,
   units,
 } from "@/db/schema";
@@ -56,49 +54,67 @@ export async function getMonitoringWorkspaceData(params: {
   const effectiveBranchIds = params.branchId
     ? [params.branchId]
     : params.allowedBranchIds ?? null;
+  const emptyBranchScope =
+    effectiveBranchIds !== null && effectiveBranchIds.length === 0;
 
-  const [
-    branchRows,
-    unitRows,
-    statusRows,
-    methodRows,
-    customerRows,
-    promoRows,
-    maintenanceRows,
-  ] = await Promise.all([
-    db.select().from(branches).orderBy(asc(branches.id)),
-    effectiveBranchIds && effectiveBranchIds.length === 0
-      ? Promise.resolve([])
-      : db
-          .select()
-          .from(units)
-          .where(
-            effectiveBranchIds
-              ? inArray(units.branchId, effectiveBranchIds)
-              : undefined
-          )
-          .orderBy(asc(units.unitCode))
-          .then(hydrateUnits),
-    db.select().from(orderStatuses).orderBy(asc(orderStatuses.sortOrder)),
-    db
-      .select()
-      .from(paymentMethods)
-      .where(eq(paymentMethods.isActive, true))
-      .orderBy(asc(paymentMethods.sortOrder)),
-    db.select().from(customers).orderBy(asc(customers.fullNameKtp)),
-    db.select().from(promos).where(eq(promos.isActive, true)),
-    db
-      .select()
-      .from(unitMaintenances)
-      .where(
-        and(
-          eq(unitMaintenances.isResolved, false),
-          lt(unitMaintenances.startAt, windowEnd),
-          gt(unitMaintenances.endAt, windowStart)
-        )
-      )
-      .then(hydrateMaintenances),
-  ]);
+  const [branchRows, unitRows, methodRows, maintenanceRows, runningOrderRows] =
+    await Promise.all([
+      db.select().from(branches).orderBy(asc(branches.id)),
+      emptyBranchScope
+        ? Promise.resolve([])
+        : db
+            .select()
+            .from(units)
+            .where(
+              effectiveBranchIds
+                ? inArray(units.branchId, effectiveBranchIds)
+                : undefined
+            )
+            .orderBy(asc(units.unitCode))
+            .then((rows) => hydrateUnits(rows, { includeTiers: false })),
+      db
+        .select()
+        .from(paymentMethods)
+        .where(eq(paymentMethods.isActive, true))
+        .orderBy(asc(paymentMethods.sortOrder)),
+      emptyBranchScope
+        ? Promise.resolve([])
+        : db
+            .select()
+            .from(unitMaintenances)
+            .where(
+              and(
+                eq(unitMaintenances.isResolved, false),
+                lt(unitMaintenances.startAt, windowEnd),
+                gt(unitMaintenances.endAt, windowStart)
+              )
+            )
+            .then(hydrateMaintenances),
+      emptyBranchScope
+        ? Promise.resolve([])
+        : db
+            .select({ order: orders })
+            .from(orders)
+            .innerJoin(orderStatuses, eq(orders.statusId, orderStatuses.id))
+            .where(
+              effectiveBranchIds
+                ? and(
+                    inArray(orders.branchId, effectiveBranchIds),
+                    eq(orderStatuses.isFinal, false)
+                  )
+                : eq(orderStatuses.isFinal, false)
+            )
+            .orderBy(asc(orders.startAt))
+            .then((rows) =>
+              hydrateOrders(
+                rows.map((r) => r.order),
+                {
+                  includeBranchLocations: false,
+                  includeUnitTiers: false,
+                }
+              )
+            ),
+    ]);
 
   const scopedBranches = allowedSet
     ? branchRows.filter((b) => allowedSet.has(b.id))
@@ -109,28 +125,6 @@ export async function getMonitoringWorkspaceData(params: {
         effectiveBranchIds.includes(m.unit.branchId)
       )
     : maintenanceRows;
-
-  const activeStatusIds = statusRows
-    .filter((status) => !status.isFinal)
-    .map((status) => status.id);
-
-  const runningOrderRows =
-    activeStatusIds.length === 0 ||
-    (effectiveBranchIds && effectiveBranchIds.length === 0)
-      ? []
-      : await db
-          .select()
-          .from(orders)
-          .where(
-            effectiveBranchIds
-              ? and(
-                  inArray(orders.branchId, effectiveBranchIds),
-                  inArray(orders.statusId, activeStatusIds)
-                )
-              : inArray(orders.statusId, activeStatusIds)
-          )
-          .orderBy(asc(orders.startAt))
-          .then(hydrateOrders);
 
   const calendarOrders = runningOrderRows.filter((order) => {
     const startMs = new Date(order.startAt).getTime();
@@ -146,10 +140,7 @@ export async function getMonitoringWorkspaceData(params: {
     daysCount,
     branches: scopedBranches,
     units: unitRows,
-    statuses: statusRows,
     paymentMethods: methodRows,
-    customers: customerRows,
-    promos: promoRows,
     runningOrders: runningOrderRows,
     orders: calendarOrders,
     maintenances: scopedMaintenances,

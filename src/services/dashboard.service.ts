@@ -388,7 +388,15 @@ export async function getDashboardOverviewData(input?: {
               ? inArray(orders.branchId, effectiveBranchIds)
               : undefined
           )
-          .then(hydrateOrders),
+          .then((rows) =>
+            hydrateOrders(rows, {
+              includeAgreements: false,
+              includeBranchLocations: false,
+              includeHistories: false,
+              includePromos: false,
+              includeUnitTiers: false,
+            })
+          ),
     db.select({ id: customers.id }).from(customers),
     db
       .select({

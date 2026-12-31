@@ -54,7 +54,20 @@ export async function getCustomersOverviewData() {
     purposeRows,
   ] = await Promise.all([
     db.select().from(customers).orderBy(desc(customers.id)),
-    db.select().from(orders).orderBy(desc(orders.id)).then(hydrateOrders),
+    db
+      .select()
+      .from(orders)
+      .orderBy(desc(orders.id))
+      .then((rows) =>
+        hydrateOrders(rows, {
+          includeAgreements: false,
+          includeBranchLocations: false,
+          includeHistories: false,
+          includePromos: false,
+          includePayments: false,
+          includeUnitTiers: false,
+        })
+      ),
     db
       .select()
       .from(waConversations)

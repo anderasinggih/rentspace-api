@@ -529,7 +529,12 @@ export async function listOrdersWithRelations(
             .from(orders)
             .where(scopedIds ? inArray(orders.branchId, scopedIds) : undefined)
             .orderBy(desc(orders.id))
-            .then(hydrateOrders),
+            .then((rows) =>
+              hydrateOrders(rows, {
+                includeBranchLocations: false,
+                includeUnitTiers: false,
+              })
+            ),
       db.select().from(orderStatuses).orderBy(asc(orderStatuses.sortOrder)),
       db
         .select()

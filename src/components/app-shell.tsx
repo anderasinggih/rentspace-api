@@ -176,6 +176,14 @@ export function AppShell({
         router.prefetch(tab.href);
       }
     }
+    const timer = window.setTimeout(() => {
+      for (const item of SECONDARY_ITEMS) {
+        if (item.permission === null || !permissions || permissions.includes(item.permission)) {
+          router.prefetch(item.href);
+        }
+      }
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, [router, permissions]);
 
   useEffect(() => {

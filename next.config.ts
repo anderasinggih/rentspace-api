@@ -47,7 +47,6 @@ function resolveSymlinkedNodeModulesRoot():
 const additionalRoots = resolveSymlinkedNodeModulesRoot();
 
 const nextConfig: NextConfig = {
-  output: "standalone",
   allowedDevOrigins: collectLocalLanOrigins(),
   experimental: {
     staleTimes: {

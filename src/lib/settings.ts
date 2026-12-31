@@ -3,6 +3,21 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings } from "@/db/schema";
 import { decryptSecret, encryptSecret } from "./crypto";
+import { invalidateThemeCache } from "./theme";
+
+const SETTING_CACHE_TTL_MS = 30_000;
+const settingValueCache = new Map<
+  string,
+  { value: string; expiresAt: number }
+>();
+
+export function invalidateSettingCache(settingKey?: string): void {
+  if (settingKey) {
+    settingValueCache.delete(settingKey);
+  } else {
+    settingValueCache.clear();
+  }
+}
 
 export type SettingGroup =
   | "general"
@@ -432,6 +447,12 @@ export async function listSettingsWithCatalog(): Promise<SettingItemView[]> {
 }
 
 export async function getRequiredSetting(settingKey: string): Promise<string> {
+  const now = Date.now();
+  const cached = settingValueCache.get(settingKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.value;
+  }
+
   const [row] = await db
     .select()
     .from(appSettings)
@@ -442,7 +463,12 @@ export async function getRequiredSetting(settingKey: string): Promise<string> {
     throw new Error(`Pengaturan "${settingKey}" belum dikonfigurasi di database.`);
   }
 
-  return row.isEncrypted ? decryptSecret(row.value) : row.value;
+  const resolved = row.isEncrypted ? decryptSecret(row.value) : row.value;
+  settingValueCache.set(settingKey, {
+    value: resolved,
+    expiresAt: now + SETTING_CACHE_TTL_MS,
+  });
+  return resolved;
 }
 
 export async function upsertSetting(input: {
@@ -479,16 +505,20 @@ export async function upsertSetting(input: {
         updatedAt: now,
       })
       .where(eq(appSettings.id, existing.id));
-    return;
+  } else {
+    await db.insert(appSettings).values({
+      settingKey: input.settingKey,
+      settingGroup: input.settingGroup,
+      label: input.label,
+      value: storedValue,
+      valueType: input.valueType,
+      isEncrypted: input.isEncrypted,
+      updatedAt: now,
+    });
   }
 
-  await db.insert(appSettings).values({
-    settingKey: input.settingKey,
-    settingGroup: input.settingGroup,
-    label: input.label,
-    value: storedValue,
-    valueType: input.valueType,
-    isEncrypted: input.isEncrypted,
-    updatedAt: now,
-  });
+  settingValueCache.delete(input.settingKey);
+  if (input.settingKey === "default_theme") {
+    invalidateThemeCache();
+  }
 }
