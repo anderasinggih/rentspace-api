@@ -92,7 +92,7 @@ export function PublicInvoiceView({
             onPress={() => {
               void fetchLatest(true);
             }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-[#1c1c1e]"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>{refreshing ? "Memuat..." : "Segarkan"}</span>
@@ -100,7 +100,7 @@ export function PublicInvoiceView({
           <Button
             type="button"
             onPress={() => window.print()}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Cetak</span>

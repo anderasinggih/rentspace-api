@@ -553,7 +553,7 @@ export function CustomersWorkspace({
                         waJid: customer.conversationWaJid ?? "",
                       })}
                       aria-label={`Buka chat ${customer.fullNameKtp}`}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-200/85 text-[#007aff] transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-[#0a84ff] dark:hover:bg-zinc-700"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#007aff] text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                     </Link>
@@ -564,7 +564,7 @@ export function CustomersWorkspace({
                         type="button"
                         onPress={() => openEdit(customer)}
                         aria-label={`Edit ${customer.fullNameKtp}`}
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-zinc-200/85 text-zinc-700 transition-colors hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-zinc-200 text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
@@ -572,7 +572,7 @@ export function CustomersWorkspace({
                         type="button"
                         onPress={() => setConfirmDeleteId(customer.id)}
                         aria-label={`Hapus ${customer.fullNameKtp}`}
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-red-600/12 text-red-600 transition-colors hover:bg-red-600 hover:text-white dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-red-600 text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

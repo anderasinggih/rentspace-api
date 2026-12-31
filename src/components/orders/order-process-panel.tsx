@@ -300,7 +300,7 @@ export function OrderProcessPanel({
                   setPaymentType("settlement");
                   setPaymentAmount(String(remaining));
                 }}
-                className="cursor-pointer rounded-xl bg-emerald-600/15 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-600/25 dark:text-emerald-400"
+                className="cursor-pointer rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-emerald-500"
               >
                 Lunas Penuh ({formatRupiah(remaining)})
               </button>
@@ -533,7 +533,7 @@ export function OrderProcessPanel({
                 <button
                   type="button"
                   onClick={() => setShowCancelForm(true)}
-                  className="w-full cursor-pointer rounded-xl bg-red-600/12 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-600 hover:text-white dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
+                  className="w-full cursor-pointer rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
                 >
                   Batalkan Pesanan Ini
                 </button>

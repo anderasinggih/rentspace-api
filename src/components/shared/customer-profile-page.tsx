@@ -348,7 +348,7 @@ export function CustomerProfilePage({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href={backHref}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:hover:bg-zinc-800"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>{backLabel}</span>
@@ -360,7 +360,7 @@ export function CustomerProfilePage({
               type="button"
               isDisabled={syncingAvatar}
               onPress={() => void handleSyncAvatar()}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:hover:bg-zinc-800"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               <RefreshCw
                 className={
@@ -382,7 +382,7 @@ export function CustomerProfilePage({
                   nextPin ? "Chat disematkan." : "Pin dilepas."
                 );
               }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:hover:bg-zinc-800"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               {profile.conversation.isPinned ? (
                 <PinOff className="h-3.5 w-3.5 text-[#007aff] dark:text-[#0a84ff]" />
@@ -409,12 +409,12 @@ export function CustomerProfilePage({
                     : "Chat diambil alih Admin."
                 );
               }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:hover:bg-zinc-800"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
             >
               {profile.conversation.mode === "ai_auto" ? (
                 <UserCheck className="h-3.5 w-3.5" />
               ) : (
-                <Bot className="h-3.5 w-3.5 text-[#007aff] dark:text-[#0a84ff]" />
+                <Bot className="h-3.5 w-3.5" />
               )}
               <span>
                 {profile.conversation.mode === "ai_auto"
@@ -432,7 +432,7 @@ export function CustomerProfilePage({
                   "Ditandai belum dibaca."
                 )
               }
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:hover:bg-zinc-800"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               <MailWarning className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Belum Dibaca</span>
@@ -440,7 +440,7 @@ export function CustomerProfilePage({
 
             <Link
               href={getChatThreadHref(profile.conversation)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               <span>Buka Chat</span>
@@ -675,14 +675,14 @@ export function CustomerProfilePage({
                   <Button
                     type="button"
                     onPress={() => setEditingCrm(false)}
-                    className="cursor-pointer rounded-xl border border-zinc-300 px-3.5 py-1.5 text-xs dark:border-zinc-700"
+                    className="cursor-pointer rounded-xl bg-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                   >
                     Batal
                   </Button>
                   <Button
                     type="submit"
                     isDisabled={savingCrm}
-                    className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-1.5 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                    className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
                   >
                     {savingCrm ? "Menyimpan..." : "Simpan CRM"}
                   </Button>
@@ -820,14 +820,14 @@ export function CustomerProfilePage({
                       <Button
                         type="button"
                         onPress={() => setEditingChatNotes(false)}
-                        className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1 text-xs dark:border-zinc-700"
+                        className="cursor-pointer rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                       >
                         Batal
                       </Button>
                       <Button
                         type="submit"
                         isDisabled={savingNotes}
-                        className="cursor-pointer rounded-xl bg-[#007aff] px-3.5 py-1 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                        className="cursor-pointer rounded-xl bg-[#007aff] px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
                       >
                         {savingNotes ? "..." : "Simpan"}
                       </Button>
@@ -870,8 +870,8 @@ export function CustomerProfilePage({
                 onClick={() => setActiveTab(tab.id)}
                 className={
                   activeTab === tab.id
-                    ? "shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-zinc-200 px-3.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                    ? "shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                 }
               >
                 {tab.label}

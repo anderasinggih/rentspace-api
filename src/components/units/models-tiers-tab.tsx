@@ -215,7 +215,7 @@ export function ModelsTiersTab({
           <Button
             type="button"
             onPress={() => setCatSheetOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2 text-xs font-medium dark:border-zinc-700"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Kategori</span>
@@ -224,7 +224,7 @@ export function ModelsTiersTab({
             type="button"
             isDisabled={models.length === 0}
             onPress={() => openCreateTier()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2 text-xs font-medium data-[disabled]:opacity-50 dark:border-zinc-700"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-zinc-100 dark:text-zinc-950"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Paket Harga</span>
@@ -233,7 +233,7 @@ export function ModelsTiersTab({
             type="button"
             isDisabled={categories.length === 0}
             onPress={openCreateModel}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Tambah Model</span>
@@ -258,21 +258,21 @@ export function ModelsTiersTab({
                 <Button
                   type="button"
                   onPress={() => openCreateTier(model.id)}
-                  className="cursor-pointer rounded-xl border border-zinc-300 px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700"
+                  className="cursor-pointer rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
                 >
                   + Harga
                 </Button>
                 <Button
                   type="button"
                   onPress={() => openEditModel(model)}
-                  className="cursor-pointer rounded-xl border border-zinc-300 px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700"
+                  className="cursor-pointer rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
                   Edit
                 </Button>
                 <Button
                   type="button"
                   onPress={() => handleDeleteModel(model.id)}
-                  className="cursor-pointer rounded-xl border border-zinc-300 px-2.5 py-1.5 text-xs text-red-600 dark:border-zinc-700 dark:text-red-400"
+                  className="cursor-pointer rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
                 >
                   Hapus
                 </Button>
@@ -296,18 +296,18 @@ export function ModelsTiersTab({
                         : " · Semua Cabang"}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <Button
                       type="button"
                       onPress={() => openEditTier(tier)}
-                      className="cursor-pointer text-[#007aff] dark:text-[#0a84ff]"
+                      className="cursor-pointer rounded-lg bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                     >
                       Edit
                     </Button>
                     <Button
                       type="button"
                       onPress={() => handleDeleteTier(tier.id)}
-                      className="cursor-pointer text-red-600 dark:text-red-400"
+                      className="cursor-pointer rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
                     >
                       Hapus
                     </Button>
@@ -342,13 +342,13 @@ export function ModelsTiersTab({
             <Button
               type="button"
               onPress={() => setCatSheetOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
             >
               Simpan Kategori
             </Button>
@@ -412,13 +412,13 @@ export function ModelsTiersTab({
             <Button
               type="button"
               onPress={() => setModelSheetOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
             >
               {editingModelId ? "Perbarui Model" : "Simpan Model"}
             </Button>
@@ -488,13 +488,13 @@ export function ModelsTiersTab({
             <Button
               type="button"
               onPress={() => setTierSheetOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
             >
               Simpan Paket Harga
             </Button>

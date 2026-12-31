@@ -92,7 +92,7 @@ export function ChatSidebar({
             type="button"
             onPress={onOpenLabels}
             aria-label="Kelola grup dan label"
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-zinc-200 px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-zinc-200 px-2.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             <Tag className="h-3.5 w-3.5" />
             <span>Grup</span>
@@ -139,8 +139,8 @@ export function ChatSidebar({
               onClick={() => onFilterChange(pill.id)}
               className={
                 activeFilter === pill.id
-                  ? "shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                  : "shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                  ? "shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                  : "shrink-0 cursor-pointer whitespace-nowrap rounded-full bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
               }
             >
               {pill.label}
@@ -157,8 +157,8 @@ export function ChatSidebar({
                 onClick={() => onFilterChange(filterId)}
                 className={
                   active
-                    ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                    ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                 }
               >
                 <span

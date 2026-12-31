@@ -168,7 +168,7 @@ export function AiKeysPanel({ initialSlots }: AiKeysPanelProps) {
                   <Button
                     type="button"
                     onPress={() => handleResetCooldown(slot.slotOrder)}
-                    className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                    className="cursor-pointer rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                   >
                     Reset Cooldown
                   </Button>
@@ -176,7 +176,7 @@ export function AiKeysPanel({ initialSlots }: AiKeysPanelProps) {
                 <Button
                   type="button"
                   onPress={() => openSlotModal(slot)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
                   <span>{slot.isConfigured ? "Ubah Key" : "Atur Key"}</span>
@@ -185,7 +185,7 @@ export function AiKeysPanel({ initialSlots }: AiKeysPanelProps) {
                   <Button
                     type="button"
                     onPress={() => handleClear(slot.slotOrder)}
-                    className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs text-red-600 dark:border-zinc-700 dark:text-red-400"
+                    className="cursor-pointer rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
                   >
                     Hapus
                   </Button>
@@ -258,14 +258,14 @@ export function AiKeysPanel({ initialSlots }: AiKeysPanelProps) {
             <Button
               type="button"
               onPress={() => setActiveSlot(null)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
               isDisabled={saving}
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
             >
               {saving ? "Menyimpan..." : "Simpan API Key"}
             </Button>

@@ -171,8 +171,8 @@ export function CrmLevelsTab({
                 onClick={() => setRangeFilter(rng.id)}
                 className={
                   rangeFilter === rng.id
-                    ? "cursor-pointer rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                    : "cursor-pointer rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-600 dark:border-zinc-800 dark:text-zinc-400"
+                    ? "cursor-pointer rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "cursor-pointer rounded-lg bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                 }
               >
                 {rng.label}
@@ -196,7 +196,7 @@ export function CrmLevelsTab({
                   type="button"
                   isDisabled={saving}
                   onPress={() => void handleGenerate()}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-zinc-100 px-2 py-1 text-[11px] font-medium hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>Reset Kurva</span>
@@ -245,7 +245,7 @@ export function CrmLevelsTab({
                     type="button"
                     onPress={() => openEdit(lvl)}
                     aria-label={`Edit ${lvl.name}`}
-                    className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    className="cursor-pointer rounded-lg bg-zinc-200 p-1.5 text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
@@ -254,7 +254,7 @@ export function CrmLevelsTab({
                     isDisabled={saving}
                     onPress={() => void handleDelete(lvl.id)}
                     aria-label={`Hapus ${lvl.name}`}
-                    className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 text-red-600 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/30"
+                    className="cursor-pointer rounded-lg bg-red-600 p-1.5 text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -346,14 +346,14 @@ export function CrmLevelsTab({
             <Button
               type="button"
               onPress={() => setSheetOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
               isDisabled={saving}
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
             >
               {saving ? "Menyimpan..." : "Simpan Level"}
             </Button>

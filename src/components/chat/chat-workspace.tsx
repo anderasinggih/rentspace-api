@@ -995,7 +995,7 @@ export function ChatWorkspace({
                             type="button"
                             isDisabled={syncingOlder}
                             onPress={() => void handleLoadOlderFromWa()}
-                            className="cursor-pointer rounded-full border border-zinc-200 bg-white px-3 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50 data-[disabled]:opacity-50 dark:border-zinc-800 dark:bg-[#1c1c1e] dark:text-zinc-300 dark:hover:bg-zinc-900"
+                            className="cursor-pointer rounded-full bg-zinc-200 px-3 py-1 text-[11px] font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 data-[disabled]:opacity-50 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                           >
                             {syncingOlder
                               ? "Meminta riwayat dari WA..."

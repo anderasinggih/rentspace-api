@@ -76,7 +76,7 @@ export function FormSheet({
                   type="button"
                   onPress={close}
                   aria-label="Tutup"
-                  className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-zinc-200 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 focus:outline-none"
+                  className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-zinc-200 text-zinc-700 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 focus:outline-none"
                 >
                   <X className="h-3.5 w-3.5" />
                 </Button>

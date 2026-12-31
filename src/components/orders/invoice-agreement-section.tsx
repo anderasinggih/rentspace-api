@@ -199,7 +199,7 @@ export function InvoiceAgreementSection({
                 onPress={() => {
                   void handleResendWa();
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium hover:bg-zinc-50 data-[disabled]:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-zinc-100 dark:text-zinc-950"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>

@@ -74,7 +74,7 @@ export function FailoverLogsTab({
           </div>
           <Link
             href="/settings/ai"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
           >
             <KeyRound className="h-3.5 w-3.5" />
             <span>Kelola 10 API Key</span>
@@ -131,7 +131,7 @@ export function FailoverLogsTab({
                         onPress={() => {
                           void handleResetCooldown(slot.slotOrder);
                         }}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-[11px] font-medium text-zinc-800 dark:border-zinc-700 dark:text-zinc-200"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
                       >
                         <RefreshCw className="h-3 w-3" />
                         <span>Reset</span>

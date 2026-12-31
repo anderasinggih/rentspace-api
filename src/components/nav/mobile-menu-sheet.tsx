@@ -94,7 +94,7 @@ export function MobileMenuSheet({
                 hapticTap();
                 onToggleTheme();
               }}
-              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-zinc-100 px-3 text-xs font-medium text-zinc-900 transition-transform active:scale-95 dark:bg-zinc-800 dark:text-zinc-100"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-zinc-200 px-3 text-xs font-semibold text-zinc-900 transition-transform active:scale-95 dark:bg-zinc-800 dark:text-zinc-100"
             >
               {theme === "dark" ? (
                 <>
@@ -159,7 +159,7 @@ export function MobileMenuSheet({
             onClose();
             onLogout();
           }}
-          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-red-200 bg-white px-4 py-3 text-xs font-semibold text-red-600 transition-transform active:scale-[0.99] dark:border-red-900/50 dark:bg-[#1c1c1e] dark:text-red-400"
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-red-600 px-4 py-3 text-xs font-semibold text-white transition-all hover:bg-red-700 active:scale-[0.99] dark:bg-red-500 dark:hover:bg-red-600"
         >
           <LogOut className="h-4 w-4" />
           <span>Keluar dari Akun</span>

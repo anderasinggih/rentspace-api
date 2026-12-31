@@ -110,7 +110,7 @@ export function ChatThreadHeader({
                 type="button"
                 isDisabled={togglingMode}
                 onPress={() => onToggleMode("human_takeover")}
-                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-2.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-zinc-900 px-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
               >
                 <UserCheck className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Ambil Alih</span>
@@ -130,7 +130,7 @@ export function ChatThreadHeader({
           <MenuTrigger>
             <Button
               aria-label="Menu opsi percakapan"
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-zinc-200 text-zinc-700 hover:bg-zinc-100 focus:outline-none dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-zinc-200 text-zinc-900 transition-colors hover:bg-zinc-300 focus:outline-none dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               <MoreVertical className="h-4 w-4" />
             </Button>

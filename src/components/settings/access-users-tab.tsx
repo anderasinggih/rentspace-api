@@ -235,7 +235,7 @@ export function AccessUsersTab({
                   type="button"
                   onPress={() => openEdit(item)}
                   aria-label={`Edit akun ${item.username}`}
-                  className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  className="cursor-pointer rounded-lg bg-zinc-200 p-1.5 text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </Button>
@@ -245,7 +245,7 @@ export function AccessUsersTab({
                     isDisabled={saving}
                     onPress={() => void handleDelete(item)}
                     aria-label={`Hapus akun ${item.username}`}
-                    className="cursor-pointer rounded-lg border border-zinc-300 p-1.5 text-red-600 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/30"
+                    className="cursor-pointer rounded-lg bg-red-600 p-1.5 text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -317,8 +317,8 @@ export function AccessUsersTab({
                 onClick={() => setBranchScope("all")}
                 className={
                   branchScope === "all"
-                    ? "cursor-pointer rounded-lg border border-zinc-900 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                    : "cursor-pointer rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                    ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "cursor-pointer rounded-lg bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                 }
               >
                 Semua Cabang
@@ -328,8 +328,8 @@ export function AccessUsersTab({
                 onClick={() => setBranchScope("assigned")}
                 className={
                   branchScope === "assigned"
-                    ? "cursor-pointer rounded-lg border border-zinc-900 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                    : "cursor-pointer rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                    ? "cursor-pointer rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "cursor-pointer rounded-lg bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                 }
               >
                 Cabang Tertentu
@@ -406,14 +406,14 @@ export function AccessUsersTab({
             <Button
               type="button"
               onPress={() => setSheetOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
               isDisabled={saving}
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
             >
               {saving ? "Menyimpan..." : "Simpan Akun"}
             </Button>

@@ -230,7 +230,7 @@ export function WaConnectionSheet({
             onPress={() => {
               void triggerRemindersNow();
             }}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2 text-xs font-medium dark:border-zinc-700"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             <BellRing className="h-3.5 w-3.5" />
             <span>Cek Pengingat Sekarang</span>
@@ -243,7 +243,7 @@ export function WaConnectionSheet({
               onPress={() => {
                 void refreshStatus();
               }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2 text-xs font-medium dark:border-zinc-700"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Refresh</span>
@@ -257,7 +257,7 @@ export function WaConnectionSheet({
                   onPress={() => {
                     void runBotAction("reconnect");
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
                 >
                   <QrCode className="h-3.5 w-3.5" />
                   <span>Reconnect</span>
@@ -268,7 +268,7 @@ export function WaConnectionSheet({
                   onPress={() => {
                     void runBotAction("logout");
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-300 px-3 py-2 text-xs font-medium text-red-600 dark:border-red-900 dark:text-red-400"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
                 >
                   <Power className="h-3.5 w-3.5" />
                   <span>Sync Semua Chat (Scan QR)</span>

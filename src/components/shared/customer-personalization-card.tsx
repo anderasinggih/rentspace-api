@@ -233,7 +233,7 @@ export function CustomerPersonalizationCard({
               onPress={() => {
                 void handleAnalyzeAi();
               }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 data-[disabled]:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-zinc-100 dark:text-zinc-950"
             >
               <RefreshCw
                 className={analyzing ? "h-3 w-3 animate-spin" : "h-3 w-3"}
@@ -243,7 +243,7 @@ export function CustomerPersonalizationCard({
             <button
               type="button"
               onClick={handleToggleEdit}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1 text-[11px] font-medium text-[#007aff] hover:bg-zinc-100 dark:border-zinc-700 dark:text-[#0a84ff] dark:hover:bg-zinc-800"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-zinc-200 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               <Pencil className="h-3 w-3" />
               <span>{editing ? "Batal" : "Edit"}</span>
@@ -350,14 +350,14 @@ export function CustomerPersonalizationCard({
             <Button
               type="button"
               onPress={() => setEditing(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-3.5 py-1.5 text-xs dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-3.5 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
               isDisabled={saving}
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-1.5 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
             >
               {saving ? "Menyimpan..." : "Simpan"}
             </Button>
@@ -434,8 +434,8 @@ export function CustomerPersonalizationCard({
                   onClick={() => setDraftGoal(preset)}
                   className={
                     draftGoal === preset
-                      ? "cursor-pointer rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
-                      : "cursor-pointer rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                      ? "cursor-pointer rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950"
+                      : "cursor-pointer rounded-lg bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
                   }
                 >
                   {preset}
@@ -477,7 +477,7 @@ export function CustomerPersonalizationCard({
                   onPress={() => {
                     void handleCopyDraft();
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-[#1c1c1e] dark:hover:bg-zinc-800"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
                   {copied ? (
                     <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />

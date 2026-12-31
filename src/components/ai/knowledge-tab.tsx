@@ -171,7 +171,7 @@ export function KnowledgeTab({
         <div className="flex flex-wrap items-center gap-2">
           <a
             href="/api/ai/knowledge/all/export"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export Semua .md</span>
@@ -180,7 +180,7 @@ export function KnowledgeTab({
           <Button
             type="button"
             onPress={() => setImportOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
           >
             <Upload className="h-3.5 w-3.5" />
             <span>Import .md</span>
@@ -189,7 +189,7 @@ export function KnowledgeTab({
           <Button
             type="button"
             onPress={openCreate}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white dark:bg-[#0a84ff]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
           >
             <Plus className="h-4 w-4" />
             <span>Dokumen .md Baru</span>
@@ -232,7 +232,7 @@ export function KnowledgeTab({
             <div className="flex shrink-0 items-center gap-2">
               <a
                 href={`/api/ai/knowledge/${doc.id}/export`}
-                className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                className="inline-flex items-center gap-1 rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>.md</span>
@@ -241,7 +241,7 @@ export function KnowledgeTab({
               <Button
                 type="button"
                 onPress={() => openEdit(doc)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
               >
                 <Pencil className="h-3.5 w-3.5" />
                 <span>Edit</span>
@@ -254,7 +254,7 @@ export function KnowledgeTab({
                   void handleDelete(doc);
                 }}
                 aria-label={`Hapus ${doc.title}`}
-                className="cursor-pointer rounded-xl border border-zinc-300 p-2 text-zinc-500 hover:text-red-600 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-red-400"
+                className="cursor-pointer rounded-xl bg-red-600 p-2 text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -321,14 +321,14 @@ export function KnowledgeTab({
             <Button
               type="button"
               onPress={() => setEditorOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
               isDisabled={saving}
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
             >
               {saving ? "Menyimpan..." : "Simpan Dokumen"}
             </Button>
@@ -400,14 +400,14 @@ export function KnowledgeTab({
             <Button
               type="button"
               onPress={() => setImportOpen(false)}
-              className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+              className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
             <Button
               type="submit"
               isDisabled={importing || !importFilename || !importContent.trim()}
-              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+              className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
             >
               {importing ? "Mengimpor..." : "Import Sekarang"}
             </Button>

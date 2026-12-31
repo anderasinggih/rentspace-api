@@ -130,7 +130,7 @@ export function FirstPartySignatureCard({
                   void handleDelete();
                 }}
                 aria-label="Hapus tanda tangan"
-                className="cursor-pointer rounded-xl bg-red-600/12 p-2 text-red-600 transition-colors hover:bg-red-600 hover:text-white dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white"
+                className="cursor-pointer rounded-xl bg-red-600 p-2 text-white transition-colors hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -183,7 +183,7 @@ export function FirstPartySignatureCard({
                 type="button"
                 isDisabled={saving}
                 onPress={() => fileInputRef.current?.click()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>Upload PNG</span>
@@ -198,7 +198,7 @@ export function FirstPartySignatureCard({
                     setEditing(false);
                     setSignatureDataUrl(null);
                   }}
-                  className="cursor-pointer rounded-xl border border-zinc-300 px-3 py-1.5 text-xs dark:border-zinc-700"
+                  className="cursor-pointer rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
                   Batal
                 </Button>
@@ -211,7 +211,7 @@ export function FirstPartySignatureCard({
                     void saveDataUrl(signatureDataUrl);
                   }
                 }}
-                className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-1.5 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+                className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
               >
                 {saving ? "Menyimpan..." : "Simpan Tanda Tangan"}
               </Button>

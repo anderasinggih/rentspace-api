@@ -53,7 +53,7 @@ export function InvoiceView({ data, canProcess = false }: InvoiceViewProps) {
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Link
           href="/orders"
-          className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-200 dark:hover:bg-zinc-800"
+          className="inline-flex items-center gap-1 rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Kembali</span>
@@ -65,10 +65,10 @@ export function InvoiceView({ data, canProcess = false }: InvoiceViewProps) {
             onPress={() => {
               void handleCopyPublicLink();
             }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-100"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             {copiedLink ? (
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             ) : (
               <Link2 className="h-3.5 w-3.5" />
             )}
@@ -77,7 +77,7 @@ export function InvoiceView({ data, canProcess = false }: InvoiceViewProps) {
           <Link
             href={data.publicPath}
             target="_blank"
-            className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-100 dark:hover:bg-zinc-800"
+            className="inline-flex items-center gap-1 rounded-xl bg-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             <span>Lihat</span>
@@ -87,10 +87,10 @@ export function InvoiceView({ data, canProcess = false }: InvoiceViewProps) {
             onPress={() => {
               void handleCopyWa();
             }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:bg-[#1c1c1e] dark:text-zinc-100"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
           >
             {copiedWa ? (
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <Check className="h-3.5 w-3.5 text-emerald-400 dark:text-emerald-600" />
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
@@ -99,7 +99,7 @@ export function InvoiceView({ data, canProcess = false }: InvoiceViewProps) {
           <Button
             type="button"
             onPress={() => window.print()}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-medium text-white dark:bg-[#0a84ff]"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#007aff] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 dark:bg-[#0a84ff]"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Cetak</span>

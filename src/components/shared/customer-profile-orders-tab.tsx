@@ -29,7 +29,7 @@ export function CustomerProfileOrdersTab({
               </div>
               <Link
                 href={getOrderInvoiceHref(ord.bookingCode)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
               >
                 <FileText className="h-3 w-3" />
                 <span>Invoice</span>
@@ -142,7 +142,7 @@ export function CustomerProfileOrdersTab({
                 <td className="px-4 py-3 text-right align-top">
                   <Link
                     href={getOrderInvoiceHref(ord.bookingCode)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                    className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-950"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     <span>Invoice</span>

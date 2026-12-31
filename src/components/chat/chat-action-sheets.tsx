@@ -62,14 +62,14 @@ export function ChatInvoiceSheet({
           <Button
             type="button"
             onPress={() => onOpenChange(false)}
-            className="cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium dark:border-zinc-700"
+            className="cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             Batal
           </Button>
           <Button
             type="submit"
             isDisabled={sendingInvoice || !selectedOrderId}
-            className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-medium text-white data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
+            className="cursor-pointer rounded-xl bg-[#007aff] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 data-[disabled]:opacity-50 dark:bg-[#0a84ff]"
           >
             {sendingInvoice ? "Mengirim..." : "Kirim"}
           </Button>
@@ -129,7 +129,7 @@ export function ChatDeleteMessageSheet({
               type="button"
               isDisabled={deleting}
               onPress={() => onDelete("me")}
-              className="w-full cursor-pointer rounded-xl border border-red-300 px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 data-[disabled]:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+              className="w-full cursor-pointer rounded-xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 data-[disabled]:opacity-50 dark:bg-red-500 dark:hover:bg-red-600"
             >
               {deleting ? "Menghapus..." : "Hapus untuk Saya"}
             </Button>
@@ -147,7 +147,7 @@ export function ChatDeleteMessageSheet({
               type="button"
               isDisabled={deleting}
               onPress={onClose}
-              className="w-full cursor-pointer rounded-xl border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+              className="w-full cursor-pointer rounded-xl bg-zinc-200 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
             >
               Batal
             </Button>
