@@ -2,9 +2,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import {
+  BRAND_DEFAULT_DIR,
   BRAND_STORAGE_DIR,
   resolveBrandSourcePath,
 } from "@/lib/brand-assets";
+
+sharp.concurrency(1);
+sharp.cache(false);
 
 export type BrandAssetKey =
   | "WHITE.png"
@@ -24,21 +28,7 @@ export const ALLOWED_BRAND_ASSETS = new Set<string>([
 ]);
 
 const renderedCache = new Map<string, { cacheKey: string; buffer: Buffer }>();
-
-async function renderTrimmedLogo(sourcePath: string): Promise<Buffer> {
-  return sharp(sourcePath)
-    .ensureAlpha()
-    .trim({ threshold: 10 })
-    .extend({
-      top: 12,
-      bottom: 12,
-      left: 12,
-      right: 12,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    })
-    .png()
-    .toBuffer();
-}
+const inflightRender = new Map<string, Promise<Buffer>>();
 
 async function renderSquareAppIcon(
   sourcePath: string,
@@ -64,7 +54,6 @@ async function renderSquareAppIcon(
 
   const wordmark = await sharp(sourcePath)
     .ensureAlpha()
-    .trim({ threshold: 10 })
     .resize({
       width: maxWidth,
       height: maxHeight,
@@ -101,29 +90,50 @@ export async function renderBrandAssetBuffer(
     throw new Error("Aset logo tidak ditemukan.");
   }
 
-  const stat = await fs.stat(sourcePath);
-  const cacheKey = `${sourcePath}:${stat.mtimeMs}`;
+  const isDefaultAsset = sourcePath.startsWith(BRAND_DEFAULT_DIR);
+  const directFilePath = isDefaultAsset
+    ? path.join(BRAND_DEFAULT_DIR, asset)
+    : asset === "WHITE.png" || asset === "BLACK.png"
+      ? sourcePath
+      : null;
+
+  const statTarget = directFilePath ?? sourcePath;
+  const stat = await fs.stat(statTarget);
+  const cacheKey = `${statTarget}:${stat.mtimeMs}`;
   const cached = renderedCache.get(asset);
   if (cached && cached.cacheKey === cacheKey) {
     return cached.buffer;
   }
 
-  const isCustomSquareIcon =
-    sourcePath === path.join(BRAND_STORAGE_DIR, "ICON.png");
-
-  let buffer: Buffer;
-  if (asset === "WHITE.png" || asset === "BLACK.png") {
-    buffer = await renderTrimmedLogo(sourcePath);
-  } else if (asset === "ICON.png") {
-    buffer = await renderSquareAppIcon(sourcePath, 256, isCustomSquareIcon);
-  } else if (asset === "icon-192.png") {
-    buffer = await renderSquareAppIcon(sourcePath, 192, isCustomSquareIcon);
-  } else if (asset === "icon-512.png") {
-    buffer = await renderSquareAppIcon(sourcePath, 512, isCustomSquareIcon);
-  } else {
-    buffer = await renderSquareAppIcon(sourcePath, 180, isCustomSquareIcon);
+  const existingPromise = inflightRender.get(cacheKey);
+  if (existingPromise) {
+    return existingPromise;
   }
 
-  renderedCache.set(asset, { cacheKey, buffer });
-  return buffer;
+  const task = (async () => {
+    let buffer: Buffer;
+    if (directFilePath) {
+      buffer = await fs.readFile(directFilePath);
+    } else {
+      const isCustomSquareIcon =
+        sourcePath === path.join(BRAND_STORAGE_DIR, "ICON.png");
+      const size =
+        asset === "ICON.png"
+          ? 256
+          : asset === "icon-192.png"
+            ? 192
+            : asset === "icon-512.png"
+              ? 512
+              : 180;
+      buffer = await renderSquareAppIcon(sourcePath, size, isCustomSquareIcon);
+    }
+
+    renderedCache.set(asset, { cacheKey, buffer });
+    return buffer;
+  })().finally(() => {
+    inflightRender.delete(cacheKey);
+  });
+
+  inflightRender.set(cacheKey, task);
+  return task;
 }

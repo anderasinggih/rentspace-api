@@ -1,3 +1,5 @@
+process.env.VIPS_CONCURRENCY = "1";
+
 import http from "node:http";
 import next from "next";
 

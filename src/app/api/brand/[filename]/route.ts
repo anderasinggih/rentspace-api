@@ -28,7 +28,8 @@ export async function GET(_request: Request, context: BrandRouteContext) {
         "Cache-Control": "public, max-age=60, must-revalidate",
       },
     });
-  } catch {
+  } catch (error) {
+    console.error(`[brand] gagal memuat ${filename}:`, error);
     return NextResponse.json(
       { error: "File logo tidak ditemukan." },
       { status: 404 }

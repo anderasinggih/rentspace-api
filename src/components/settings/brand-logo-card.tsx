@@ -21,7 +21,6 @@ interface BrandLogoCardProps {
 const BRAND_ROWS: Array<{
   slot: BrandSlot;
   title: string;
-  description: string;
   previewPath: string;
   darkBg: boolean;
   square: boolean;
@@ -30,7 +29,6 @@ const BRAND_ROWS: Array<{
   {
     slot: "WHITE",
     title: "Logo Mode Gelap",
-    description: "Dipakai di header, login, & landing page saat tema gelap.",
     previewPath: "/api/brand/WHITE.png",
     darkBg: true,
     square: false,
@@ -39,7 +37,6 @@ const BRAND_ROWS: Array<{
   {
     slot: "BLACK",
     title: "Logo Mode Terang & PDF",
-    description: "Dipakai saat tema terang, invoice cetak, & surat perjanjian PDF.",
     previewPath: "/api/brand/BLACK.png",
     darkBg: false,
     square: false,
@@ -47,9 +44,7 @@ const BRAND_ROWS: Array<{
   },
   {
     slot: "ICON",
-    title: "Ikon Browser & PWA",
-    description:
-      "Favicon tab browser & ikon Save to Homescreen (kosong = ikut logo).",
+    title: "Ikon Aplikasi",
     previewPath: "/api/brand/icon-192.png",
     darkBg: true,
     square: true,
@@ -110,7 +105,7 @@ export function BrandLogoCard({
         hasCustomIcon: payload.hasCustomIcon,
         version: Date.now(),
       });
-      setFeedback({ type: "ok", text: "Logo & ikon berhasil diperbarui." });
+      setFeedback({ type: "ok", text: "Logo diperbarui." });
     } finally {
       setBusySlot(null);
     }
@@ -146,12 +141,10 @@ export function BrandLogoCard({
   }
 
   return (
-    <section className="space-y-2 border-t border-zinc-200/90 pt-6 dark:border-zinc-800/90">
-      <div>
-        <h2 className="text-sm font-bold text-zinc-950 dark:text-white">
-          Logo &amp; Ikon
-        </h2>
-      </div>
+    <section className="space-y-3 border-t border-zinc-200/90 pt-6 dark:border-zinc-800/90">
+      <h2 className="text-sm font-bold text-zinc-950 dark:text-white">
+        Logo &amp; Ikon
+      </h2>
 
       {feedback && (
         <p
@@ -165,46 +158,50 @@ export function BrandLogoCard({
         </p>
       )}
 
-      <div className="divide-y divide-zinc-200/90 border-t border-zinc-200/90 dark:divide-zinc-800/90 dark:border-zinc-800/90">
+      <div className="divide-y divide-zinc-200/90 border-y border-zinc-200/90 dark:divide-zinc-800/90 dark:border-zinc-800/90">
         {BRAND_ROWS.map((row) => {
           const isCustom = status[row.statusKey];
           const isBusy = busySlot === row.slot;
           return (
             <div
               key={row.slot}
-              className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+              className="flex items-center justify-between gap-3 py-3.5"
             >
-              <div className="flex min-w-0 items-center gap-3.5">
+              <div className="flex min-w-0 items-center gap-3">
                 <div
-                  className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800 ${
-                    row.square ? "h-11 w-11 p-1.5" : "h-11 w-28 px-2.5 py-1.5"
-                  } ${row.darkBg ? "bg-zinc-950" : "bg-white"}`}
+                  className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl ${
+                    row.square
+                      ? "h-10 w-10 p-1"
+                      : "h-10 w-24 px-2.5 py-2 sm:w-28"
+                  } ${
+                    row.darkBg
+                      ? "bg-zinc-900 ring-1 ring-zinc-800"
+                      : "bg-white ring-1 ring-zinc-200"
+                  }`}
                 >
                   <Image
                     src={`${row.previewPath}?v=${status.version}`}
                     alt={row.title}
-                    width={row.square ? 44 : 112}
-                    height={44}
+                    width={row.square ? 40 : 112}
+                    height={40}
                     unoptimized
                     className="h-full w-full object-contain"
                   />
                 </div>
 
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-xs font-semibold text-zinc-950 dark:text-white sm:text-sm">
-                      {row.title}
-                    </p>
-                    <span
-                      className={
-                        isCustom
-                          ? "text-[11px] font-semibold text-[#007aff] dark:text-[#0a84ff]"
-                          : "text-[11px] text-zinc-500 dark:text-zinc-400"
-                      }
-                    >
-                      {isCustom ? "Custom" : "Bawaan"}
-                    </span>
-                  </div>
+                  <p className="truncate text-xs font-semibold text-zinc-950 dark:text-white sm:text-sm">
+                    {row.title}
+                  </p>
+                  <p
+                    className={
+                      isCustom
+                        ? "text-[11px] font-semibold text-[#007aff] dark:text-[#0a84ff]"
+                        : "text-[11px] text-zinc-500 dark:text-zinc-400"
+                    }
+                  >
+                    {isCustom ? "Custom" : "Bawaan"}
+                  </p>
                 </div>
               </div>
 
@@ -238,11 +235,11 @@ export function BrandLogoCard({
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleReset(row.slot)}
-                      title="Kembalikan ke logo bawaan"
-                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-zinc-200/85 px-2.5 text-xs font-semibold text-zinc-800 transition-colors hover:bg-zinc-300/80 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                      aria-label={`Reset ${row.title}`}
+                      title="Kembalikan ke bawaan"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl bg-red-600 text-white transition-colors hover:bg-red-700 disabled:opacity-50 dark:bg-red-500 dark:hover:bg-red-600"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Reset</span>
                     </button>
                   )}
                 </div>

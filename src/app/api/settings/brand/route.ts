@@ -15,6 +15,9 @@ import {
 } from "@/lib/brand-assets";
 import { recordActivity } from "@/services/activity.service";
 
+sharp.concurrency(1);
+sharp.cache(false);
+
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
 function parseSlot(raw: unknown): BrandSlot {
@@ -62,16 +65,51 @@ export async function POST(request: NextRequest) {
     }
 
     const inputBuffer = Buffer.from(await file.arrayBuffer());
-    const pngBuffer = await sharp(inputBuffer)
-      .ensureAlpha()
-      .resize({
-        width: 1024,
-        height: 1024,
-        fit: "inside",
-        withoutEnlargement: true,
-      })
-      .png()
-      .toBuffer();
+    let pngBuffer: Buffer;
+    if (slot === "WHITE" || slot === "BLACK") {
+      try {
+        pngBuffer = await sharp(inputBuffer)
+          .ensureAlpha()
+          .trim({ threshold: 10 })
+          .resize({
+            width: 1024,
+            height: 1024,
+            fit: "inside",
+            withoutEnlargement: true,
+          })
+          .extend({
+            top: 12,
+            bottom: 12,
+            left: 12,
+            right: 12,
+            background: { r: 0, g: 0, b: 0, alpha: 0 },
+          })
+          .png()
+          .toBuffer();
+      } catch {
+        pngBuffer = await sharp(inputBuffer)
+          .ensureAlpha()
+          .resize({
+            width: 1024,
+            height: 1024,
+            fit: "inside",
+            withoutEnlargement: true,
+          })
+          .png()
+          .toBuffer();
+      }
+    } else {
+      pngBuffer = await sharp(inputBuffer)
+        .ensureAlpha()
+        .resize({
+          width: 1024,
+          height: 1024,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .png()
+        .toBuffer();
+    }
 
     await fs.mkdir(BRAND_STORAGE_DIR, { recursive: true });
     const targetPath = path.join(BRAND_STORAGE_DIR, resolveBrandFileName(slot));
